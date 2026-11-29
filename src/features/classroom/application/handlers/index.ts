@@ -9,3 +9,8 @@ export { boardStrokeDrawnHandler } from "./board-stroke-drawn.handler";
 export { boardCanvasReplacedHandler } from "./board-canvas-replaced.handler";
 export { boardCanvasClearedHandler } from "./board-canvas-cleared.handler";
 export { boardSurfaceChangedHandler } from "./board-surface-changed.handler";
+export {
+  boardObjectUpsertedHandler,
+  boardObjectDeletedHandler,
+  boardGraphSliderUpdatedHandler,
+} from "./board-object.handlers";
