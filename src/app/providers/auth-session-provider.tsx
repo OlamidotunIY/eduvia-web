@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from "react";
+import { GoogleOneTapPrompt } from "@/features/authentication";
 import { refreshAuthSession } from "@/shared/api";
+import { GlobalLoadingOverlay } from "@/shared/composites";
 import { authStore } from "@/shared/store";
 
 interface AuthSessionProviderProps {
@@ -19,5 +21,11 @@ export function AuthSessionProvider({ children }: AuthSessionProviderProps) {
     void refreshAuthSession();
   }, [hasRefreshSession, isAuthenticated, isHydrated]);
 
-  return <>{children}</>;
+  return (
+    <>
+      <GlobalLoadingOverlay />
+      <GoogleOneTapPrompt />
+      {children}
+    </>
+  );
 }

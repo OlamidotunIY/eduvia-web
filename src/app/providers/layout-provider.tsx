@@ -30,7 +30,10 @@ export function LayoutProvider({ children }: { children: React.ReactNode }) {
   // Route condition: split-pane workspaces (/messages and Command Center) start with main sidebar minimized
   const splitRouteKey = pathname.startsWith("/messages")
     ? `messages:${locationKey}`
-    : pathname === "/dashboard" || pathname === "/"
+    : pathname === "/command-center" ||
+        pathname.startsWith("/command-center") ||
+        pathname === "/dashboard" ||
+        pathname === "/"
       ? `command-center:${locationKey}`
       : null;
   const isSplitWorkspaceRoute = splitRouteKey !== null;

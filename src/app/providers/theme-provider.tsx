@@ -11,7 +11,10 @@ interface ThemeProviderProps {
 
 interface ThemeProviderState {
   theme: Theme
+  resolvedTheme: ResolvedTheme
   setTheme: (theme: Theme) => void
+  forcedTheme: ResolvedTheme | null
+  setForcedTheme: (theme: ResolvedTheme | null) => void
 }
 
 const ThemeProviderContext = React.createContext<ThemeProviderState | undefined>(undefined)
@@ -26,7 +29,7 @@ function resolveTheme(theme: Theme): ResolvedTheme {
 
 export function ThemeProvider({
   children,
-  defaultTheme = 'system',
+  defaultTheme = 'light',
   storageKey = 'eduvia-theme',
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
@@ -35,27 +38,34 @@ export function ThemeProvider({
       ? storedTheme
       : defaultTheme
   })
+  const [forcedTheme, setForcedTheme] = React.useState<ResolvedTheme | null>(null)
+  const resolvedTheme = forcedTheme ?? resolveTheme(theme)
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const applyTheme = () => {
+      const next = forcedTheme ?? resolveTheme(theme)
       document.documentElement.classList.remove('light', 'dark')
-      document.documentElement.classList.add(resolveTheme(theme))
+      document.documentElement.classList.add(next)
+      document.documentElement.style.colorScheme = next
     }
     applyTheme()
     const query = window.matchMedia('(prefers-color-scheme: dark)')
     query.addEventListener('change', applyTheme)
     return () => query.removeEventListener('change', applyTheme)
-  }, [theme])
+  }, [forcedTheme, theme])
 
   const value = React.useMemo<ThemeProviderState>(
     () => ({
       theme,
+      resolvedTheme,
       setTheme: (nextTheme) => {
         localStorage.setItem(storageKey, nextTheme)
         setThemeState(nextTheme)
       },
+      forcedTheme,
+      setForcedTheme,
     }),
-    [storageKey, theme],
+    [forcedTheme, resolvedTheme, storageKey, theme],
   )
 
   return <ThemeProviderContext.Provider value={value}>{children}</ThemeProviderContext.Provider>

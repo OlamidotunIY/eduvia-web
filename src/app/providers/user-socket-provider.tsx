@@ -1,10 +1,14 @@
 import { useEffect, type ReactNode } from 'react'
+import { aiTokenUsageHandler } from '@/features/ai'
 import { activeOrganizationChangedHandler } from '@/features/authentication'
 import {
   boardCanvasClearedHandler,
   boardCanvasReplacedHandler,
+  boardGraphSliderUpdatedHandler,
   boardLockChangedHandler,
   boardModeChangedHandler,
+  boardObjectDeletedHandler,
+  boardObjectUpsertedHandler,
   boardSectionAddedHandler,
   boardSectionRemovedHandler,
   boardSectionUpdatedHandler,
@@ -15,6 +19,8 @@ import {
 } from '@/features/classroom'
 import {
   chatDirectMessageHandler,
+  chatMessageReactionHandler,
+  chatMessageStatusHandler,
   chatNewMessageHandler,
   chatUserTypingHandler,
 } from '@/features/messages'
@@ -24,10 +30,8 @@ import {
   notificationNewHandler,
 } from '@/features/notifications'
 import {
-  boardWsConnection,
   buildUserSocketAuth,
   chatWsConnection,
-  lessonWsConnection,
   notificationsWsConnection,
   userWsConnection,
 } from '@/shared/api'
@@ -39,12 +43,15 @@ interface UserSocketProviderProps {
 
 const REGISTERED_HANDLERS = [
   activeOrganizationChangedHandler,
+  aiTokenUsageHandler,
   notificationNewHandler,
   notificationCountHandler,
   notificationMarkedReadHandler,
   chatNewMessageHandler,
   chatDirectMessageHandler,
   chatUserTypingHandler,
+  chatMessageReactionHandler,
+  chatMessageStatusHandler,
   lessonStatusChangedHandler,
   lessonMeetLinkReadyHandler,
   boardModeChangedHandler,
@@ -56,6 +63,9 @@ const REGISTERED_HANDLERS = [
   boardCanvasReplacedHandler,
   boardCanvasClearedHandler,
   boardSurfaceChangedHandler,
+  boardObjectUpsertedHandler,
+  boardObjectDeletedHandler,
+  boardGraphSliderUpdatedHandler,
 ] as const
 
 /** Starts and stops the authenticated shared websocket transport and registers all feature handlers. */
@@ -72,16 +82,12 @@ export function UserSocketProvider({ children }: UserSocketProviderProps) {
     userWsConnection.connect({ namespace: '/user', auth })
     notificationsWsConnection.connect({ namespace: '/notifications', auth })
     chatWsConnection.connect({ namespace: '/chat', auth })
-    lessonWsConnection.connect({ namespace: '/lesson', auth })
-    boardWsConnection.connect({ namespace: '/board', auth })
 
     return () => {
       unregisters.forEach((unregister) => unregister())
       userWsConnection.disconnect()
       notificationsWsConnection.disconnect()
       chatWsConnection.disconnect()
-      lessonWsConnection.disconnect()
-      boardWsConnection.disconnect()
     }
   }, [accessToken, isHydrated])
 
