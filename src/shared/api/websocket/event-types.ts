@@ -1,8 +1,18 @@
-import type { BoardCanvasStroke, BoardSurfaceStyle } from '@/shared/domain'
+import type {
+  BoardCanvasStroke,
+  BoardSurfaceStyle,
+  WhiteboardObject,
+} from '@/shared/domain'
 
 export const WsEventType = {
   // User namespace (/user)
   USER_ACTIVE_ORGANIZATION_CHANGED: 'user:active_organization_changed',
+  AI_TOKEN_USAGE_UPDATED: 'ai:token_usage_updated',
+
+  // AI Dictation namespace (/ai-dictation)
+  AI_DICTATE_STARTED: 'ai:dictate:started',
+  AI_DICTATE_UPDATE: 'ai:dictate:update',
+  AI_DICTATE_ERROR: 'ai:dictate:error',
 
   // Registration namespace (/registration)
   REGISTRATION_READY: 'registration:ready',
@@ -16,6 +26,8 @@ export const WsEventType = {
   CHAT_NEW_MESSAGE: 'chat:new_message',
   CHAT_DIRECT_MESSAGE: 'chat:direct_message',
   CHAT_USER_TYPING: 'chat:user_typing',
+  CHAT_MESSAGE_REACTION: 'chat:message_reaction',
+  CHAT_MESSAGE_STATUS: 'chat:message_status',
 
   // Lesson namespace (/lesson)
   LESSON_STATUS_CHANGED: 'lesson:status_changed',
@@ -33,6 +45,9 @@ export const WsEventType = {
   BOARD_CANVAS_REPLACED: 'board:canvas_replaced',
   BOARD_CANVAS_CLEARED: 'board:canvas_cleared',
   BOARD_SURFACE_CHANGED: 'board:surface_changed',
+  BOARD_OBJECT_UPSERTED: 'board:object_upserted',
+  BOARD_OBJECT_DELETED: 'board:object_deleted',
+  BOARD_GRAPH_SLIDER_UPDATED: 'board:graph_slider_updated',
   BOARD_USER_JOINED: 'board:user_joined',
   BOARD_USER_LEFT: 'board:user_left',
   CURSOR_MOVED: 'cursor:moved',
@@ -46,6 +61,31 @@ export function isWsEventType(value: string): value is WsEventType {
 
 export interface ActiveOrganizationChangedPayload {
   organizationId: string
+}
+
+export interface AiTokenUsageUpdatedPayload {
+  orgId: string
+  monthlyLimit: number
+  monthlyUsed: number
+  purchasedBalance: number
+  tokensRemaining: number
+}
+
+export interface AiDictateStartedPayload {
+  sessionId: string
+}
+
+export interface AiDictateUpdatePayload {
+  sessionId: string
+  transcript: string
+  segmentText: string
+  rawSegment: string
+  isFinal: boolean
+}
+
+export interface AiDictateErrorPayload {
+  sessionId: string | null
+  message: string
 }
 
 export interface RegistrationReadyPayload {
@@ -70,6 +110,29 @@ export interface NotificationCountPayload {
 export interface NotificationMarkedReadPayload {
   notificationId?: string
   readAt: string
+}
+
+export interface BoardObjectUpsertedPayload {
+  boardId: string
+  userId?: string
+  object: WhiteboardObject
+  timestamp: number
+}
+
+export interface BoardObjectDeletedPayload {
+  boardId: string
+  userId?: string
+  objectId: string
+  timestamp: number
+}
+
+export interface BoardGraphSliderUpdatedPayload {
+  boardId: string
+  userId?: string
+  objectId: string
+  param: string
+  value: number
+  timestamp: number
 }
 
 export interface ChatNewMessagePayload {
@@ -98,6 +161,19 @@ export interface ChatUserTypingPayload {
   conversationId: string
   userId: string
   isTyping: boolean
+}
+
+export interface ChatMessageReactionPayload {
+  conversationId: string
+  messageId: string
+  reactions: Record<string, string[]>
+}
+
+export interface ChatMessageStatusPayload {
+  conversationId: string
+  messageIds: string[]
+  status: 'delivered' | 'read'
+  updatedAt: string
 }
 
 export interface LessonStatusChangedPayload {

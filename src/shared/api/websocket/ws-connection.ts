@@ -18,13 +18,36 @@ interface ActiveRoomSubscription {
 export class WsConnection {
   private socket: Socket | null = null
   private connected = false
+  private scopeRefs = 0
+  private currentAuthKey: string | null = null
   private readonly statusListeners = new Set<() => void>()
   private readonly activeRooms = new Map<string, ActiveRoomSubscription>()
 
   public onEvent: (eventName: string, payload: unknown) => void = createEventRouter()
 
+  retain({ namespace, auth }: ConnectInput): () => void {
+    this.scopeRefs += 1
+    const nextAuthKey = JSON.stringify(auth)
+
+    if (!this.socket || this.currentAuthKey !== nextAuthKey) {
+      this.currentAuthKey = nextAuthKey
+      this.connect({ namespace, auth })
+    }
+
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      this.scopeRefs = Math.max(0, this.scopeRefs - 1)
+      if (this.scopeRefs === 0) {
+        this.disconnect()
+      }
+    }
+  }
+
   connect({ namespace, auth }: ConnectInput): void {
     this.disconnectSocket()
+    this.currentAuthKey = JSON.stringify(auth)
 
     const socket = io(`${WS_BASE_URL}${namespace}`, {
       auth,
@@ -50,6 +73,8 @@ export class WsConnection {
   }
 
   disconnect(): void {
+    this.scopeRefs = 0
+    this.currentAuthKey = null
     this.activeRooms.clear()
     this.disconnectSocket()
   }
@@ -120,3 +145,4 @@ export const chatWsConnection = new WsConnection()
 export const lessonWsConnection = new WsConnection()
 export const boardWsConnection = new WsConnection()
 export const registrationWsConnection = new WsConnection()
+export const aiDictationWsConnection = new WsConnection()
