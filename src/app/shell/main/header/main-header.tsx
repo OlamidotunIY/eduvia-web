@@ -1,10 +1,11 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bell, HelpCircle } from "lucide-react";
+import { Bell, Compass, HelpCircle, Sparkles } from "lucide-react";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { Separator } from "@/shared/ui/separator";
 import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import { aiDrawerStore, sessionStore } from "@/shared/store";
 import { useUnreadNotificationCountQuery } from "@/features/notifications";
 import { useMainHeaderSlot } from "./main-header-slot";
 import { GlobalBreadcrumbs } from "./global-breadcrumbs";
@@ -14,7 +15,13 @@ export function MainHeader() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const isMembersPage = pathname.startsWith("/organization/members");
+  const isCommandCenterPage =
+    pathname === "/" ||
+    pathname === "/command-center" ||
+    pathname.startsWith("/command-center");
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
+  const userType = sessionStore((state) => state.currentUser?.user.userType);
+  const toggleAiDrawer = aiDrawerStore((state) => state.toggle);
 
   return (
     <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-background/95 backdrop-blur-xs pr-4 md:pr-6 pl-0">
@@ -31,6 +38,32 @@ export function MainHeader() {
       <div ref={setElement} className="flex h-full flex-1 min-w-0 items-center justify-end px-3.5" />
 
       <div className="flex items-center gap-1.5 shrink-0 pl-2">
+        {userType === "teacher" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            onClick={() => navigate(APP_ROUTES.MARKETPLACE_SUBJECTS)}
+          >
+            <Compass className="size-3.5 text-primary" />
+            <span className="hidden sm:inline">Marketplace</span>
+          </Button>
+        )}
+
+        {userType === "teacher" && !isCommandCenterPage && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+            onClick={toggleAiDrawer}
+          >
+            <Sparkles className="size-3.5 text-primary" />
+            <span className="hidden sm:inline">Ask AI</span>
+          </Button>
+        )}
+
         <Tooltip>
           <TooltipTrigger
             className="relative flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"

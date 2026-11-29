@@ -41,7 +41,12 @@ export function GlobalBreadcrumbs() {
 
   const segments = useMemo<BreadcrumbSegment[]>(() => {
     // 1. Command Center
-    if (pathname === APP_ROUTES.DASHBOARD || pathname === "/") {
+    if (
+      pathname === APP_ROUTES.DASHBOARD ||
+      pathname === APP_ROUTES.COMMAND_CENTER ||
+      pathname.startsWith(`${APP_ROUTES.COMMAND_CENTER}/`) ||
+      pathname === "/"
+    ) {
       return [{ label: "Command Center" }];
     }
 
@@ -166,8 +171,8 @@ export function GlobalBreadcrumbs() {
         { label: "Progress & Reports" },
       ];
     }
-    if (pathname === APP_ROUTES.MARKETPLACE) {
-      return [{ label: "Find Tuition" }];
+    if (pathname.startsWith(APP_ROUTES.MARKETPLACE_SUBJECTS)) {
+      return [{ label: "Browse Subjects" }];
     }
     if (pathname === APP_ROUTES.BILLING) {
       return [{ label: "Subscriptions & Billing" }];

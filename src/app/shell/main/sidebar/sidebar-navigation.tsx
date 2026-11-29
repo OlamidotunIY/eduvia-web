@@ -23,6 +23,11 @@ import { NavLink, useLocation } from 'react-router-dom'
 import type { EduviaRole, OrganizationPermission } from '@/shared/domain'
 import { APP_ROUTES } from '@/shared/constant/routes.constants'
 import {
+  sessionStore,
+  useRememberedCommandCenterThread,
+  useRememberedMessagesRoom,
+} from '@/shared/store'
+import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -53,7 +58,6 @@ const teacherGroups: NavigationGroup[] = [
     label: 'Communication',
     items: [
       { label: 'Messages', to: '/messages', icon: MessageSquare, requiredPermission: 'conversations:read' },
-      { label: 'Notifications', to: '/notifications', icon: Bell },
     ],
   },
 ]
@@ -65,12 +69,12 @@ const organizationManagementGroup: NavigationGroup = {
     { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, requiredPermission: 'roles:read' },
     { label: 'Applications', to: '/organization/applications', icon: UserCheck, requiredPermission: 'applications:read' },
     { label: 'Subjects', to: '/organization/subjects', icon: BookOpen, requiredPermission: 'subjects:read' },
+    { label: 'Marketplace & Listing', to: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS, icon: Compass, requiredPermission: 'organization:update' },
     { label: 'Analytics', to: '/organization/analytics', icon: BarChart3, requiredPermission: 'analytics:read' },
   ],
 }
 
 const parentGroups: NavigationGroup[] = [
-  { items: [{ label: 'Command Center', to: APP_ROUTES.DASHBOARD, icon: Command }] },
   {
     label: 'Children',
     items: [
@@ -82,7 +86,7 @@ const parentGroups: NavigationGroup[] = [
     label: 'Learning',
     items: [
       { label: 'Calendar', to: '/calendar', icon: CalendarDays },
-      { label: 'Find Tuition', to: '/marketplace', icon: Compass },
+      { label: 'Find Tuition', to: APP_ROUTES.MARKETPLACE_SUBJECTS, icon: Compass },
     ],
   },
   {
@@ -95,7 +99,6 @@ const parentGroups: NavigationGroup[] = [
     label: 'Communication',
     items: [
       { label: 'Messages', to: '/messages', icon: MessageSquare },
-      { label: 'Notifications', to: '/notifications', icon: Bell },
     ],
   },
 ]
@@ -114,7 +117,6 @@ const studentGroups: NavigationGroup[] = [
     label: 'Communication',
     items: [
       { label: 'Messages', to: '/messages', icon: MessageSquare },
-      { label: 'Notifications', to: '/notifications', icon: Bell },
     ],
   },
 ]
@@ -150,14 +152,23 @@ function groupsForRole(role: WorkspaceRole, permissions: OrganizationPermission[
 
 function SidebarNavigationItem({ item }: { item: NavigationItem }) {
   const { pathname } = useLocation()
+  const orgId = sessionStore((state) => state.currentUser?.activeOrganization?.id)
+  const rememberedThreadId = useRememberedCommandCenterThread(orgId)
+  const rememberedRoomId = useRememberedMessagesRoom(orgId)
+
+  let targetTo = item.to
+  if (item.to === APP_ROUTES.DASHBOARD && rememberedThreadId) {
+    targetTo = `${APP_ROUTES.COMMAND_CENTER}/${rememberedThreadId}`
+  } else if (item.to === APP_ROUTES.MESSAGES && rememberedRoomId) {
+    targetTo = `${APP_ROUTES.MESSAGES}/${rememberedRoomId}`
+  }
+
   const isActive =
     pathname === item.to ||
-    (item.to !== '/children' &&
-      item.to !== APP_ROUTES.DASHBOARD &&
-      pathname.startsWith(`${item.to}/`))
+    (item.to !== '/children' && pathname.startsWith(`${item.to}/`))
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton render={<NavLink to={item.to} />} isActive={isActive} tooltip={item.label}>
+      <SidebarMenuButton render={<NavLink to={targetTo} />} isActive={isActive} tooltip={item.label}>
         <item.icon />
         <span>{item.label}</span>
       </SidebarMenuButton>

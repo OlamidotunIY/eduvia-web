@@ -1,2 +1,5 @@
-import { MainLayout } from './main-layout'
-export function ParentLayout() { return <MainLayout /> }
+import { MarketplaceLayout } from "../marketplace";
+
+export function ParentLayout() {
+  return <MarketplaceLayout />;
+}

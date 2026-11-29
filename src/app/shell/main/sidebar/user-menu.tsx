@@ -55,7 +55,7 @@ export function UserMenu() {
     } finally {
       authStore.getState().clear();
       sessionStore.getState().clearCurrentUser();
-      navigate(APP_ROUTES.LOGIN, { replace: true });
+      navigate(APP_ROUTES.HOME, { replace: true });
     }
   };
 

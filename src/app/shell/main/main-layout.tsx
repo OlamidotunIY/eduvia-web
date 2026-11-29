@@ -4,11 +4,14 @@ import { MainHeader, MainHeaderSlotProvider } from "./header";
 import { MainSidebar } from "./sidebar";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { LayoutProvider, useLayout } from "@/app/providers/layout-provider";
-import { boardUiStore } from "@/shared/store";
+import { boardUiStore, sessionStore } from "@/shared/store";
+import { GlobalAiDrawer } from "@/features/ai";
+import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
 import { SettingsDialog, useSettingsDialog } from "@/features/settings";
 
 function MainLayoutContent() {
   const { pathname } = useLocation();
+  const userType = sessionStore((state) => state.currentUser?.user.userType);
   const { isSidebarOpen, setSidebarOpen } = useLayout();
   const isBoardFullscreen = boardUiStore((state) => state.isBoardFullscreen);
   const isCalendarPage = pathname.endsWith("/calendar");
@@ -16,8 +19,8 @@ function MainLayoutContent() {
   const isBoardPage = /^\/lessons\/[^/]+\/board$/.test(pathname);
   const isCommandCenterPage =
     pathname === "/" ||
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard");
+    pathname === "/command-center" ||
+    pathname.startsWith("/command-center");
   const hideChrome = isBoardFullscreen && isBoardPage;
 
   // Global hotkey: Cmd+, or Ctrl+, to toggle Settings dialog
@@ -62,6 +65,10 @@ function MainLayoutContent() {
         </SidebarInset>
         {/* Global Settings Dialog Modal */}
         <SettingsDialog />
+        {/* Global Teacher Organization Plans Modal */}
+        <TeacherPlansDialog />
+        {/* Global Teacher AI Assistant Drawer */}
+        {userType !== "parent" ? <GlobalAiDrawer /> : null}
       </MainHeaderSlotProvider>
     </SidebarProvider>
   );
