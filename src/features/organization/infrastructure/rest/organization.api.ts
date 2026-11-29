@@ -2,12 +2,17 @@ import { apiClient } from '@/shared/api';
 import type {
   CreateOrganizationDto,
   CreateOrganizationRoleDto,
+  UpdateOrganizationDto,
   UpdateOrganizationRoleDto,
   SendInvitationDto,
   ChangeMemberRoleDto,
   OrgAnalyticsResponseDto,
+  MarketplaceOrganizationDto,
+  MarketplaceOrganizationDetailDto,
+  MyTeacherApplicationDto,
 } from '@/shared/api/generated';
 import type {
+  OrganizationPublicProfileRecord,
   OrganizationRoleRecord,
   ApplyToOrganizationInput,
   ApproveTeacherApplicationInput,
@@ -16,14 +21,40 @@ import type {
   TeacherApplicationSettings,
   TeacherApplicationStatus,
   MarketplaceSubjectItem,
+  UpdateOrganizationProfilePayload,
+  UpdateMarketplaceApplicationSettingsPayload,
 } from '@/shared/domain';
 
 export const organizationApi = {
   create: (body: CreateOrganizationDto) =>
     apiClient.post('/organizations', body).then(() => undefined),
 
+  getBySlug: (slug: string) =>
+    apiClient
+      .get<OrganizationPublicProfileRecord | null>(
+        `/organizations/${encodeURIComponent(slug)}`,
+      )
+      .then((response) => response.data ?? null),
+
+  updateProfile: (organizationId: string, body: UpdateOrganizationProfilePayload) =>
+    apiClient.patch(`/organizations/${organizationId}`, body).then(() => undefined),
+
   listMarketplace: () =>
-    apiClient.get<unknown>('/marketplace/organizations').then((response) => response.data),
+    apiClient
+      .get<MarketplaceOrganizationDto[]>('/marketplace/organizations')
+      .then((response) => response.data),
+
+  getMarketplaceOrganizationDetail: (slugOrId: string) =>
+    apiClient
+      .get<MarketplaceOrganizationDetailDto>(
+        `/marketplace/organizations/${encodeURIComponent(slugOrId)}`,
+      )
+      .then((response) => response.data),
+
+  listMyApplications: () =>
+    apiClient
+      .get<MyTeacherApplicationDto[]>('/marketplace/my-applications')
+      .then((response) => response.data),
 
   listMarketplaceOrganizationSubjects: (organizationId: string) =>
     apiClient
@@ -53,7 +84,7 @@ export const organizationApi = {
 
   updateApplicationSettings: (
     organizationId: string,
-    body: { acceptingTeachers?: boolean; marketplaceListed?: boolean },
+    body: UpdateMarketplaceApplicationSettingsPayload,
   ) =>
     apiClient
       .patch<TeacherApplicationSettings>(

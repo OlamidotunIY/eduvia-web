@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ApplyToOrganizationInput } from '@/shared/domain';
 import { organizationRepository } from '../../infrastructure';
 
@@ -7,6 +7,8 @@ export type ApplyToOrganizationPayload =
   | ({ organizationId: string } & ApplyToOrganizationInput);
 
 export function useApplyToOrganizationMutation() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (payload: ApplyToOrganizationPayload) => {
       if (typeof payload === 'string') {
@@ -17,6 +19,9 @@ export function useApplyToOrganizationMutation() {
         coverLetter: payload.coverLetter,
         qualifications: payload.qualifications,
       });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['marketplace', 'my-applications'] });
     },
   });
 }

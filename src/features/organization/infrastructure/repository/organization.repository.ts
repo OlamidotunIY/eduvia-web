@@ -1,6 +1,9 @@
 import {
   MarketplaceOrganization,
+  MarketplaceOrganizationDetail,
+  MyTeacherApplication,
   type MarketplaceSubjectItem,
+  type OrganizationPublicProfileRecord,
   OrganizationMemberRecord,
   OrganizationRoleDefinition,
   OrganizationPermissionDefinition,
@@ -12,13 +15,17 @@ import {
   type TeacherApplicationRecord,
   type TeacherApplicationSettings,
   type TeacherApplicationStatus,
+  type UpdateOrganizationProfilePayload,
+  type UpdateMarketplaceApplicationSettingsPayload,
 } from '@/shared/domain';
 import type {
   CreateOrganizationDto,
   CreateOrganizationRoleDto,
+  UpdateOrganizationDto,
   UpdateOrganizationRoleDto,
   SendInvitationDto,
   ChangeMemberRoleDto,
+  MarketplaceOrganizationDto,
 } from '@/shared/api/generated';
 import { organizationApi } from '../rest/organization.api';
 
@@ -27,10 +34,32 @@ export class OrganizationRepository implements IOrganizationRepository {
     await organizationApi.create(input);
   }
 
+  async getBySlug(slug: string): Promise<OrganizationPublicProfileRecord | null> {
+    return organizationApi.getBySlug(slug);
+  }
+
+  async updateProfile(
+    organizationId: string,
+    input: UpdateOrganizationProfilePayload,
+  ): Promise<void> {
+    await organizationApi.updateProfile(organizationId, input);
+  }
+
   async listMarketplace(): Promise<MarketplaceOrganization[]> {
     const value = await organizationApi.listMarketplace();
     if (!Array.isArray(value)) throw new Error('The API returned an invalid marketplace response.');
     return value.map((item) => this.toMarketplaceOrganization(item));
+  }
+
+  async getMarketplaceOrganizationDetail(slugOrId: string): Promise<MarketplaceOrganizationDetail> {
+    const dto = await organizationApi.getMarketplaceOrganizationDetail(slugOrId);
+    return MarketplaceOrganizationDetail.fromDto(dto);
+  }
+
+  async listMyApplications(): Promise<MyTeacherApplication[]> {
+    const raw = await organizationApi.listMyApplications();
+    if (!Array.isArray(raw)) return [];
+    return raw.map((item) => MyTeacherApplication.fromDto(item));
   }
 
   async listMarketplaceOrganizationSubjects(
@@ -64,7 +93,7 @@ export class OrganizationRepository implements IOrganizationRepository {
 
   async updateApplicationSettings(
     organizationId: string,
-    input: { acceptingTeachers?: boolean; marketplaceListed?: boolean },
+    input: UpdateMarketplaceApplicationSettingsPayload,
   ): Promise<TeacherApplicationSettings> {
     return organizationApi.updateApplicationSettings(organizationId, input);
   }
@@ -140,35 +169,8 @@ export class OrganizationRepository implements IOrganizationRepository {
     return OrgAnalyticsEntity.fromDto(raw);
   }
 
-  private toMarketplaceOrganization(value: unknown): MarketplaceOrganization {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new Error('The API returned an invalid marketplace organization.');
-    }
-    const organization = value as Record<string, unknown>;
-    return new MarketplaceOrganization({
-      id: this.readString(organization, 'id'),
-      name: this.readString(organization, 'name'),
-      slug: this.readString(organization, 'slug'),
-      description: typeof organization.description === 'string' ? organization.description : null,
-      logoUrl: typeof organization.logoUrl === 'string' ? organization.logoUrl : null,
-      websiteUrl: typeof organization.websiteUrl === 'string' ? organization.websiteUrl : null,
-      country: this.readString(organization, 'country'),
-      timezone: this.readString(organization, 'timezone'),
-      acceptingTeachers: Boolean(organization.acceptingTeachers),
-      subjects: Array.isArray(organization.subjects)
-        ? organization.subjects.map((subject) => {
-            const item =
-              subject && typeof subject === 'object'
-                ? (subject as Record<string, unknown>)
-                : {};
-            return {
-              id: String(item.id ?? ''),
-              name: String(item.name ?? ''),
-              description: typeof item.description === 'string' ? item.description : null,
-            };
-          })
-        : [],
-    });
+  private toMarketplaceOrganization(value: MarketplaceOrganizationDto): MarketplaceOrganization {
+    return MarketplaceOrganization.fromDto(value);
   }
 
   private toTeacherApplication(rawValue: unknown): TeacherApplicationRecord {
