@@ -1,6 +1,8 @@
 export type SettingsSectionId =
   | "profile"
   | "security"
+  | "ai-tokens"
+  | "org-billing"
   | "payment-methods"
   | "billing"
   | "notifications"
@@ -8,7 +10,8 @@ export type SettingsSectionId =
   | "learning-board"
   | "audio-video"
   | "family"
-  | "teaching";
+  | "teaching"
+  | "marketplace";
 
 export type SettingsGroupCategory =
   | "account"

@@ -5,6 +5,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Cpu,
   CreditCard,
   Grid,
   KeyRound,
@@ -12,6 +13,7 @@ import {
   Receipt,
   Search,
   Settings as SettingsIcon,
+  Store,
   User,
   Users,
   X,
@@ -27,6 +29,8 @@ import type { SettingsSectionId } from "../../domain/settings.types";
 // Panels
 import { GeneralProfilePanel } from "./panels/general-profile-panel";
 import { SecurityPanel } from "./panels/security-panel";
+import { AiTokensPanel } from "./panels/ai-tokens-panel";
+import { OrgBillingPanel } from "./panels/org-billing-panel";
 import { PaymentMethodsPanel } from "./panels/payment-methods-panel";
 import { BillingPanel } from "./panels/billing-panel";
 import { NotificationSettingsPanel } from "./panels/notifications-panel";
@@ -35,6 +39,7 @@ import { LearningBoardPanel } from "./panels/learning-board-panel";
 import { AudioVideoPanel } from "./panels/audio-video-panel";
 import { FamilyPreferencesPanel } from "./panels/family-panel";
 import { TeachingPreferencesPanel } from "./panels/teaching-panel";
+import { OrganizationMarketplaceSettingsPanel } from "@/features/organization/presentation/components/organization-marketplace-settings-panel";
 
 interface SettingsNavGroup {
   title: string;
@@ -75,24 +80,6 @@ export function SettingsDialog() {
         ],
       },
       {
-        title: "Billing & Payments",
-        items: [
-          {
-            id: "payment-methods",
-            label: "Payment Methods",
-            icon: CreditCard,
-            description: "Saved cards, payment methods, and autopay",
-            badge: "Important",
-          },
-          {
-            id: "billing",
-            label: "Billing & Invoices",
-            icon: Receipt,
-            description: "Tuition plans, receipts, and invoice history",
-          },
-        ],
-      },
-      {
         title: "Preferences",
         items: [
           {
@@ -109,49 +96,107 @@ export function SettingsDialog() {
           },
         ],
       },
-      {
+    ];
+
+    if (userRole === "teacher" || userRole === "admin") {
+      groups.push(
+        {
+          title: "AI & Organization Billing",
+          items: [
+            {
+              id: "marketplace",
+              label: "Academy & Marketplace",
+              icon: Store,
+              description: "Public marketplace listing, open hiring, and bio",
+            },
+            {
+              id: "ai-tokens",
+              label: "AI & Tokens",
+              icon: Cpu,
+              description: "Token balance, top-up packs, and assistant preferences",
+            },
+            {
+              id: "org-billing",
+              label: "Organization Plan",
+              icon: Receipt,
+              description: "Active organization tier, seats, and plan upgrades",
+            },
+          ],
+        },
+        {
+          title: "Classroom & Teaching",
+          items: [
+            {
+              id: "learning-board",
+              label: "Learning Board",
+              icon: Grid,
+              description: "Canvas surface, grid, and smart ink defaults",
+            },
+            {
+              id: "audio-video",
+              label: "Audio & Video",
+              icon: Camera,
+              description: "Microphone, noise suppression, and speaker settings",
+            },
+            {
+              id: "teaching",
+              label: "Lesson Availability",
+              icon: BookOpen,
+              description: "Session durations, buffers, and AI note drafting",
+            },
+          ],
+        },
+      );
+    }
+
+    if (userRole === "parent") {
+      groups.push(
+        {
+          title: "Tuition & Payments",
+          items: [
+            {
+              id: "payment-methods",
+              label: "Payment Methods",
+              icon: CreditCard,
+              description: "Saved cards, currency, and tuition autopay",
+            },
+            {
+              id: "billing",
+              label: "Tuition Billing",
+              icon: Receipt,
+              description: "Tuition plans, receipts, and invoice history",
+            },
+          ],
+        },
+        {
+          title: "Family & Oversight",
+          items: [
+            {
+              id: "family",
+              label: "Family & Children",
+              icon: Users,
+              description: "Parental approvals, recording playback, and digests",
+            },
+          ],
+        },
+      );
+    }
+
+    if (userRole === "student") {
+      groups.push({
         title: "Classroom & Board",
         items: [
           {
             id: "learning-board",
             label: "Learning Board",
             icon: Grid,
-            description: "Canvas grid style, pen width, and GPU settings",
+            description: "Canvas surface, grid, and accessibility settings",
           },
           {
             id: "audio-video",
             label: "Audio & Video",
             icon: Camera,
-            description: "Camera, microphone, and speaker tests",
-          },
-        ],
-      },
-    ];
-
-    // Role-specific sections
-    if (userRole === "parent" || userRole === "admin") {
-      groups.push({
-        title: "Family & Oversight",
-        items: [
-          {
-            id: "family",
-            label: "Family & Children",
-            icon: Users,
-            description: "Parental approvals, recording playback, and curriculum",
-          },
-        ],
-      });
-    }
-
-    if (userRole === "teacher" || userRole === "admin") {
-      groups.push({
-        title: "Teaching & Scheduling",
-        items: [
-          {
-            id: "teaching",
-            label: "Lesson Availability",
-            icon: BookOpen,
-            description: "Session durations, buffers, and AI note drafting",
+            description: "Microphone, camera, and speaker settings",
           },
         ],
       });
@@ -206,6 +251,10 @@ export function SettingsDialog() {
         return <GeneralProfilePanel />;
       case "security":
         return <SecurityPanel />;
+      case "ai-tokens":
+        return <AiTokensPanel />;
+      case "org-billing":
+        return <OrgBillingPanel />;
       case "payment-methods":
         return <PaymentMethodsPanel />;
       case "billing":
@@ -222,6 +271,8 @@ export function SettingsDialog() {
         return <FamilyPreferencesPanel />;
       case "teaching":
         return <TeachingPreferencesPanel />;
+      case "marketplace":
+        return <OrganizationMarketplaceSettingsPanel />;
       default:
         return <GeneralProfilePanel />;
     }
