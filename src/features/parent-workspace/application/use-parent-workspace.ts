@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/shared/api";
+import type { SubscribeParentDto } from "@/shared/api/generated";
 import type {
   ParentChildProfile,
   ParentInvoiceHistoryItem,
@@ -147,6 +148,20 @@ export function useUpdateSubscriptionStatusMutation() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["parent", "subscriptions"] });
+    },
+  });
+}
+
+export function useSubscribeParentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (dto: SubscribeParentDto): Promise<{ id: string }> => {
+      const res = await apiClient.post<{ id: string }>("/subscriptions", dto);
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["parent", "subscriptions"] });
+      void queryClient.invalidateQueries({ queryKey: ["parent", "children"] });
     },
   });
 }

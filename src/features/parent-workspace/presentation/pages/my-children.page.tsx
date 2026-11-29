@@ -251,7 +251,7 @@ export function MyChildrenPage() {
                     <span>View Calendar Schedule</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => navigate(APP_ROUTES.MARKETPLACE)}
+                    onClick={() => navigate(APP_ROUTES.MARKETPLACE_SUBJECTS)}
                     className="cursor-pointer"
                   >
                     <Compass className="size-4" />

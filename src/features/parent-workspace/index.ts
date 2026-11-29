@@ -1,3 +1,4 @@
+export * from "./presentation/components/add-child-dialog";
 export * from "./presentation/pages/my-children.page";
 export * from "./presentation/pages/children-progress.page";
 export * from "./presentation/pages/find-tuition.page";

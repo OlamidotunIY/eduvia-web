@@ -104,10 +104,10 @@ export function SubjectsPage() {
         </div>
         {createAction}
       </div>
-      {subjects.error || platformSubjects.error ? (
+      {subjects.error ? (
         <p className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {(subjects.error ?? platformSubjects.error) instanceof Error
-            ? (subjects.error ?? platformSubjects.error).message
+          {subjects.error instanceof Error
+            ? subjects.error.message
             : "We could not load subjects."}
         </p>
       ) : null}

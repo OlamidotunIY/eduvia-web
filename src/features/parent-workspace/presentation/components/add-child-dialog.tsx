@@ -32,6 +32,7 @@ import { useRegisterChildMutation } from "../../application/use-parent-workspace
 interface AddChildDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRegistered?: (child: import("../../domain/parent-workspace.types").ParentChildProfile) => void;
 }
 
 const GRADE_LEVELS = [
@@ -50,7 +51,7 @@ const GRADE_LEVELS = [
   "Grade 12 (SSS 3)",
 ];
 
-export function AddChildDialog({ open, onOpenChange }: AddChildDialogProps) {
+export function AddChildDialog({ open, onOpenChange, onRegistered }: AddChildDialogProps) {
   const registerMutation = useRegisterChildMutation();
 
   const [firstName, setFirstName] = useState("");
@@ -102,7 +103,7 @@ export function AddChildDialog({ open, onOpenChange }: AddChildDialogProps) {
     }
 
     try {
-      await registerMutation.mutateAsync({
+      const registered = await registerMutation.mutateAsync({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim().toLowerCase(),
@@ -113,6 +114,7 @@ export function AddChildDialog({ open, onOpenChange }: AddChildDialogProps) {
       });
 
       resetForm();
+      onRegistered?.(registered);
       onOpenChange(false);
     } catch (err: unknown) {
       const message =

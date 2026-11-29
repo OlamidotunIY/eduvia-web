@@ -10,7 +10,6 @@ import {
   MoreVertical,
   CheckCircle2,
   Clock,
-  ShieldCheck,
   Building2,
   Calendar,
 } from "lucide-react";
@@ -434,7 +433,7 @@ export function ParentBillingPage() {
       </div>
 
       {/* Aggregate KPI / Metrics Bar */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0 rounded-xl border border-border bg-gradient-to-b from-card to-muted/20 p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">
@@ -468,30 +467,15 @@ export function ParentBillingPage() {
         <div className="min-w-0 rounded-xl border border-border bg-gradient-to-b from-card to-muted/20 p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">
-              Next Renewal Date
+              Invoices & Receipts
             </span>
-            <Calendar className="size-4 text-primary" />
+            <Receipt className="size-4 text-primary" />
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight text-foreground font-heading">
-            {activeSubs[0]?.nextBillingDate ?? "—"}
+            {invoices.length}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Autopay enabled via card
-          </p>
-        </div>
-
-        <div className="min-w-0 rounded-xl border border-border bg-gradient-to-b from-card to-muted/20 p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Payment Security
-            </span>
-            <ShieldCheck className="size-4 text-emerald-500" />
-          </div>
-          <p className="mt-2 text-base font-semibold tracking-tight text-foreground">
-            Mastercard ···· 4242
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            PCI-DSS compliant token
+            Available for download
           </p>
         </div>
       </div>
