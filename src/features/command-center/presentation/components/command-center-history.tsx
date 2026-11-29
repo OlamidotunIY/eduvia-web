@@ -1,11 +1,10 @@
 import { useState, useMemo } from "react";
 import {
-  Bell,
   ChevronDown,
   ChevronRight,
   MessageSquare,
   MoreHorizontal,
-  PanelLeftClose,
+  PanelRightClose,
   Pin,
   PinOff,
   Search,
@@ -99,58 +98,66 @@ export function CommandCenterHistory({
           <span className="truncate leading-normal">{thread.title}</span>
         </div>
 
-        {/* 3-dots hover action */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-opacity"
-              />
-            }
-          >
-            <MoreHorizontal className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36 text-xs sm:text-sm">
-            {onTogglePin && (
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onTogglePin(thread.id);
-                }}
-                className="gap-2 text-xs sm:text-sm"
-              >
-                {thread.pinned ? (
-                  <>
-                    <PinOff className="size-3.5" />
-                    <span>Unpin</span>
-                  </>
-                ) : (
-                  <>
-                    <Pin className="size-3.5" />
-                    <span>Pin</span>
-                  </>
-                )}
-              </DropdownMenuItem>
-            )}
-            {onDeleteThread && (
-              <>
-                <DropdownMenuSeparator />
+        <div className="ml-2 flex items-center gap-1 shrink-0">
+          {thread.updatedAt && (
+            <span className="text-[11px] tabular-nums text-muted-foreground/70">
+              {thread.updatedAt}
+            </span>
+          )}
+
+          {/* 3-dots hover action */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={(e) => e.stopPropagation()}
+                  className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-opacity"
+                />
+              }
+            >
+              <MoreHorizontal className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36 text-xs sm:text-sm">
+              {onTogglePin && (
                 <DropdownMenuItem
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteThread(thread.id);
+                    onTogglePin(thread.id);
                   }}
-                  className="gap-2 text-destructive text-xs sm:text-sm"
+                  className="gap-2 text-xs sm:text-sm"
                 >
-                  <Trash2 className="size-3.5" />
-                  <span>Delete</span>
+                  {thread.pinned ? (
+                    <>
+                      <PinOff className="size-3.5" />
+                      <span>Unpin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pin className="size-3.5" />
+                      <span>Pin</span>
+                    </>
+                  )}
                 </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              )}
+              {onDeleteThread && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteThread(thread.id);
+                    }}
+                    className="gap-2 text-destructive text-xs sm:text-sm"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>Delete</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     );
   };
@@ -179,21 +186,12 @@ export function CommandCenterHistory({
 
           <button
             type="button"
-            aria-label="Notifications"
-            title="Notifications"
-            className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors cursor-pointer"
-          >
-            <Bell className="size-3.5" />
-          </button>
-
-          <button
-            type="button"
             onClick={onCollapsePanel}
-            aria-label="Close sidebar"
-            title="Close sidebar"
+            aria-label="Close chats drawer"
+            title="Close chats drawer"
             className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors cursor-pointer"
           >
-            <PanelLeftClose className="size-3.5" />
+            <PanelRightClose className="size-3.5" />
           </button>
         </div>
       </div>

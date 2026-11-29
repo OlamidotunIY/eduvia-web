@@ -1,23 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Plus, Search } from "lucide-react";
-import { cn } from "cn";
-import { useLayout } from "@/app/providers/layout-provider";
-import { useMainHeaderSlot } from "@/app/shell/main/header";
-import { sessionStore } from "@/shared/store";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { AlertTriangle, PanelRightOpen } from "lucide-react";
+import { MainHeaderPortal } from "@/app/shell/main/header/main-header-slot";
 import {
-  AVAILABLE_MODELS,
-  INITIAL_COMMAND_THREADS,
-  getPromptsForRole,
-} from "../../model/command-center.mock";
+  AiQuotaError,
+  teacherAiApi,
+  useUiContext,
+  useVoiceDictation,
+} from "@/features/ai";
+import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import {
+  sessionStore,
+  useRememberedCommandCenterThread,
+  useTeacherPlansDialog,
+  workspaceRouteMemoryStore,
+} from "@/shared/store";
+import { Button } from "@/shared/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/shared/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import {
+  commandCenterCacheStore,
+  useCommandCenterThreads,
+} from "../../model/command-center-cache";
+import { getPromptsForRole } from "../../model/command-center.mock";
 import type {
-  AIModelOption,
   CommandMessage,
   CommandMode,
   CommandThread,
   ContextAttachment,
-  OrchestrationStep,
   QuickCommandPrompt,
+  ToolStepProgress,
 } from "../../model/command-center.types";
 import { CommandCenterComposer } from "../components/command-center-composer";
 import {
@@ -26,111 +44,275 @@ import {
 } from "../components/command-center-history";
 import { CommandCenterThreadView } from "../components/command-center-thread";
 
-function createStepsForPrompt(
-  prompt: string,
-  contexts: ContextAttachment[],
-): OrchestrationStep[] {
-  const scopeLabel = contexts[0]?.label ?? "Active Classrooms";
-  const lower = prompt.toLowerCase();
-
-  if (lower.includes("report") || lower.includes("parent")) {
-    return [
-      {
-        id: `step-${Date.now()}-1`,
-        title: `Audited recent Lesson Reports in ${scopeLabel}`,
-        detail: "Reviewed participation notes, completion status, and exit scores.",
-        module: "Lesson Reports",
-        status: "running",
-      },
-      {
-        id: `step-${Date.now()}-2`,
-        title: "Grouped mastery trends across learners",
-        detail: "Identified common concept bottlenecks from recent board work.",
-        module: "Student Progress",
-        status: "pending",
-      },
-      {
-        id: `step-${Date.now()}-3`,
-        title: "Drafted concise parent feedback notes",
-        detail: "Prepared review-ready updates aligned with your teaching tone.",
-        module: "Messages",
-        status: "pending",
-      },
-      {
-        id: `step-${Date.now()}-4`,
-        title: "Prepared Monday recap checklist",
-        detail: "Queued a 5-minute starter prompt for the next lesson.",
-        module: "Calendar",
-        status: "pending",
-      },
-    ];
-  }
-
-  return [
-    {
-      id: `step-${Date.now()}-1`,
-      title: `Loaded curriculum scope for ${scopeLabel}`,
-      detail: "Aligned pacing targets and upcoming lesson objectives.",
-      module: "Curriculum",
-      status: "running",
-    },
-    {
-      id: `step-${Date.now()}-2`,
-      title: "Generated tailored problems & worked examples",
-      detail: "Balanced conceptual warm-ups with progressive practice prompts.",
-      module: "Question Bank",
-      status: "pending",
-    },
-    {
-      id: `step-${Date.now()}-3`,
-      title: "Staged materials for the Learning Board",
-      detail: "Queued interactive prompts so you can insert them mid-lesson.",
-      module: "Learning Board",
-      status: "pending",
-    },
-    {
-      id: `step-${Date.now()}-4`,
-      title: "Synced schedule summary and teaching notes",
-      detail: "Updated session timeline ready for review before class starts.",
-      module: "Calendar",
-      status: "pending",
-    },
-  ];
+function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return `${diffSec}s`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  return `${Math.floor(diffHr / 24)}d`;
 }
 
-function nowTimeLabel(): string {
-  return new Date().toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function createThreadRecord(input: {
+  id: string;
+  title: string;
+  kind: CommandMode;
+  updatedAt: string;
+  contexts?: ContextAttachment[];
+  isRunning?: boolean;
+}): CommandThread {
+  return {
+    id: input.id,
+    title: input.title,
+    subtitle: input.kind === "orchestrate" ? "Orchestration" : "Eduvia AI",
+    kind: input.kind,
+    accent: input.kind === "orchestrate" ? "amber" : "emerald",
+    iconKind: input.kind === "orchestrate" ? "workflow" : "book",
+    preview: input.title,
+    updatedAt: formatRelativeTime(input.updatedAt),
+    isRunning: input.isRunning,
+    contexts: input.contexts ?? [],
+    messages: [],
+  };
 }
 
 export function CommandCenterPage() {
-  const { isSidebarOpen, setSidebarOpen } = useLayout();
-  const { element: headerSlot } = useMainHeaderSlot();
   const currentUser = sessionStore((state) => state.currentUser);
+  const orgId = currentUser?.activeOrganization?.id;
+  const userRole = currentUser?.user.userType ?? "teacher";
+  const firstName = currentUser?.user.firstName;
+  const userInitials = useMemo(() => {
+    const f = currentUser?.user.firstName?.[0] ?? "E";
+    const l = currentUser?.user.lastName?.[0] ?? "D";
+    return `${f}${l}`.toUpperCase();
+  }, [currentUser?.user.firstName, currentUser?.user.lastName]);
 
-  const [threads, setThreads] = useState<CommandThread[]>(
-    INITIAL_COMMAND_THREADS,
+  const quickPrompts = useMemo(() => getPromptsForRole(userRole), [userRole]);
+  const uiContext = useUiContext();
+
+  const { conversationId } = useParams<{ conversationId?: string }>();
+  const navigate = useNavigate();
+  const rememberedThreadId = useRememberedCommandCenterThread(orgId);
+  const selectedThreadId = conversationId ?? null;
+
+  const threads = useCommandCenterThreads(orgId);
+  const setThreads = useCallback(
+    (
+      updater: CommandThread[] | ((prev: CommandThread[]) => CommandThread[]),
+    ) => {
+      if (!orgId) return;
+      commandCenterCacheStore.getState().setThreads(orgId, updater);
+    },
+    [orgId],
   );
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(
-    INITIAL_COMMAND_THREADS[0]?.id ?? null,
-  );
-  const [activeFilter, setActiveFilter] = useState<SessionFilterTab>("all");
+  const [isLoadingThread, setIsLoadingThread] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const skipNextUrlLoadRef = useRef<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-
-  // Mutual-exclusivity state matching MessagesPage
-  const [userWantsDesktopHistory, setUserWantsDesktopHistory] = useState(true);
-  const [mobileShowHistory, setMobileShowHistory] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<SessionFilterTab>("all");
 
   const [draft, setDraft] = useState("");
-  const [mode, setMode] = useState<CommandMode>("orchestrate");
-  const [selectedModel, setSelectedModel] = useState<AIModelOption>(
-    AVAILABLE_MODELS[0],
+  const [mode, setMode] = useState<CommandMode>("discuss");
+  const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [canUseOrchestration, setCanUseOrchestration] = useState(false);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+
+  const {
+    isDictating: isVoiceActive,
+    audioLevels,
+    startDictation,
+    stopDictation,
+  } = useVoiceDictation();
+  const draftBeforeDictationRef = useRef("");
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const sendingThreadIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!orgId) return;
+
+    void teacherAiApi
+      .getEntitlements(orgId)
+      .then((res) => {
+        setCanUseOrchestration(res.canUseOrchestration);
+        if (!res.canUseOrchestration) {
+          setMode("discuss");
+        }
+      })
+      .catch(() => {
+        setCanUseOrchestration(false);
+      });
+
+    void teacherAiApi
+      .listConversations(orgId, 30, 0)
+      .then((res) => {
+        const mapped: CommandThread[] = (res.items ?? []).map((conv) =>
+          createThreadRecord({
+            id: conv.id,
+            title: conv.title || "New conversation",
+            kind: "discuss",
+            updatedAt: conv.updatedAt,
+          }),
+        );
+        setThreads((prev) => {
+          const prevById = new Map(prev.map((t) => [t.id, t]));
+          const nextList = mapped.map((conv) => {
+            const existing = prevById.get(conv.id);
+            return existing
+              ? {
+                  ...conv,
+                  messages: existing.messages,
+                  pinned: existing.pinned,
+                  isRunning: existing.isRunning,
+                }
+              : conv;
+          });
+          for (const existing of prev) {
+            if (!nextList.some((c) => c.id === existing.id)) {
+              nextList.unshift(existing);
+            }
+          }
+          return nextList;
+        });
+      })
+      .catch(() => {
+        setThreads((prev) => prev);
+      });
+  }, [orgId, setThreads]);
+
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === selectedThreadId) ?? null,
+    [selectedThreadId, threads],
   );
-  const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
-    [],
+
+  const loadThreadDetail = useCallback(
+    async (threadId: string) => {
+      if (!orgId) return;
+      const cachedThread = commandCenterCacheStore
+        .getState()
+        .threadsByOrg[orgId]?.find((t) => t.id === threadId);
+      if (!cachedThread || cachedThread.messages.length === 0) {
+        setIsLoadingThread(true);
+      }
+      try {
+        const detail = await teacherAiApi.getConversation(orgId, threadId);
+        const rawMessages = detail.messages ?? [];
+        const isThreadCurrentlySending =
+          sendingThreadIdRef.current === threadId;
+        const mappedMessages: CommandMessage[] = rawMessages.map((m, idx) => {
+          const role =
+            m.role === "user" || m.role === "teacher" ? "user" : "assistant";
+          const isTrailingUnansweredPrompt =
+            role === "user" &&
+            idx === rawMessages.length - 1 &&
+            !isThreadCurrentlySending;
+
+          return {
+            id: m.id,
+            role,
+            mode,
+            content: m.content,
+            timestamp: new Date(m.createdAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            contexts: [],
+            ...(isTrailingUnansweredPrompt
+              ? { sendError: "Failed to send" }
+              : {}),
+          };
+        });
+        setThreads((prev) => {
+          const exists = prev.some((t) => t.id === threadId);
+          if (exists) {
+            return prev.map((t) =>
+              t.id === threadId
+                ? {
+                    ...t,
+                    title: detail.title || t.title,
+                    messages: mappedMessages,
+                  }
+                : t,
+            );
+          }
+          return [
+            {
+              ...createThreadRecord({
+                id: detail.id,
+                title: detail.title || "Conversation",
+                kind: mode,
+                updatedAt: detail.updatedAt,
+              }),
+              messages: mappedMessages,
+            },
+            ...prev,
+          ];
+        });
+      } catch (error) {
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status === 404) {
+          workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
+          setThreads((prev) => prev.filter((t) => t.id !== threadId));
+          if (conversationId === threadId) {
+            navigate(APP_ROUTES.COMMAND_CENTER, { replace: true });
+          }
+        }
+      } finally {
+        setIsLoadingThread(false);
+      }
+    },
+    [conversationId, mode, navigate, orgId, setThreads],
   );
+
+  // Persist active conversation in current session memory
+  useEffect(() => {
+    if (!orgId || !conversationId) return;
+    workspaceRouteMemoryStore
+      .getState()
+      .setCommandCenterThread(orgId, conversationId);
+  }, [conversationId, orgId]);
+
+  useEffect(() => {
+    if (!orgId || !conversationId) return;
+    if (skipNextUrlLoadRef.current === conversationId) {
+      skipNextUrlLoadRef.current = null;
+      return;
+    }
+    void loadThreadDetail(conversationId);
+  }, [conversationId, loadThreadDetail, orgId]);
+
+  const handleSelectThread = (threadId: string) => {
+    if (orgId) {
+      workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, threadId);
+    }
+    navigate(`${APP_ROUTES.COMMAND_CENTER}/${threadId}`);
+  };
+
+  const handleNewSession = () => {
+    if (orgId) {
+      workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
+    }
+    navigate(APP_ROUTES.COMMAND_CENTER);
+    setDraft("");
+    setNoticeBanner(null);
+  };
+
+  const handleDeleteThread = async (threadId: string) => {
+    if (!orgId) return;
+    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    if (rememberedThreadId === threadId) {
+      workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
+    }
+    if (selectedThreadId === threadId) {
+      navigate(APP_ROUTES.COMMAND_CENTER, { replace: true });
+    }
+    try {
+      await teacherAiApi.deleteConversation(orgId, threadId);
+    } catch {
+      // Non-fatal
+    }
+  };
 
   const handleTogglePin = (threadId: string) => {
     setThreads((prev) =>
@@ -138,69 +320,15 @@ export function CommandCenterPage() {
     );
   };
 
-  const handleDeleteThread = (threadId: string) => {
-    setThreads((prev) => prev.filter((t) => t.id !== threadId));
-    if (selectedThreadId === threadId) {
-      setSelectedThreadId(null);
-    }
-  };
-
-  const timersRef = useRef<number[]>([]);
-
-  const clearScheduledTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-  }, []);
-
-  useEffect(() => {
-    return () => clearScheduledTimers();
-  }, [clearScheduledTimers]);
-
-  const showDesktopHistory = !isSidebarOpen && userWantsDesktopHistory;
-  const showMobileHistory = !isSidebarOpen && mobileShowHistory;
-
-  const activeThread = useMemo(
-    () => threads.find((t) => t.id === selectedThreadId) ?? null,
-    [threads, selectedThreadId],
-  );
-
-  const quickPrompts = useMemo(
-    () => getPromptsForRole(currentUser?.user.userType),
-    [currentUser?.user.userType],
-  );
-
-  const userInitials = useMemo(() => {
-    const first = currentUser?.user.firstName?.[0] ?? "";
-    const last = currentUser?.user.lastName?.[0] ?? "";
-    return (first + last).toUpperCase() || "ED";
-  }, [currentUser?.user.firstName, currentUser?.user.lastName]);
-
-  const handleToggleHistoryPanel = () => {
-    if (isSidebarOpen) {
-      // Mutual-exclusivity rule: opening conversation list minimizes main sidebar
-      setSidebarOpen(false);
-      setUserWantsDesktopHistory(true);
-      setMobileShowHistory(true);
+  const handleModeChange = (nextMode: CommandMode) => {
+    if (nextMode === "orchestrate" && !canUseOrchestration) {
+      setNoticeBanner(
+        "AI orchestration requires a paid subscription plan. On the Free plan you can ask general Eduvia questions using low-tier models.",
+      );
       return;
     }
-
-    if (window.innerWidth < 768) {
-      setMobileShowHistory((prev) => !prev);
-    } else {
-      setUserWantsDesktopHistory((prev) => !prev);
-    }
-  };
-
-  const handleSelectThread = (threadId: string) => {
-    setSelectedThreadId(threadId);
-    setSidebarOpen(false);
-    setMobileShowHistory(false);
-  };
-
-  const handleNewSession = () => {
-    setSelectedThreadId(null);
-    setSidebarOpen(false);
-    setMobileShowHistory(false);
+    setNoticeBanner(null);
+    setMode(nextMode);
   };
 
   const handleToggleContext = (ctx: ContextAttachment) => {
@@ -211,431 +339,627 @@ export function CommandCenterPage() {
     );
   };
 
-  const runOrchestrationSimulation = useCallback(
-    (
-      threadId: string,
-      messageId: string,
-      title: string,
-      steps: OrchestrationStep[],
-      startIndex: number,
+  const sendPrompt = useCallback(
+    async (
+      promptText: string,
+      options?: { retryMessageId?: string; retryClientMsgId?: string },
     ) => {
-      clearScheduledTimers();
+      const trimmed = promptText.trim();
+      if (!trimmed || !orgId || isSending) return;
 
-      const total = steps.length;
-      if (startIndex >= total) return;
+      setIsSending(true);
+      setNoticeBanner(null);
+      abortControllerRef.current?.abort();
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+      let targetThreadId = selectedThreadId;
+      sendingThreadIdRef.current = targetThreadId;
+      let activeUserMsgId = options?.retryClientMsgId ?? `user-${Date.now()}`;
+      const isRetry = Boolean(options?.retryMessageId || options?.retryClientMsgId);
+      const assistantMsgId = `assistant-${Date.now() + 1}`;
 
-      const scheduleStep = (idx: number, currentSteps: OrchestrationStep[]) => {
-        const updatedSteps = currentSteps.map((s, i) => ({
-          ...s,
-          status:
-            i < idx
-              ? ("completed" as const)
-              : i === idx
-                ? ("running" as const)
-                : ("pending" as const),
-          durationLabel: i < idx ? (s.durationLabel ?? "1.1s") : s.durationLabel,
-        }));
+      try {
+        if (!targetThreadId) {
+          const title = trimmed.slice(0, 60);
+          const created = await teacherAiApi.createConversation(orgId, title);
+          targetThreadId = created.id;
+          sendingThreadIdRef.current = created.id;
+          const newThread = createThreadRecord({
+            id: created.id,
+            title: created.title || title,
+            kind: mode,
+            updatedAt: created.updatedAt,
+            contexts: selectedContexts,
+            isRunning: true,
+          });
+          skipNextUrlLoadRef.current = created.id;
+          setThreads((prev) => [newThread, ...prev]);
+          workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, created.id);
+          navigate(`${APP_ROUTES.COMMAND_CENTER}/${created.id}`, {
+            replace: true,
+          });
+        }
+
+        const nowLabel = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
         setThreads((prev) =>
           prev.map((t) =>
-            t.id !== threadId
-              ? t
-              : {
-                  ...t,
-                  isRunning: true,
-                  isPaused: false,
-                  statusLabel: `Running (${idx}/${total})`,
-                  messages: t.messages.map((m) =>
-                    m.id === messageId && m.orchestration
-                      ? {
-                          ...m,
-                          orchestration: {
-                            ...m.orchestration,
-                            state: "running",
-                            summary: `Executing step ${idx + 1} of ${total}`,
-                            steps: updatedSteps,
-                          },
-                        }
-                      : m,
-                  ),
-                },
-          ),
-        );
-
-        const tId = window.setTimeout(() => {
-          const nextSteps = updatedSteps.map((s, i) =>
-            i === idx
-              ? { ...s, status: "completed" as const, durationLabel: "1.1s" }
-              : s,
-          );
-
-          if (idx + 1 < total) {
-            scheduleStep(idx + 1, nextSteps);
-          } else {
-            const spokenDone = `Finished all ${total} steps for ${title}. Everything is staged and ready for your review.`;
-
-            setThreads((prev) =>
-              prev.map((t) =>
-                t.id !== threadId
-                  ? t
-                  : {
-                      ...t,
-                      isRunning: false,
-                      isPaused: false,
-                      statusLabel: "Completed",
-                      preview: spokenDone,
-                      messages: t.messages.map((m) =>
-                        m.id === messageId && m.orchestration
-                          ? {
-                              ...m,
-                              spokenNote: spokenDone,
-                              content:
-                                "Orchestration complete. I've coordinated every step across the selected Eduvia modules and attached direct links below.",
-                              orchestration: {
-                                ...m.orchestration,
-                                state: "completed",
-                                summary: `${total} of ${total} actions completed`,
-                                steps: nextSteps,
-                                artifacts: m.orchestration.artifacts ?? [
-                                  {
-                                    id: `art-${Date.now()}-1`,
-                                    label: "Updated Lesson Schedule",
-                                    targetRoute: "/calendar",
-                                    meta: "Calendar",
-                                  },
-                                  {
-                                    id: `art-${Date.now()}-2`,
-                                    label: "Staged Question Set (5)",
-                                    targetRoute: "/questions",
-                                    meta: "Question Bank",
-                                  },
-                                ],
-                              },
-                            }
-                          : m,
-                      ),
-                    },
-              ),
-            );
-          }
-        }, 1050);
-
-        timersRef.current.push(tId);
-      };
-
-      scheduleStep(startIndex, steps);
-    },
-    [clearScheduledTimers],
-  );
-
-  const submitCommand = useCallback(
-    (
-      promptText: string,
-      commandMode: CommandMode,
-      contexts: ContextAttachment[],
-    ) => {
-      const cleanPrompt = promptText.trim();
-      if (!cleanPrompt) return;
-
-      const time = nowTimeLabel();
-      const userMsg: CommandMessage = {
-        id: `msg-u-${Date.now()}`,
-        role: "user",
-        mode: commandMode,
-        content: cleanPrompt,
-        timestamp: time,
-        contexts: contexts.length > 0 ? contexts : undefined,
-      };
-
-      const targetThreadId = selectedThreadId ?? `thread-${Date.now()}`;
-      const derivedTitle =
-        cleanPrompt.length > 42
-          ? `${cleanPrompt.slice(0, 42).trim()}...`
-          : cleanPrompt;
-
-      if (commandMode === "orchestrate") {
-        const steps = createStepsForPrompt(cleanPrompt, contexts);
-        const assistantId = `msg-a-${Date.now()}`;
-        const assistantMsg: CommandMessage = {
-          id: assistantId,
-          role: "assistant",
-          mode: "orchestrate",
-          timestamp: time,
-          content: "Coordinating your request across Eduvia modules...",
-          orchestration: {
-            id: `orch-${Date.now()}`,
-            goal: derivedTitle,
-            summary: `Starting step 1 of ${steps.length}`,
-            state: "running",
-            steps,
-          },
-        };
-
-        setThreads((prev) => {
-          const exists = prev.some((t) => t.id === targetThreadId);
-          if (exists) {
-            return prev.map((t) =>
-              t.id === targetThreadId
-                ? {
-                    ...t,
-                    kind: "orchestrate",
-                    updatedAt: "Just now",
-                    isRunning: true,
-                    isPaused: false,
-                    statusLabel: `Running (0/${steps.length})`,
-                    preview: cleanPrompt,
-                    messages: [...t.messages, userMsg, assistantMsg],
-                  }
-                : t,
-            );
-          }
-
-          const newThread: CommandThread = {
-            id: targetThreadId,
-            title: derivedTitle,
-            subtitle:
-              contexts.length > 0
-                ? contexts.map((c) => c.label).join(", ")
-                : "Multi-module orchestration",
-            kind: "orchestrate",
-            accent: "emerald",
-            iconKind: "workflow",
-            preview: cleanPrompt,
-            updatedAt: "Just now",
-            isRunning: true,
-            statusLabel: `Running (0/${steps.length})`,
-            contexts,
-            messages: [userMsg, assistantMsg],
-          };
-          return [newThread, ...prev];
-        });
-
-        setSelectedThreadId(targetThreadId);
-        setDraft("");
-        runOrchestrationSimulation(
-          targetThreadId,
-          assistantId,
-          derivedTitle,
-          steps,
-          0,
-        );
-        return;
-      }
-
-      const discussReply = `For "${derivedTitle}", start with a single worked example on the Learning Board in ${contexts[0]?.label ?? "your classroom"}, highlight the sign or variable transition before solving, and run a 2-minute check before independent practice.`;
-
-      const assistantMsg: CommandMessage = {
-        id: `msg-a-${Date.now()}`,
-        role: "assistant",
-        mode: "discuss",
-        timestamp: time,
-        spokenNote: discussReply,
-        content: discussReply,
-      };
-
-      setThreads((prev) => {
-        const exists = prev.some((t) => t.id === targetThreadId);
-        if (exists) {
-          return prev.map((t) =>
             t.id === targetThreadId
               ? {
                   ...t,
-                  updatedAt: "Just now",
-                  preview: discussReply,
-                  messages: [...t.messages, userMsg, assistantMsg],
+                  isRunning: true,
+                  updatedAt: formatRelativeTime(new Date().toISOString()),
+                  messages: isRetry
+                    ? [
+                        ...t.messages.map((m) =>
+                          m.id === activeUserMsgId
+                            ? { ...m, sendError: undefined }
+                            : m,
+                        ),
+                        {
+                          id: assistantMsgId,
+                          role: "assistant",
+                          mode,
+                          content: "",
+                          timestamp: nowLabel,
+                          statusLabel: "Retrying request…",
+                          activeTools: [],
+                          toolSteps: [],
+                          isStreaming: true,
+                        },
+                      ]
+                    : [
+                        ...t.messages,
+                        {
+                          id: activeUserMsgId,
+                          role: "user",
+                          mode,
+                          content: trimmed,
+                          timestamp: nowLabel,
+                          contexts: selectedContexts,
+                        },
+                        {
+                          id: assistantMsgId,
+                          role: "assistant",
+                          mode,
+                          content: "",
+                          timestamp: nowLabel,
+                          statusLabel: "Understanding your request…",
+                          activeTools: [],
+                          toolSteps: [],
+                          isStreaming: true,
+                        },
+                      ],
                 }
               : t,
+          ),
+        );
+
+        let accumulated = "";
+        let currentStatus: string | undefined = isRetry
+          ? "Retrying request…"
+          : "Understanding your request…";
+        let currentTools: string[] = [];
+        let currentToolSteps: ToolStepProgress[] = [];
+
+        const updateAssistantMessage = (
+          patch: Partial<CommandMessage>,
+          preview?: string,
+        ) => {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? {
+                    ...t,
+                    ...(preview !== undefined ? { preview } : {}),
+                    messages: t.messages.map((m) =>
+                      m.id === assistantMsgId ? { ...m, ...patch } : m,
+                    ),
+                  }
+                : t,
+            ),
           );
+        };
+
+        await teacherAiApi.streamMessage(
+          orgId,
+          targetThreadId,
+          {
+            message: trimmed,
+            uiContext: {
+              ...uiContext,
+              surface: "command_center",
+            } as typeof uiContext & { surface: string },
+            metadata: {
+              mode,
+              contexts: selectedContexts.map((c) => c.label),
+            },
+            ...(options?.retryMessageId
+              ? { retryMessageId: options.retryMessageId }
+              : {}),
+          },
+          (evt) => {
+            if (evt.event === "user_message") {
+              const serverMsgId =
+                typeof evt.data.messageId === "string"
+                  ? evt.data.messageId
+                  : null;
+              if (serverMsgId && serverMsgId !== activeUserMsgId) {
+                const prevClientId = activeUserMsgId;
+                activeUserMsgId = serverMsgId;
+                setThreads((prev) =>
+                  prev.map((t) =>
+                    t.id === targetThreadId
+                      ? {
+                          ...t,
+                          messages: t.messages.map((m) =>
+                            m.id === prevClientId ? { ...m, id: serverMsgId } : m,
+                          ),
+                        }
+                      : t,
+                  ),
+                );
+              }
+            } else if (evt.event === "status") {
+              const nextStatus =
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : typeof evt.data.phase === "string"
+                    ? evt.data.phase
+                    : "Thinking…";
+              const tools = Array.isArray(evt.data.tools)
+                ? evt.data.tools.filter((t): t is string => typeof t === "string")
+                : [];
+              if (tools.length > 0) {
+                currentTools = Array.from(new Set([...currentTools, ...tools]));
+                for (const toolName of tools) {
+                  const hasRunning = currentToolSteps.some(
+                    (s) => s.toolName === toolName && s.status === "running",
+                  );
+                  if (!hasRunning) {
+                    currentToolSteps = [
+                      ...currentToolSteps,
+                      {
+                        id: `${toolName}-${currentToolSteps.length}`,
+                        toolName,
+                        status: "running",
+                        summary: `Calling ${toolName.replace(/_/g, " ")}…`,
+                      },
+                    ];
+                  }
+                }
+              }
+              currentStatus = nextStatus;
+              updateAssistantMessage({
+                statusLabel: currentStatus,
+                activeTools: currentTools,
+                toolSteps: currentToolSteps,
+              });
+            } else if (evt.event === "tool") {
+              const toolName =
+                typeof evt.data.tool_name === "string"
+                  ? evt.data.tool_name
+                  : typeof evt.data.toolName === "string"
+                    ? evt.data.toolName
+                    : typeof evt.data.name === "string"
+                      ? evt.data.name
+                      : null;
+              if (toolName) {
+                const rawStatus =
+                  typeof evt.data.status === "string"
+                    ? evt.data.status
+                    : "running";
+                const normalizedStatus: ToolStepProgress["status"] =
+                  rawStatus === "running"
+                    ? "running"
+                    : rawStatus === "proposed"
+                      ? "proposed"
+                      : rawStatus === "duplicate_skipped"
+                        ? "skipped"
+                        : rawStatus === "error" ||
+                            rawStatus === "denied" ||
+                            rawStatus === "invalid_arguments" ||
+                            rawStatus === "unavailable"
+                          ? "failed"
+                          : "succeeded";
+                const stepId =
+                  typeof evt.data.execution_id === "string" &&
+                  evt.data.execution_id
+                    ? evt.data.execution_id
+                    : typeof evt.data.executionId === "string" &&
+                        evt.data.executionId
+                      ? evt.data.executionId
+                      : `${toolName}-${currentToolSteps.length}`;
+                const summary =
+                  typeof evt.data.summary === "string"
+                    ? evt.data.summary
+                    : undefined;
+
+                const matchIdx = currentToolSteps.findIndex(
+                  (s) =>
+                    s.id === stepId ||
+                    (s.toolName === toolName && s.status === "running"),
+                );
+                if (matchIdx >= 0) {
+                  currentToolSteps = currentToolSteps.map((s, idx) =>
+                    idx === matchIdx
+                      ? {
+                          ...s,
+                          id: stepId,
+                          status: normalizedStatus,
+                          ...(summary ? { summary } : {}),
+                        }
+                      : s,
+                  );
+                } else {
+                  currentToolSteps = [
+                    ...currentToolSteps,
+                    {
+                      id: stepId,
+                      toolName,
+                      status: normalizedStatus,
+                      summary,
+                    },
+                  ];
+                }
+
+                currentTools = currentToolSteps
+                  .filter((s) => s.status === "running")
+                  .map((s) => s.toolName);
+                updateAssistantMessage({
+                  activeTools: currentTools,
+                  toolSteps: currentToolSteps,
+                });
+              }
+            } else if (evt.event === "delta") {
+              const delta =
+                typeof evt.data.delta === "string"
+                  ? evt.data.delta
+                  : typeof evt.data.text === "string"
+                    ? evt.data.text
+                    : "";
+              if (!delta) return;
+              accumulated += delta;
+              currentStatus = undefined;
+              updateAssistantMessage(
+                {
+                  content: accumulated,
+                  statusLabel: undefined,
+                },
+                accumulated.slice(0, 80),
+              );
+            } else if (evt.event === "done") {
+              currentStatus = undefined;
+              updateAssistantMessage({
+                statusLabel: undefined,
+                activeTools: [],
+                isStreaming: false,
+              });
+            } else if (evt.event === "error") {
+              const msg =
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : "Failed to send";
+              setNoticeBanner(msg);
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === targetThreadId
+                    ? {
+                        ...t,
+                        messages: t.messages.map((m) =>
+                          m.id === activeUserMsgId
+                            ? { ...m, sendError: "Failed to send" }
+                            : m.id === assistantMsgId
+                              ? { ...m, statusLabel: undefined, isStreaming: false }
+                              : m,
+                        ),
+                      }
+                    : t,
+                ),
+              );
+            }
+          },
+          abortController.signal,
+        );
+
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === targetThreadId
+              ? {
+                  ...t,
+                  isRunning: false,
+                  messages: t.messages.map((m) =>
+                    m.id === assistantMsgId
+                      ? { ...m, statusLabel: undefined, isStreaming: false }
+                      : m,
+                  ),
+                }
+              : t,
+          ),
+        );
+      } catch (error) {
+        const isAborted =
+          abortController.signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError") ||
+          (error as { name?: string })?.name === "AbortError";
+
+        if (isAborted) {
+          if (targetThreadId) {
+            setThreads((prev) =>
+              prev.map((t) =>
+                t.id === targetThreadId
+                  ? {
+                      ...t,
+                      isRunning: false,
+                      messages: t.messages.map((m) =>
+                        m.id === assistantMsgId
+                          ? {
+                              ...m,
+                              statusLabel: undefined,
+                              isStreaming: false,
+                            }
+                          : m,
+                      ),
+                    }
+                  : t,
+              ),
+            );
+          }
+          return;
         }
 
-        const newThread: CommandThread = {
-          id: targetThreadId,
-          title: derivedTitle,
-          subtitle:
-            contexts[0]?.label ?? "Teaching strategy & classroom discussion",
-          kind: "discuss",
-          accent: "purple",
-          iconKind: "calculator",
-          preview: discussReply,
-          updatedAt: "Just now",
-          statusLabel: "Discussion",
-          contexts,
-          messages: [userMsg, assistantMsg],
-        };
-        return [newThread, ...prev];
-      });
-
-      setSelectedThreadId(targetThreadId);
-      setDraft("");
-      clearScheduledTimers();
+        const message =
+          error instanceof AiQuotaError || error instanceof Error
+            ? error.message
+            : "Failed to reach Eduvia AI.";
+        setNoticeBanner(message);
+        if (targetThreadId) {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? {
+                    ...t,
+                    isRunning: false,
+                    messages: t.messages.map((m) =>
+                      m.id === activeUserMsgId
+                        ? { ...m, sendError: "Failed to send" }
+                        : m.id === assistantMsgId
+                          ? {
+                              ...m,
+                              statusLabel: undefined,
+                              isStreaming: false,
+                            }
+                          : m,
+                    ),
+                  }
+                : t,
+            ),
+          );
+        }
+      } finally {
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
+        sendingThreadIdRef.current = null;
+        setIsSending(false);
+      }
     },
-    [clearScheduledTimers, runOrchestrationSimulation, selectedThreadId],
+    [isSending, mode, navigate, orgId, selectedContexts, selectedThreadId, setThreads, uiContext],
   );
 
-  const handleResumeOrchestration = (threadId: string) => {
-    const thread = threads.find((t) => t.id === threadId);
-    if (!thread) return;
-
-    const targetMsg = [...thread.messages]
-      .reverse()
-      .find((m) => m.orchestration && m.orchestration.state === "paused");
-
-    if (!targetMsg?.orchestration) return;
-
-    const firstUnfinished = targetMsg.orchestration.steps.findIndex(
-      (s) => s.status !== "completed",
+  const handleStopGeneration = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    const activeId = sendingThreadIdRef.current ?? selectedThreadId;
+    sendingThreadIdRef.current = null;
+    setIsSending(false);
+    if (!activeId) return;
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeId
+          ? {
+              ...t,
+              isRunning: false,
+              messages: t.messages.map((m) =>
+                m.isStreaming
+                  ? { ...m, statusLabel: undefined, isStreaming: false }
+                  : m,
+              ),
+            }
+          : t,
+      ),
     );
-    const startIdx = firstUnfinished === -1 ? 0 : firstUnfinished;
+  }, [selectedThreadId, setThreads]);
 
-    runOrchestrationSimulation(
-      thread.id,
-      targetMsg.id,
-      thread.title,
-      targetMsg.orchestration.steps,
-      startIdx,
-    );
+  const handleSend = () => {
+    if (!draft.trim()) return;
+    const text = draft;
+    setDraft("");
+    void sendPrompt(text);
+  };
+
+  const handleToggleVoice = async () => {
+    if (!orgId) return;
+    if (isVoiceActive) {
+      stopDictation();
+      return;
+    }
+
+    const baseDraft = draft.trimEnd();
+    draftBeforeDictationRef.current = baseDraft;
+    setNoticeBanner(null);
+
+    await startDictation({
+      orgId,
+      draftPrefix: baseDraft,
+      contextHints: [
+        uiContext.currentRoute,
+        uiContext.currentViewId,
+        ...selectedContexts.map((c) => c.label),
+      ],
+      onTranscriptUpdate: (transcript) => {
+        const cleanTranscript = transcript.trim();
+        if (!cleanTranscript) return;
+        const prefix = draftBeforeDictationRef.current;
+        setDraft(prefix ? `${prefix} ${cleanTranscript}` : cleanTranscript);
+      },
+      onError: (msg) => {
+        setNoticeBanner(msg);
+      },
+    });
+  };
+
+  const handleSelectPrompt = (
+    prompt: QuickCommandPrompt,
+    runImmediately: boolean,
+  ) => {
+    if (runImmediately) {
+      void sendPrompt(prompt.prompt);
+    } else {
+      setDraft(prompt.prompt);
+    }
   };
 
   const handleSpeakReply = (_threadId: string, spokenText: string) => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(spokenText);
-      window.speechSynthesis.speak(utterance);
-    }
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    window.speechSynthesis.speak(utterance);
   };
 
-  const handleTriggerVoiceSimulation = () => {
-    clearScheduledTimers();
-    submitCommand(
-      "Prepare tomorrow's starter problems for SS2A and attach a 10-minute board recap.",
-      "orchestrate",
-      selectedContexts.length > 0
-        ? selectedContexts
-        : [
-            {
-              id: "ctx-ss2a",
-              label: "SS2A Mathematics",
-              category: "classroom",
-            },
-          ],
+  const handleRetryMessage = (_threadId: string, failedMsg: CommandMessage) => {
+    void sendPrompt(failedMsg.content, {
+      retryClientMsgId: failedMsg.id,
+      ...(failedMsg.id && !failedMsg.id.startsWith("user-")
+        ? { retryMessageId: failedMsg.id }
+        : {}),
+    });
+  };
+
+  if (!conversationId && orgId && rememberedThreadId) {
+    return (
+      <Navigate
+        to={`${APP_ROUTES.COMMAND_CENTER}/${rememberedThreadId}`}
+        replace
+      />
     );
-  };
-
-  const handleSelectQuickPrompt = (
-    item: QuickCommandPrompt,
-    runImmediately: boolean,
-  ) => {
-    setMode(item.mode);
-    setSelectedContexts(item.contexts);
-    if (runImmediately) {
-      submitCommand(item.prompt, item.mode, item.contexts);
-    } else {
-      setDraft(item.prompt);
-    }
-  };
+  }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
-      {/* Global Header Portal matching MessagesHeader exactly (right-aligned) */}
-      {headerSlot
-        ? createPortal(
-            <div className="flex h-full min-w-0 shrink-0 items-center justify-end gap-2 md:gap-3.5">
-              {/* Global Search Input matching MessagesHeader */}
-              <div className="relative hidden md:flex items-center w-60 lg:w-80">
-                <Search
-                  className="pointer-events-none absolute left-3 size-4 text-muted-foreground/70"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search sessions, classrooms or tasks..."
-                  className="h-9 w-full rounded-lg border border-border/50 bg-muted/25 dark:bg-[#0d1612] pl-9 pr-12 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-emerald-500/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/30"
-                />
-                <div className="absolute right-2.5 flex items-center gap-0.5 rounded border border-border/40 bg-muted/30 px-1.5 py-0.5 text-xs font-medium text-muted-foreground/80">
-                  <span>⌘</span>
-                  <span>K</span>
-                </div>
-              </div>
-
-              {/* New Session Button */}
-              <button
+    <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-background">
+      {/* Header Drawer Trigger for Chat List */}
+      <MainHeaderPortal>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
                 type="button"
-                onClick={handleNewSession}
-                className="flex size-9 sm:size-auto sm:h-9 sm:px-3.5 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
-              >
-                <Plus className="size-4 stroke-[2.5]" aria-hidden="true" />
-                <span className="hidden sm:inline">New session</span>
-              </button>
-            </div>,
-            headerSlot,
-          )
-        : null}
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setIsHistoryOpen((open) => !open)}
+                aria-label="Open chat list"
+                className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              />
+            }
+          >
+            <PanelRightOpen className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <p className="text-xs">Chat list</p>
+          </TooltipContent>
+        </Tooltip>
+      </MainHeaderPortal>
 
-      {/* Main Split Content Area matching MessagesPage */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Left Pane: Session History List */}
-        <div
-          className={cn(
-            "shrink-0 flex-col border-r border-border/40 bg-background transition-all duration-200",
-            showMobileHistory ? "flex w-full" : "hidden",
-            showDesktopHistory ? "md:flex md:w-64 lg:w-72" : "md:hidden",
+      {/* Main Command Center Conversation Area */}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {noticeBanner && (
+          <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-amber-500" />
+              <span>{noticeBanner}</span>
+            </div>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => useTeacherPlansDialog.getState().open()}
+            >
+              Upgrade plan
+            </Button>
+          </div>
+        )}
+
+        <CommandCenterThreadView
+          thread={activeThread}
+          isLoadingThread={Boolean(
+            selectedThreadId &&
+              isLoadingThread &&
+              (!activeThread || activeThread.messages.length === 0),
           )}
+          firstName={firstName}
+          userInitials={userInitials}
+          quickPrompts={quickPrompts}
+          onNewSession={handleNewSession}
+          onTriggerVoice={() => void handleToggleVoice()}
+          onSelectPrompt={handleSelectPrompt}
+          onResumeOrchestration={() => undefined}
+          onSpeakReply={handleSpeakReply}
+          onRetryMessage={handleRetryMessage}
+        />
+
+        <CommandCenterComposer
+          draft={draft}
+          mode={mode}
+          selectedContexts={selectedContexts}
+          isVoiceActive={isVoiceActive}
+          audioLevels={audioLevels}
+          isGenerating={isSending}
+          onDraftChange={setDraft}
+          onModeChange={handleModeChange}
+          onToggleContext={handleToggleContext}
+          onSend={handleSend}
+          onStop={handleStopGeneration}
+          onTriggerVoiceSimulation={() => void handleToggleVoice()}
+        />
+      </div>
+
+      {/* Right-Side Shadcn Sheet Drawer for Chat History */}
+      <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="w-80 sm:max-w-sm p-0 gap-0"
         >
+          <SheetHeader className="sr-only">
+            <SheetTitle>AI Conversations</SheetTitle>
+            <SheetDescription>
+              Browse, search, pin, or start AI conversations.
+            </SheetDescription>
+          </SheetHeader>
           <CommandCenterHistory
             threads={threads}
             selectedThreadId={selectedThreadId}
-            liveThreadId={null}
             activeFilter={activeFilter}
             searchQuery={searchQuery}
             onFilterChange={setActiveFilter}
             onSearchChange={setSearchQuery}
-            onSelectThread={handleSelectThread}
-            onNewSession={handleNewSession}
-            onCollapsePanel={() => setUserWantsDesktopHistory(false)}
+            onSelectThread={(id) => {
+              handleSelectThread(id);
+              setIsHistoryOpen(false);
+            }}
+            onNewSession={() => {
+              handleNewSession();
+              setIsHistoryOpen(false);
+            }}
+            onCollapsePanel={() => setIsHistoryOpen(false)}
             onTogglePin={handleTogglePin}
-            onDeleteThread={handleDeleteThread}
+            onDeleteThread={(id) => void handleDeleteThread(id)}
           />
-        </div>
-
-        {/* Right Pane: Active AI Workspace + Floating Live Capsule + Composer */}
-        <div
-          className={cn(
-            "relative flex-1 min-w-0 flex-col bg-background",
-            showMobileHistory ? "hidden md:flex" : "flex",
-          )}
-        >
-          <CommandCenterThreadView
-            thread={activeThread}
-            firstName={currentUser?.user.firstName}
-            userInitials={userInitials}
-            quickPrompts={quickPrompts}
-            hasFloatingHud={false}
-            isHistoryOpen={showDesktopHistory}
-            onToggleHistory={handleToggleHistoryPanel}
-            onNewSession={handleNewSession}
-            onTriggerVoice={handleTriggerVoiceSimulation}
-            onSelectPrompt={handleSelectQuickPrompt}
-            onResumeOrchestration={handleResumeOrchestration}
-            onSpeakReply={handleSpeakReply}
-          />
-
-          <CommandCenterComposer
-            draft={draft}
-            mode={mode}
-            selectedContexts={selectedContexts}
-            isVoiceActive={false}
-            selectedModel={selectedModel}
-            onDraftChange={setDraft}
-            onModeChange={setMode}
-            onToggleContext={handleToggleContext}
-            onSelectModel={setSelectedModel}
-            onSend={() => submitCommand(draft, mode, selectedContexts)}
-            onTriggerVoiceSimulation={handleTriggerVoiceSimulation}
-          />
-        </div>
-      </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

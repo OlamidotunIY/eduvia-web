@@ -56,6 +56,13 @@ export interface OrchestrationPlan {
   artifacts?: OrchestrationArtifact[];
 }
 
+export interface ToolStepProgress {
+  id: string;
+  toolName: string;
+  status: "running" | "succeeded" | "failed" | "proposed" | "skipped";
+  summary?: string;
+}
+
 export interface CommandMessage {
   id: string;
   role: "user" | "assistant";
@@ -65,6 +72,11 @@ export interface CommandMessage {
   contexts?: ContextAttachment[];
   orchestration?: OrchestrationPlan;
   spokenNote?: string;
+  statusLabel?: string;
+  activeTools?: string[];
+  toolSteps?: ToolStepProgress[];
+  isStreaming?: boolean;
+  sendError?: string;
 }
 
 export interface CommandThread {
