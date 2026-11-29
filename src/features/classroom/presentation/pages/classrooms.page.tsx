@@ -23,6 +23,7 @@ import {
   useAddLearnerMutation,
   useLearnerCandidatesQuery,
   useCloseClassroomMutation,
+  useDeleteClassroomMutation,
   usePauseClassroomMutation,
   useClassroomEnrollmentCounts,
 } from "../../application";
@@ -38,7 +39,7 @@ export function ClassroomsPage() {
   );
   const [lifecycleAction, setLifecycleAction] = useState<{
     classroom: Classroom;
-    action: "pause" | "close";
+    action: "pause" | "close" | "delete";
   } | null>(null);
   const currentUser = sessionStore((state) => state.currentUser);
   const organizationId = currentUser?.activeOrganization?.id;
@@ -48,6 +49,7 @@ export function ClassroomsPage() {
   const createClassroom = useCreateClassroomMutation(organizationId);
   const pauseClassroom = usePauseClassroomMutation(organizationId);
   const closeClassroom = useCloseClassroomMutation(organizationId);
+  const deleteClassroom = useDeleteClassroomMutation(organizationId);
   const addLearnerMutation = useAddLearnerMutation(
     organizationId,
     learnerClassroom?.id,
@@ -205,6 +207,9 @@ export function ClassroomsPage() {
         onClose={(classroom) =>
           setLifecycleAction({ classroom, action: "close" })
         }
+        onDelete={(classroom) =>
+          setLifecycleAction({ classroom, action: "delete" })
+        }
         canUpdate={canUpdate}
         emptyAction={createAction}
       />
@@ -246,37 +251,52 @@ export function ClassroomsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {lifecycleAction?.action === "close"
-                ? "Close classroom?"
-                : "Pause classroom?"}
+              {lifecycleAction?.action === "delete"
+                ? "Delete classroom permanently?"
+                : lifecycleAction?.action === "close"
+                  ? "Close classroom?"
+                  : "Pause classroom?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {lifecycleAction?.action === "close"
-                ? `“${lifecycleAction.classroom.name}” will be closed and cannot accept normal teaching activity.`
-                : `“${lifecycleAction?.classroom.name}” will be paused until you reopen it from its classroom settings.`}
+              {lifecycleAction?.action === "delete"
+                ? `“${lifecycleAction.classroom.name}” and all of its lessons, boards, assignments, reports, and chat room will be removed permanently.`
+                : lifecycleAction?.action === "close"
+                  ? `“${lifecycleAction.classroom.name}” will be closed. Upcoming schedules will be cancelled while existing past lessons and boards remain viewable.`
+                  : `“${lifecycleAction?.classroom.name}” will be paused until you reopen it from its classroom settings.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant={
-                lifecycleAction?.action === "close" ? "destructive" : "default"
+                lifecycleAction?.action === "close" ||
+                lifecycleAction?.action === "delete"
+                  ? "destructive"
+                  : "default"
               }
-              disabled={pauseClassroom.isPending || closeClassroom.isPending}
+              disabled={
+                pauseClassroom.isPending ||
+                closeClassroom.isPending ||
+                deleteClassroom.isPending
+              }
               onClick={() => {
                 if (!lifecycleAction) return;
                 const mutation =
-                  lifecycleAction.action === "close"
-                    ? closeClassroom
-                    : pauseClassroom;
+                  lifecycleAction.action === "delete"
+                    ? deleteClassroom
+                    : lifecycleAction.action === "close"
+                      ? closeClassroom
+                      : pauseClassroom;
                 mutation.mutate(lifecycleAction.classroom.id, {
                   onSuccess: () => setLifecycleAction(null),
                 });
               }}
             >
-              {lifecycleAction?.action === "close"
-                ? "Close classroom"
-                : "Pause classroom"}
+              {lifecycleAction?.action === "delete"
+                ? "Delete classroom"
+                : lifecycleAction?.action === "close"
+                  ? "Close classroom"
+                  : "Pause classroom"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

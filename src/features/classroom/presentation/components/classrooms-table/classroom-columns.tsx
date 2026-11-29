@@ -1,5 +1,5 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { CircleX, Pause, UserPlus } from "lucide-react";
+import { CircleX, Pause, Trash2, UserPlus } from "lucide-react";
 import type { Classroom } from "@/shared/domain";
 import type { DataTableFeatures } from "@/shared/composites/data-table";
 import { Badge } from "@/shared/ui/badge";
@@ -21,6 +21,7 @@ interface ClassroomColumnsOptions {
   onManageStudents: (classroom: Classroom) => void;
   onPause: (classroom: Classroom) => void;
   onClose: (classroom: Classroom) => void;
+  onDelete: (classroom: Classroom) => void;
   canUpdate: boolean;
 }
 
@@ -29,6 +30,7 @@ export function createClassroomColumns({
   onManageStudents,
   onPause,
   onClose,
+  onDelete,
   canUpdate,
 }: ClassroomColumnsOptions) {
   return columnHelper.columns([
@@ -129,7 +131,14 @@ export function createClassroomColumns({
             variant="ghost"
             size="icon-xs"
             className="size-7 text-muted-foreground hover:text-foreground"
-            title="Manage learners"
+            disabled={
+              !canUpdate || row.original.status.toLowerCase() === "closed"
+            }
+            title={
+              row.original.status.toLowerCase() === "closed"
+                ? "Classroom is closed"
+                : "Manage learners"
+            }
             aria-label="Manage learners"
             onClick={() => onManageStudents(row.original)}
           >
@@ -161,7 +170,7 @@ export function createClassroomColumns({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="size-7 text-amber-600 hover:bg-amber-500/10 hover:text-amber-600 dark:text-amber-400"
             disabled={
               !canUpdate || row.original.status.toLowerCase() === "closed"
             }
@@ -178,6 +187,28 @@ export function createClassroomColumns({
             onClick={() => onClose(row.original)}
           >
             <CircleX className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={
+              !canUpdate || row.original.status.toLowerCase() !== "closed"
+            }
+            title={
+              row.original.status.toLowerCase() === "closed"
+                ? "Delete classroom"
+                : "Close classroom first before deleting"
+            }
+            aria-label={
+              row.original.status.toLowerCase() === "closed"
+                ? "Delete classroom"
+                : "Close classroom first before deleting"
+            }
+            onClick={() => onDelete(row.original)}
+          >
+            <Trash2 className="size-4" />
           </Button>
         </div>
       ),

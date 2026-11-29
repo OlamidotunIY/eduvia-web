@@ -34,6 +34,16 @@ import {
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/shared/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -91,6 +101,7 @@ import {
   useClassroomLessonsQuery,
   useClassroomStudentsQuery,
   useCloseClassroomMutation,
+  useDeleteClassroomMutation,
   useLearnerCandidatesQuery,
   useOrganizationSubjectsQuery,
   usePauseClassroomMutation,
@@ -115,6 +126,9 @@ export function ClassroomDetailPage() {
     useState<SettingsSection>("general");
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isLearnerOpen, setIsLearnerOpen] = useState(false);
+  const [lifecycleConfirm, setLifecycleConfirm] = useState<
+    "close" | "delete" | null
+  >(null);
 
   // Overview schedule pagination
   const [schedulePage, setSchedulePage] = useState(0);
@@ -163,6 +177,7 @@ export function ClassroomDetailPage() {
   const addLearner = useAddLearnerMutation(organizationId, classroomId);
   const pauseClassroom = usePauseClassroomMutation(organizationId);
   const closeClassroom = useCloseClassroomMutation(organizationId);
+  const deleteClassroom = useDeleteClassroomMutation(organizationId);
 
   const subjectName = useMemo(
     () =>
@@ -218,10 +233,17 @@ export function ClassroomDetailPage() {
     );
   }
 
-  const canUpdate = permissions.includes("classrooms:update");
-  const canManageLearners = permissions.includes("classrooms:manage_students");
-  const canScheduleLessons = permissions.includes("lessons:schedule");
-  const canManageLessons = permissions.includes("lessons:manage");
+  const normalizedStatus = classroom.data.status.toLowerCase();
+  const isClosed = normalizedStatus === "closed";
+
+  const canLifecycleManage = permissions.includes("classrooms:update");
+  const canUpdate = canLifecycleManage && !isClosed;
+  const canManageLearners =
+    permissions.includes("classrooms:manage_students") && !isClosed;
+  const canScheduleLessons =
+    permissions.includes("lessons:schedule") && !isClosed;
+  const canManageLessons =
+    permissions.includes("lessons:manage") && !isClosed;
 
   const daysLabel = classroom.data.recurrence.daysOfWeek
     .map((day) => dayNames[day])
@@ -335,7 +357,6 @@ export function ClassroomDetailPage() {
     (currentLearnersTabPage + 1) * pageSize,
   );
 
-  const normalizedStatus = classroom.data.status.toLowerCase();
   const classroomStatusBadgeClass =
     normalizedStatus === "active"
       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
@@ -415,18 +436,35 @@ export function ClassroomDetailPage() {
                   <Pencil /> Edit classroom
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={!canUpdate}
+                  disabled={!canLifecycleManage}
                   onClick={() => {
                     setTab("settings");
                     setSettingsSection("lifecycle");
                   }}
                 >
-                  <Settings2 /> Pause or close
+                  <Settings2 /> {isClosed ? "Lifecycle settings" : "Pause or close"}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  disabled={
+                    !canLifecycleManage || !isClosed || deleteClassroom.isPending
+                  }
+                  onClick={() => setLifecycleConfirm("delete")}
+                >
+                  <Trash2 /> Delete classroom
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
+        {isClosed ? (
+          <Alert className="mt-4 items-center rounded-lg border-amber-500/30 bg-amber-500/5 text-foreground">
+            <Info className="size-4 text-amber-600 dark:text-amber-400" />
+            <AlertDescription className="text-xs text-muted-foreground">
+              This classroom is closed. Upcoming schedules have been cancelled and new scheduling or edits are disabled, while completed lessons, boards, and assignments remain viewable.
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1495,6 +1533,7 @@ export function ClassroomDetailPage() {
                                   className="w-40"
                                 >
                                   <DropdownMenuItem
+                                    disabled={!canManageLearners}
                                     onClick={() => setIsLearnerOpen(true)}
                                   >
                                     <Users /> Manage learners
@@ -1953,7 +1992,7 @@ export function ClassroomDetailPage() {
                       variant="outline"
                       size="sm"
                       disabled={
-                        !canUpdate ||
+                        !canLifecycleManage ||
                         normalizedStatus !== "active" ||
                         pauseClassroom.isPending
                       }
@@ -1963,14 +2002,42 @@ export function ClassroomDetailPage() {
                     </Button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
                     <div>
                       <p className="text-sm font-semibold text-foreground">
                         Close classroom
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Permanently close this classroom and stop all future
-                        teaching activity.
+                        Close this classroom and cancel future upcoming lessons.
+                        Past completed lessons, boards, and assignments remain
+                        viewable.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="border-amber-500/40 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-400"
+                      disabled={
+                        !canLifecycleManage ||
+                        isClosed ||
+                        closeClassroom.isPending
+                      }
+                      onClick={() => setLifecycleConfirm("close")}
+                    >
+                      Close classroom
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        Delete classroom
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {isClosed
+                          ? "Permanently delete this classroom and all linked lessons, boards, assignments, reports, and chat rooms."
+                          : "Close this classroom first before deleting it permanently."}
                       </p>
                     </div>
                     <Button
@@ -1978,13 +2045,13 @@ export function ClassroomDetailPage() {
                       variant="destructive"
                       size="sm"
                       disabled={
-                        !canUpdate ||
-                        normalizedStatus === "closed" ||
-                        closeClassroom.isPending
+                        !canLifecycleManage ||
+                        !isClosed ||
+                        deleteClassroom.isPending
                       }
-                      onClick={() => closeClassroom.mutate(classroom.data.id)}
+                      onClick={() => setLifecycleConfirm("delete")}
                     >
-                      Close classroom
+                      <Trash2 className="size-3.5" /> Delete classroom
                     </Button>
                   </div>
                 </CardContent>
@@ -2029,6 +2096,51 @@ export function ClassroomDetailPage() {
           );
         }}
       />
+
+      <AlertDialog
+        open={Boolean(lifecycleConfirm)}
+        onOpenChange={(open) => !open && setLifecycleConfirm(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {lifecycleConfirm === "delete"
+                ? "Delete classroom permanently?"
+                : "Close classroom?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {lifecycleConfirm === "delete"
+                ? `“${classroom.data.name}” and all of its lessons, boards, assignments, reports, and chat room will be removed permanently.`
+                : `“${classroom.data.name}” will be closed. Upcoming schedules will be cancelled while completed lessons and boards remain viewable.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={closeClassroom.isPending || deleteClassroom.isPending}
+              onClick={() => {
+                if (lifecycleConfirm === "delete") {
+                  deleteClassroom.mutate(classroom.data.id, {
+                    onSuccess: () => {
+                      setLifecycleConfirm(null);
+                      navigate(APP_ROUTES.CLASSROOMS, { replace: true });
+                    },
+                  });
+                } else if (lifecycleConfirm === "close") {
+                  closeClassroom.mutate(classroom.data.id, {
+                    onSuccess: () => setLifecycleConfirm(null),
+                  });
+                }
+              }}
+            >
+              {lifecycleConfirm === "delete"
+                ? "Delete classroom"
+                : "Close classroom"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

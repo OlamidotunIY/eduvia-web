@@ -171,6 +171,16 @@ export function CalendarPage() {
     return classroomNameById;
   }, [isParent, childrenList, classroomNameById]);
 
+  const closedClassroomIds = useMemo(
+    () =>
+      new Set(
+        (classrooms.data ?? [])
+          .filter((item) => item.status.toLowerCase() === "closed")
+          .map((item) => item.id),
+      ),
+    [classrooms.data],
+  );
+
   const visibleLessons = useMemo(() => {
     if (isParent) {
       return parentLessonList.filter((lesson) => {
@@ -185,6 +195,7 @@ export function CalendarPage() {
     }
 
     return (lessons.data ?? []).filter((lesson) => {
+      if (closedClassroomIds.has(lesson.classroomId)) return false;
       if (
         classroomIds.length > 0 &&
         !classroomIds.includes(lesson.classroomId)
@@ -201,6 +212,7 @@ export function CalendarPage() {
   }, [
     isParent,
     parentLessonList,
+    closedClassroomIds,
     classroomIds,
     currentUser?.user.id,
     lessonStatuses,
@@ -349,20 +361,28 @@ export function CalendarPage() {
                   </FilterGroup>
                 ) : (
                   <FilterGroup title="Classrooms">
-                    {(classrooms.data ?? []).map((classroom) => (
-                      <FilterOption
-                        key={classroom.id}
-                        checked={classroomIds.includes(classroom.id)}
-                        onCheckedChange={() =>
-                          toggleClassroom(classroom.id)
-                        }
-                      >
-                        {classroom.name}
-                      </FilterOption>
-                    ))}
-                    {!classrooms.data?.length ? (
+                    {(classrooms.data ?? [])
+                      .filter(
+                        (classroom) =>
+                          classroom.status.toLowerCase() !== "closed",
+                      )
+                      .map((classroom) => (
+                        <FilterOption
+                          key={classroom.id}
+                          checked={classroomIds.includes(classroom.id)}
+                          onCheckedChange={() =>
+                            toggleClassroom(classroom.id)
+                          }
+                        >
+                          {classroom.name}
+                        </FilterOption>
+                      ))}
+                    {!(classrooms.data ?? []).some(
+                      (classroom) =>
+                        classroom.status.toLowerCase() !== "closed",
+                    ) ? (
                       <p className="text-sm text-muted-foreground">
-                        No classrooms available.
+                        No open classrooms available.
                       </p>
                     ) : null}
                   </FilterGroup>
@@ -599,11 +619,13 @@ export function CalendarPage() {
                 </span>
               </SelectTrigger>
               <SelectContent>
-                {(classrooms.data ?? []).map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
+                {(classrooms.data ?? [])
+                  .filter((item) => item.status.toLowerCase() !== "closed")
+                  .map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             <DialogFooter showCloseButton>

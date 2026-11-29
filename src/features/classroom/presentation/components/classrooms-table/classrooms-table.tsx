@@ -32,6 +32,7 @@ interface ClassroomsTableProps {
   onManageStudents: (classroom: Classroom) => void;
   onPause: (classroom: Classroom) => void;
   onClose: (classroom: Classroom) => void;
+  onDelete: (classroom: Classroom) => void;
   canUpdate: boolean;
   emptyAction?: React.ReactNode;
 }
@@ -46,6 +47,7 @@ export function ClassroomsTable({
   onManageStudents,
   onPause,
   onClose,
+  onDelete,
   canUpdate,
   emptyAction,
 }: ClassroomsTableProps) {
@@ -61,9 +63,10 @@ export function ClassroomsTable({
         onManageStudents,
         onPause,
         onClose,
+        onDelete,
         canUpdate,
       }),
-    [subjectNameById, onManageStudents, onPause, onClose, canUpdate],
+    [subjectNameById, onManageStudents, onPause, onClose, onDelete, canUpdate],
   );
   const filteredClassrooms = useMemo(
     () =>
