@@ -1,5 +1,5 @@
-import type { RouteObject } from "react-router-dom";
-import { AuthGuard, RoleGuard } from "@/app/guard";
+import { Navigate, type RouteObject } from "react-router-dom";
+import { AuthGuard, CommandCenterGuard, RoleGuard } from "@/app/guard";
 import { RoleLayout } from "@/app/shell";
 import { CommandCenterPage } from "@/features/command-center";
 import { PlaceholderPage } from "@/features/dashboard";
@@ -21,6 +21,7 @@ import { MessagesPage } from "@/features/messages";
 import {
   AnalyticsPage,
   ApplicationsPage,
+  OrganizationMarketplaceSettingsPage,
   RolesPermissionsPage,
   TeamMembersPage,
 } from "@/features/organization";
@@ -34,7 +35,6 @@ import {
 } from "@/features/lesson-reports";
 import {
   ChildrenProgressPage,
-  FindTuitionPage,
   MyChildrenPage,
   ParentBillingPage,
 } from "@/features/parent-workspace";
@@ -51,7 +51,30 @@ export const workspaceRoutes: RouteObject[] = [
       </AuthGuard>
     ),
     children: [
-      { path: APP_ROUTES.DASHBOARD, element: <CommandCenterPage /> },
+      {
+        path: APP_ROUTES.COMMAND_CENTER,
+        element: (
+          <CommandCenterGuard>
+            <CommandCenterPage />
+          </CommandCenterGuard>
+        ),
+      },
+      {
+        path: `${APP_ROUTES.COMMAND_CENTER}/:conversationId`,
+        element: (
+          <CommandCenterGuard>
+            <CommandCenterPage />
+          </CommandCenterGuard>
+        ),
+      },
+      {
+        path: "/dashboard",
+        element: (
+          <CommandCenterGuard>
+            <Navigate to={APP_ROUTES.COMMAND_CENTER} replace />
+          </CommandCenterGuard>
+        ),
+      },
       { path: APP_ROUTES.CLASSROOMS, element: <ClassroomsPage /> },
       {
         path: `${APP_ROUTES.CLASSROOMS}/:classroomId`,
@@ -75,6 +98,10 @@ export const workspaceRoutes: RouteObject[] = [
       { path: APP_ROUTES.MEMBERS, element: <TeamMembersPage /> },
       { path: APP_ROUTES.ROLES, element: <RolesPermissionsPage /> },
       { path: APP_ROUTES.APPLICATIONS, element: <ApplicationsPage /> },
+      {
+        path: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS,
+        element: <OrganizationMarketplaceSettingsPage />,
+      },
       { path: APP_ROUTES.ANALYTICS, element: <AnalyticsPage /> },
       { path: APP_ROUTES.STUDENT_PROGRESS, element: <StudentProgressHubPage /> },
       {
@@ -93,10 +120,10 @@ export const workspaceRoutes: RouteObject[] = [
         element: <QuestionDetailPage />,
       },
       { path: APP_ROUTES.MESSAGES, element: <MessagesPage /> },
+      { path: `${APP_ROUTES.MESSAGES}/:conversationId`, element: <MessagesPage /> },
       { path: APP_ROUTES.NOTIFICATIONS, element: <NotificationsPage /> },
       { path: APP_ROUTES.CHILDREN, element: <MyChildrenPage /> },
       { path: APP_ROUTES.CHILDREN_PROGRESS, element: <ChildrenProgressPage /> },
-      { path: APP_ROUTES.MARKETPLACE, element: <FindTuitionPage /> },
       { path: APP_ROUTES.BILLING, element: <ParentBillingPage /> },
       { path: "*", element: <PlaceholderPage /> },
     ],
