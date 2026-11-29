@@ -14,7 +14,12 @@ export function useConversationsQuery(
     : undefined;
 
   return useQuery({
-    queryKey: [MESSAGES_CONVERSATIONS_QUERY_KEY, orgId],
+    queryKey: [
+      MESSAGES_CONVERSATIONS_QUERY_KEY,
+      orgId,
+      currentUserId,
+      members?.length ?? 0,
+    ],
     queryFn: async () => {
       if (!orgId) return [];
       return messagesRepository.listConversations(orgId, currentUserId, membersMap);

@@ -3,8 +3,12 @@ import {
   type ConversationType,
   type IMessagesRepository,
   Message,
+  type MessageAttachment,
+  type MessageDeliveryStatus,
+  type MessageReaction,
   type OrganizationMemberRecord,
 } from "@/shared/domain";
+import { sessionStore } from "@/shared/store";
 import type {
   ConversationDetailDto,
   ConversationSummaryDto,
@@ -56,6 +60,14 @@ export class MessagesRepository implements IMessagesRepository {
     return messagesApi.createConversation(payload);
   }
 
+  async toggleMessageReaction(
+    conversationId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<{ reactions: Record<string, string[]> }> {
+    return messagesApi.toggleMessageReaction(conversationId, messageId, emoji);
+  }
+
   private formatTimestamp(isoString?: string | null): string {
     if (!isoString) return "";
     const date = new Date(isoString);
@@ -96,18 +108,66 @@ export class MessagesRepository implements IMessagesRepository {
     membersMap?: Map<string, OrganizationMemberRecord>,
   ): Message {
     const member = membersMap?.get(dto.senderId);
+    const currentUser = sessionStore.getState().currentUser?.user;
     const isMine = currentUserId ? dto.senderId === currentUserId : false;
 
     let senderName = "Participant";
     let senderAvatar: string | undefined = undefined;
 
     if (isMine) {
-      senderName = "You";
+      const ownFullName = currentUser
+        ? `${currentUser.firstName ?? ""} ${currentUser.lastName ?? ""}`.trim()
+        : "";
+      const memberFullName = member?.user
+        ? `${member.user.firstName ?? ""} ${member.user.lastName ?? ""}`.trim()
+        : "";
+      senderName =
+        ownFullName || memberFullName || currentUser?.email || member?.user?.email || "You";
+      senderAvatar = member?.user?.image ?? currentUser?.image ?? undefined;
     } else if (member?.user) {
       const fullName = `${member.user.firstName ?? ""} ${member.user.lastName ?? ""}`.trim();
       senderName = fullName || member.user.email || "Participant";
       senderAvatar = member.user.image ?? undefined;
     }
+
+    const rawAttachments = (
+      dto as MessageDto & { attachments?: MessageAttachment[] }
+    ).attachments;
+    const attachments: MessageAttachment[] | undefined =
+      rawAttachments && rawAttachments.length > 0
+        ? rawAttachments
+        : dto.attachmentUrl
+          ? [
+              {
+                id: `att-${dto.id}`,
+                name: dto.attachmentUrl.split("/").pop() ?? "Attachment",
+                size: "",
+                mimeType: "application/octet-stream",
+                url: dto.attachmentUrl,
+              },
+            ]
+          : undefined;
+
+    const rawReactions = (
+      dto as MessageDto & { reactions?: Record<string, string[]> }
+    ).reactions;
+    const reactions: MessageReaction[] = rawReactions
+      ? Object.entries(rawReactions)
+          .filter(([, users]) => Array.isArray(users) && users.length > 0)
+          .map(([emoji, users]) => ({
+            emoji,
+            count: users.length,
+            users,
+            hasReacted: currentUserId ? users.includes(currentUserId) : false,
+          }))
+      : [];
+
+    const status: MessageDeliveryStatus =
+      dto.status === "read" || dto.readAt
+        ? "read"
+        : dto.status === "delivered" || dto.deliveredAt
+          ? "delivered"
+          : "sent";
 
     return new Message({
       id: dto.id,
@@ -117,18 +177,9 @@ export class MessagesRepository implements IMessagesRepository {
       content: dto.content,
       createdAt: this.formatTimestamp(dto.sentAt),
       isMine,
-      attachments: dto.attachmentUrl
-        ? [
-            {
-              id: `att-${dto.id}`,
-              name: dto.attachmentUrl.split("/").pop() ?? "Attachment",
-              size: "",
-              mimeType: "application/octet-stream",
-              url: dto.attachmentUrl,
-            },
-          ]
-        : undefined,
-      reactions: [],
+      status,
+      attachments,
+      reactions,
     });
   }
 
@@ -137,7 +188,10 @@ export class MessagesRepository implements IMessagesRepository {
     currentUserId?: string,
     membersMap?: Map<string, OrganizationMemberRecord>,
   ): Conversation {
-    const isGroup = dto.participants.length > 2 || dto.type === "group";
+    const isGroup =
+      dto.participants.length > 2 ||
+      dto.type === "group" ||
+      dto.type === "classroom_group";
     const convType: ConversationType = isGroup ? "group" : "direct";
 
     const otherParticipantId = dto.participants.find((p) => p !== currentUserId);
@@ -147,7 +201,7 @@ export class MessagesRepository implements IMessagesRepository {
     let subtitle: string | undefined = undefined;
     let avatar: string | undefined = undefined;
 
-    if (otherMember?.user) {
+    if (otherMember?.user && convType === "direct") {
       const fullName = `${otherMember.user.firstName ?? ""} ${otherMember.user.lastName ?? ""}`.trim();
       displayName = dto.subject || fullName || otherMember.user.email;
       subtitle = otherMember.role ?? "Member";
@@ -164,9 +218,9 @@ export class MessagesRepository implements IMessagesRepository {
       avatar,
       iconColor: isGroup ? "emerald" : undefined,
       iconType: isGroup ? "users" : undefined,
-      lastMessage: undefined,
+      lastMessage: dto.lastMessage ?? undefined,
       lastMessageTime: this.formatTimestamp(dto.lastMessageAt ?? dto.updatedAt),
-      unreadCount: 0,
+      unreadCount: dto.unreadCount ?? 0,
       messages: [],
     });
   }

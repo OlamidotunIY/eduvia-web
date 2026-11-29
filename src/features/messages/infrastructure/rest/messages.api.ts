@@ -39,4 +39,23 @@ export const messagesApi = {
     );
     return response.data;
   },
+
+  toggleMessageReaction: async (
+    conversationId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<{ reactions: Record<string, string[]> }> => {
+    const response = await apiClient.post<{ reactions: Record<string, string[]> }>(
+      `/conversations/${conversationId}/messages/${messageId}/reactions`,
+      { emoji },
+    );
+    return response.data;
+  },
+
+  markRead: async (conversationId: string): Promise<{ updatedIds: string[] }> => {
+    const response = await apiClient.post<{ updatedIds: string[] }>(
+      `/conversations/${conversationId}/read`,
+    );
+    return response.data;
+  },
 };
