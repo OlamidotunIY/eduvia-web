@@ -3,13 +3,24 @@ import {
   lessonWsConnection,
   queryClient,
 } from "@/shared/api";
-import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import type {
+  BoardCanvasStroke,
+  BoardSurfaceStyle,
+  WhiteboardObject,
+} from "@/shared/domain";
 
 export interface BoardCanvasSyncCallbacks {
   onRemoteStroke?: (stroke: BoardCanvasStroke) => void;
   onRemoteCanvasReplace?: (strokes: BoardCanvasStroke[]) => void;
   onRemoteClear?: () => void;
   onRemoteSurfaceChange?: (style: BoardSurfaceStyle) => void;
+  onRemoteObjectUpserted?: (object: WhiteboardObject) => void;
+  onRemoteObjectDeleted?: (objectId: string) => void;
+  onRemoteGraphSliderUpdated?: (
+    objectId: string,
+    param: string,
+    value: number,
+  ) => void;
 }
 
 class BoardRealtimeService {
@@ -55,6 +66,29 @@ class BoardRealtimeService {
     this.canvasListeners
       .get(boardId)
       ?.forEach((cb) => cb.onRemoteSurfaceChange?.(style));
+  }
+
+  notifyObjectUpserted(boardId: string, object: WhiteboardObject): void {
+    this.canvasListeners
+      .get(boardId)
+      ?.forEach((cb) => cb.onRemoteObjectUpserted?.(object));
+  }
+
+  notifyObjectDeleted(boardId: string, objectId: string): void {
+    this.canvasListeners
+      .get(boardId)
+      ?.forEach((cb) => cb.onRemoteObjectDeleted?.(objectId));
+  }
+
+  notifyGraphSliderUpdated(
+    boardId: string,
+    objectId: string,
+    param: string,
+    value: number,
+  ): void {
+    this.canvasListeners
+      .get(boardId)
+      ?.forEach((cb) => cb.onRemoteGraphSliderUpdated?.(objectId, param, value));
   }
 }
 
@@ -110,4 +144,29 @@ export function emitBoardSurfaceStyle(
   surfaceStyle: BoardSurfaceStyle,
 ): void {
   boardWsConnection.emit("board:surface", { boardId, surfaceStyle });
+}
+
+export function emitBoardObjectUpsert(
+  boardId: string,
+  object: WhiteboardObject,
+): void {
+  boardWsConnection.emit("board:object_upsert", { boardId, object });
+}
+
+export function emitBoardObjectDelete(boardId: string, objectId: string): void {
+  boardWsConnection.emit("board:object_delete", { boardId, objectId });
+}
+
+export function emitGraphSliderUpdate(
+  boardId: string,
+  objectId: string,
+  param: string,
+  value: number,
+): void {
+  boardWsConnection.emit("board:graph_slider_update", {
+    boardId,
+    objectId,
+    param,
+    value,
+  });
 }

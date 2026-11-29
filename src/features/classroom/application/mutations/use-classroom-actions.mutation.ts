@@ -22,10 +22,43 @@ export function useCloseClassroomMutation(organizationId: string | undefined) {
   return useMutation({
     mutationFn: (classroomId: string) =>
       classroomRepository.close(organizationId!, classroomId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: classroomsQueryKey(organizationId ?? ""),
-      }),
+    onSuccess: async (_data, classroomId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: classroomsQueryKey(organizationId ?? ""),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [
+            "organizations",
+            organizationId ?? "",
+            "classrooms",
+            classroomId,
+            "lessons",
+          ],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["organizations", organizationId ?? "", "calendar-lessons"],
+        }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteClassroomMutation(organizationId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (classroomId: string) =>
+      classroomRepository.delete(organizationId!, classroomId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: classroomsQueryKey(organizationId ?? ""),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["organizations", organizationId ?? "", "calendar-lessons"],
+        }),
+      ]);
+    },
   });
 }
 

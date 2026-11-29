@@ -27,7 +27,7 @@ import {
   classroomRoute,
   lessonBoardRoute,
 } from "@/shared/constant/routes.constants";
-import { lessonWsConnection } from "@/shared/api";
+import { lessonWsConnection, useScopedWsConnection } from "@/shared/api";
 import { sessionStore } from "@/shared/store";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
@@ -156,6 +156,8 @@ export function LessonDetailPage() {
     lesson?.classroomId,
   );
   const membersQuery = useOrganizationMembersQuery(organizationId);
+
+  useScopedWsConnection(lessonWsConnection, "/lesson", Boolean(lessonId));
 
   useEffect(() => {
     if (!lessonId) return;

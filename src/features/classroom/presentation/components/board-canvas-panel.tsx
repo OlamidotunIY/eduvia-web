@@ -62,6 +62,7 @@ import {
   TooltipTrigger,
 } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
+import { applyGeometricSmartInk } from "../../application/services/smart-ink.service";
 
 // Canonical reference coordinate space so expanding space or switching layouts stays proportional.
 const COORD_REF_W = 1440;
@@ -1799,13 +1800,17 @@ export function BoardCanvasPanel({
     eraserDragRef.current = null;
     if (activeStroke) {
       const kind = activeStroke.kind ?? "freehand";
-      const finalStroke =
-        kind === "freehand" && activeStroke.points.length >= 4
-          ? {
-              ...activeStroke,
-              points: beautifyStrokePoints(activeStroke.points),
-            }
-          : activeStroke;
+      let finalStroke = activeStroke;
+      if (kind === "freehand" && activeStroke.points.length >= 4) {
+        const smart = applyGeometricSmartInk(activeStroke.points);
+        finalStroke = {
+          ...activeStroke,
+          points:
+            smart.snappedShape !== "none"
+              ? smart.points
+              : beautifyStrokePoints(smart.points),
+        };
+      }
       onAddStroke(finalStroke);
       setActiveStroke(null);
     }

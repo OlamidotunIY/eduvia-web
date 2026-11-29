@@ -145,6 +145,10 @@ export class ClassroomRepository implements IClassroomRepository {
     await classroomApi.close(organizationId, classroomId);
   }
 
+  async delete(organizationId: string, classroomId: string): Promise<void> {
+    await classroomApi.delete(organizationId, classroomId);
+  }
+
   async scheduleLesson(
     organizationId: string,
     classroomId: string,

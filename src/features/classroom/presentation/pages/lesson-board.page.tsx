@@ -21,7 +21,11 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { boardWsConnection } from "@/shared/api";
+import {
+  boardWsConnection,
+  lessonWsConnection,
+  useScopedWsConnection,
+} from "@/shared/api";
 import { API_BASE_URL } from "@/shared/constant/api-constant";
 import { lessonRoute } from "@/shared/constant/routes.constants";
 import type {
@@ -32,8 +36,9 @@ import type {
   BoardSection,
   BoardSurfaceStyle,
   NotebookWidthMode,
+  WhiteboardObject,
 } from "@/shared/domain";
-import { authStore, sessionStore } from "@/shared/store";
+import { aiDrawerStore, authStore, sessionStore } from "@/shared/store";
 import { boardUiStore } from "@/shared/store/board-ui-state";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -75,8 +80,11 @@ import {
   boardRealtimeService,
   emitBoardCanvasReplace,
   emitBoardClear,
+  emitBoardObjectDelete,
+  emitBoardObjectUpsert,
   emitBoardStroke,
   emitBoardSurfaceStyle,
+  emitGraphSliderUpdate,
   joinBoardRoom,
   joinLessonRoom,
   useAddBoardSectionMutation,
@@ -100,6 +108,7 @@ import {
 import { lessonBoardApi, lessonBoardRepository } from "../../infrastructure";
 import { BoardCanvasObjectsLayer } from "../components/board-canvas-objects";
 import { BoardCanvasPanel } from "../components/board-canvas-panel";
+import { WhiteboardObjectsLayer } from "../components/whiteboard-objects-layer";
 import {
   AttachQuestionBankDialog,
   StudentAnswerDialog,
@@ -341,6 +350,12 @@ function LessonBoardWorkspace({
   const [strokes, setStrokes] = useState<BoardCanvasStroke[]>(
     () => initialCanvas.strokes,
   );
+  const [boardObjects, setBoardObjects] = useState<Record<string, WhiteboardObject>>(
+    () => {
+      const raw = (board.canvasState as unknown as { objects?: Record<string, WhiteboardObject> } | null)?.objects;
+      return raw && typeof raw === "object" ? raw : {};
+    },
+  );
   const [undoHistory, setUndoHistory] = useState<BoardCanvasStroke[][]>([]);
   const [redoHistory, setRedoHistory] = useState<BoardCanvasStroke[][]>([]);
   const [surfaceStyle, setSurfaceStyle] = useState<BoardSurfaceStyle>(
@@ -483,6 +498,9 @@ function LessonBoardWorkspace({
     message: string;
   } | null>(null);
 
+  useScopedWsConnection(lessonWsConnection, "/lesson", Boolean(lessonId));
+  useScopedWsConnection(boardWsConnection, "/board", Boolean(board.id));
+
   useEffect(() => {
     if (!lessonId) return;
     return joinLessonRoom(lessonId);
@@ -542,6 +560,37 @@ function LessonBoardWorkspace({
             boardBgColor: nextBg,
           });
         }
+      },
+      onRemoteObjectUpserted: (object) => {
+        setBoardObjects((prev) => ({ ...prev, [object.id]: object }));
+      },
+      onRemoteObjectDeleted: (objectId) => {
+        setBoardObjects((prev) => {
+          const next = { ...prev };
+          delete next[objectId];
+          return next;
+        });
+      },
+      onRemoteGraphSliderUpdated: (objectId, param, value) => {
+        setBoardObjects((prev) => {
+          const target = prev[objectId];
+          if (!target || target.type !== "graph" || !target.sliders?.[param]) {
+            return prev;
+          }
+          return {
+            ...prev,
+            [objectId]: {
+              ...target,
+              sliders: {
+                ...target.sliders,
+                [param]: {
+                  ...target.sliders[param],
+                  value,
+                },
+              },
+            },
+          };
+        });
       },
     });
 
@@ -850,6 +899,7 @@ function LessonBoardWorkspace({
       />
 
       {/* Base Layer: Full-Bleed Interactive Whiteboard Engine */}
+      <div className="relative flex min-h-0 flex-1">
       <BoardCanvasPanel
         strokes={strokes}
         surfaceStyle={surfaceStyle}
@@ -996,6 +1046,49 @@ function LessonBoardWorkspace({
           }}
         />
       </BoardCanvasPanel>
+      <WhiteboardObjectsLayer
+        objects={Object.values(boardObjects)}
+        isTeacher={canControlBoard}
+        onUpsertObject={(obj) => {
+          setBoardObjects((prev) => ({ ...prev, [obj.id]: obj }));
+          emitBoardObjectUpsert(board.id, obj);
+        }}
+        onDeleteObject={(objectId) => {
+          setBoardObjects((prev) => {
+            const next = { ...prev };
+            delete next[objectId];
+            return next;
+          });
+          emitBoardObjectDelete(board.id, objectId);
+        }}
+        onGraphSliderChange={(objectId, param, value) => {
+          setBoardObjects((prev) => {
+            const target = prev[objectId];
+            if (!target || target.type !== "graph" || !target.sliders?.[param]) {
+              return prev;
+            }
+            return {
+              ...prev,
+              [objectId]: {
+                ...target,
+                sliders: {
+                  ...target.sliders,
+                  [param]: {
+                    ...target.sliders[param],
+                    value,
+                  },
+                },
+              },
+            };
+          });
+          emitGraphSliderUpdate(board.id, objectId, param, value);
+        }}
+        onAskAiAboutObject={(objectId) => {
+          aiDrawerStore.getState().setSelectedBoardObjectIds([objectId]);
+          aiDrawerStore.getState().open();
+        }}
+      />
+      </div>
 
       {/* Floating Top-Left Pill: Session Identity + Lifecycle */}
       <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1.5 rounded-2xl border border-border/80 bg-background/92 px-2.5 py-1.5 shadow-sm backdrop-blur-md">

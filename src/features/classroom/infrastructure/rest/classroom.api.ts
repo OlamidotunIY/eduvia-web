@@ -119,6 +119,11 @@ export const classroomApi = {
       .post(`/organizations/${organizationId}/classrooms/${classroomId}/close`)
       .then(() => undefined),
 
+  delete: (organizationId: string, classroomId: string) =>
+    apiClient
+      .delete(`/organizations/${organizationId}/classrooms/${classroomId}`)
+      .then(() => undefined),
+
   scheduleLesson: (
     organizationId: string,
     classroomId: string,
