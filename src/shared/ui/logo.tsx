@@ -23,12 +23,14 @@ export interface LogoProps extends React.HTMLAttributes<HTMLDivElement> {
 const Logo = ({size = "md", textColor, className, ...props}: LogoProps) => {
     return (
         <div className={cn("flex items-center font-medium", className)} {...props}>
+            <span className="sr-only">Eduvia</span>
             <div
+                aria-hidden="true"
                 className={cn("flex items-center justify-center rounded-sm overflow-hidden shrink-0", iconSizes[size])}>
                 <img src={eduviaLogo}
-                     alt="Eduvia logo" className="w-full h-full object-contain"/>
+                     alt="" className="w-full h-full object-contain"/>
             </div>
-            <p className={cn(textSizes[size], textColor, 'logo font-bold')}>duvia</p>
+            <p aria-hidden="true" className={cn(textSizes[size], textColor, 'logo font-bold')}>duvia</p>
         </div>
     )
 }
