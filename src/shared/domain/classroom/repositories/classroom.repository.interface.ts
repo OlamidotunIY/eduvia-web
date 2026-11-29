@@ -55,6 +55,7 @@ export interface IClassroomRepository {
   ): Promise<void>;
   pause(organizationId: string, classroomId: string): Promise<void>;
   close(organizationId: string, classroomId: string): Promise<void>;
+  delete(organizationId: string, classroomId: string): Promise<void>;
   listLearnerCandidates(
     organizationId: string,
     classroomId: string,
