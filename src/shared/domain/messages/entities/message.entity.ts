@@ -4,6 +4,8 @@ export type ConversationType = "direct" | "group";
 
 export type ConversationFilter = "all" | "unread" | "direct" | "groups";
 
+export type MessageDeliveryStatus = "sent" | "delivered" | "read";
+
 export interface MessageAttachment {
   id: string;
   name: string;
@@ -27,6 +29,8 @@ export interface MessageProps {
   content: string;
   createdAt: string;
   isMine?: boolean;
+  status?: MessageDeliveryStatus;
+  sendFailed?: boolean;
   attachments?: MessageAttachment[];
   reactions?: MessageReaction[];
   isUnreadDividerBefore?: boolean;
@@ -40,6 +44,8 @@ export class Message {
   readonly content: string;
   readonly createdAt: string;
   readonly isMine: boolean;
+  readonly status: MessageDeliveryStatus;
+  readonly sendFailed?: boolean;
   readonly attachments?: MessageAttachment[];
   readonly reactions?: MessageReaction[];
   readonly isUnreadDividerBefore?: boolean;
@@ -52,6 +58,8 @@ export class Message {
     this.content = props.content;
     this.createdAt = props.createdAt;
     this.isMine = props.isMine ?? false;
+    this.status = props.status ?? "sent";
+    this.sendFailed = props.sendFailed;
     this.attachments = props.attachments;
     this.reactions = props.reactions;
     this.isUnreadDividerBefore = props.isUnreadDividerBefore;

@@ -77,10 +77,19 @@ export interface CurrentUser {
   timezone: string
 }
 
+export interface ActivePlanSummary {
+  planTier: string
+  name: string
+  status: string
+  maxAiModelTier: string
+  canUseOrchestration: boolean
+}
+
 export interface CurrentUserBootstrap {
   user: CurrentUser
   activeOrganization: ActiveOrganization | null
   organizations: OrganizationMembership[]
+  activePlan?: ActivePlanSummary | null
 }
 
 export function isOnboardingComplete(user: CurrentUserBootstrap): boolean {

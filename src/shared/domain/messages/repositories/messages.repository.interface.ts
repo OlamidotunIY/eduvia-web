@@ -23,4 +23,10 @@ export interface IMessagesRepository {
   createConversation(
     payload: CreateConversationDto,
   ): Promise<{ id: string; conversationId?: string }>;
+
+  toggleMessageReaction(
+    conversationId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<{ reactions: Record<string, string[]> }>;
 }
