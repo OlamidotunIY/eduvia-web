@@ -1,2 +1,5 @@
 export * from './auth-error-banner'
 export * from './auth-form-header'
+export * from './auth-modal'
+export * from './google-auth-section'
+export * from './google-one-tap-prompt'
