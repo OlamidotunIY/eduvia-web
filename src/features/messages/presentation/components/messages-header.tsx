@@ -1,10 +1,9 @@
 import { createPortal } from "react-dom";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
+import { Switch } from "@/shared/ui/switch";
 
 interface MessagesHeaderProps {
   headerSlot: HTMLDivElement | null;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
   unreadOnly: boolean;
   onToggleUnreadOnly: () => void;
   onOpenNewChat: () => void;
@@ -12,8 +11,6 @@ interface MessagesHeaderProps {
 
 export function MessagesHeader({
   headerSlot,
-  searchQuery,
-  onSearchChange,
   unreadOnly,
   onToggleUnreadOnly,
   onOpenNewChat,
@@ -22,41 +19,21 @@ export function MessagesHeader({
 
   return createPortal(
     <div className="flex h-full min-w-0 items-center justify-end gap-2 md:gap-3.5 shrink-0">
-      {/* Global Search Input (visible on tablet/desktop) */}
-      <div className="relative hidden md:flex items-center w-56 lg:w-80">
-        <Search className="absolute left-3 size-3.5 text-muted-foreground/70 pointer-events-none" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search messages, people or groups..."
-          className="w-full h-8.5 rounded-lg border border-border/50 bg-[#0d1612] pl-8.5 pr-11 text-xs text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-emerald-500/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/30"
-        />
-        <div className="absolute right-2 flex items-center gap-0.5 rounded border border-border/40 bg-muted/30 px-1 py-0.5 text-[10px] font-medium text-muted-foreground/80">
-          <span>⌘</span>
-          <span>K</span>
-        </div>
-      </div>
-
-      {/* Unread Only Toggle */}
-      <button
-        type="button"
-        onClick={onToggleUnreadOnly}
-        className="flex items-center gap-1.5 md:gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
-      >
-        <span className="hidden sm:inline">Unread only</span>
-        <div
-          className={`relative inline-flex h-4.5 w-8 shrink-0 cursor-pointer rounded-full border border-border/60 transition-colors duration-200 ease-in-out ${
-            unreadOnly ? "bg-emerald-600 border-emerald-500" : "bg-muted/40"
-          }`}
+      {/* Unread Only Switch (Shadcn Switch) */}
+      <div className="flex items-center gap-2">
+        <label
+          htmlFor="messages-unread-only"
+          className="hidden sm:inline text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
         >
-          <span
-            className={`pointer-events-none inline-block size-3.5 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
-              unreadOnly ? "translate-x-3.5 bg-white" : "translate-x-0 bg-muted-foreground/70"
-            }`}
-          />
-        </div>
-      </button>
+          Unread only
+        </label>
+        <Switch
+          id="messages-unread-only"
+          checked={unreadOnly}
+          onCheckedChange={() => onToggleUnreadOnly()}
+          aria-label="Unread only"
+        />
+      </div>
 
       {/* New Chat Button */}
       <button

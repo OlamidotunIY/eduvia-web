@@ -93,8 +93,8 @@ export function ConversationList({
               onClick={() => onFilterChange(tab.id)}
               className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 isActive
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                  ? "bg-foreground text-background shadow-xs"
+                  : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               }`}
             >
               {tab.label}
@@ -112,7 +112,7 @@ export function ConversationList({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search conversations..."
-            className="w-full h-8.5 rounded-lg border border-border/40 bg-[#0d1612] pl-8.5 pr-3 text-xs text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-emerald-500/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/30"
+            className="w-full h-8.5 rounded-lg border border-border/60 bg-muted/30 pl-8.5 pr-3 text-xs text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40"
           />
         </div>
       </div>

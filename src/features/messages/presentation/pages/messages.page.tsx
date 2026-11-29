@@ -1,30 +1,47 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { Conversation, type ConversationFilter } from "@/shared/domain";
+import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import {
+  Conversation,
+  Message,
+  type ConversationFilter,
+} from "@/shared/domain";
 import { ChatRoom } from "../components/chat-room";
 import { ConversationList } from "../components/conversation-list";
 import { MessagesHeader } from "../components/messages-header";
 import { NewChatDialog, type ContactItem } from "../components/new-chat-dialog";
 import { useMainHeaderSlot } from "@/app/shell/main/header";
 import { useLayout } from "@/app/providers/layout-provider";
-import { sessionStore } from "@/shared/store";
+import {
+  sessionStore,
+  useRememberedMessagesRoom,
+  workspaceRouteMemoryStore,
+} from "@/shared/store";
 import {
   emitConversationTyping,
   joinConversationRoom,
+  MESSAGES_CONVERSATIONS_QUERY_KEY,
   messagesRealtimeService,
   useConversationsQuery,
   useConversationDetailQuery,
   useSendMessageMutation,
   useCreateConversationMutation,
+  useToggleReactionMutation,
 } from "../../application";
 import { useOrganizationMembersQuery } from "@/features/organization/application/queries/use-organization-members.query";
 
 export function MessagesPage() {
   const { element: headerSlot } = useMainHeaderSlot();
   const { isSidebarOpen, setSidebarOpen } = useLayout();
+  const { conversationId } = useParams<{ conversationId?: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const currentUser = sessionStore((state) => state.currentUser);
   const organizationId = currentUser?.activeOrganization?.id;
   const currentUserId = currentUser?.user?.id;
+  const rememberedRoomId = useRememberedMessagesRoom(organizationId);
 
   // Real backend query for organization members
   const { data: members = [] } = useOrganizationMembersQuery(organizationId);
@@ -35,10 +52,21 @@ export function MessagesPage() {
     currentUserId,
     members,
   );
-  const conversations: Conversation[] = conversationsQuery.data ?? [];
+  const conversations: Conversation[] = useMemo(
+    () => conversationsQuery.data ?? [],
+    [conversationsQuery.data],
+  );
 
-  // Active selected conversation
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Active selected conversation from URL
+  const selectedId = conversationId ?? null;
+
+  // Persist active chat room in current session memory
+  useEffect(() => {
+    if (!organizationId || !conversationId) return;
+    workspaceRouteMemoryStore
+      .getState()
+      .setMessagesRoom(organizationId, conversationId);
+  }, [conversationId, organizationId]);
 
   // Join the active conversation Socket.IO room so chat:new_message and typing events flow to handlers
   useEffect(() => {
@@ -51,13 +79,19 @@ export function MessagesPage() {
     () => messagesRealtimeService.getTypingUserIds(selectedId),
   );
 
-  const typingLabel = useMemo(() => {
+  const typingContent = useMemo(() => {
     const others = rawTypingUserIds.filter((id) => id !== currentUserId);
     if (others.length === 0) return null;
     if (others.length === 1) {
       const member = members.find((m) => m.userId === others[0]);
       const displayName = member?.getDisplayName();
-      return displayName ? `${displayName} is typing...` : "Typing...";
+      return displayName ? (
+        <>
+          <span className="font-medium">{displayName}</span> is typing...
+        </>
+      ) : (
+        "Typing..."
+      );
     }
     return `${others.length} people typing...`;
   }, [rawTypingUserIds, currentUserId, members]);
@@ -73,15 +107,6 @@ export function MessagesPage() {
   // Chat list visibility state (especially for mobile and collapsible view)
   const [isChatListOpen, setIsChatListOpen] = useState(true);
 
-  // When sidebar is minimized on desktop, restore the chat list so both stand side by side
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 768) {
-      if (!isSidebarOpen) {
-        setIsChatListOpen(true);
-      }
-    }
-  }, [isSidebarOpen]);
-
   // Active conversation detail from backend (real messages)
   const detailQuery = useConversationDetailQuery(
     selectedId,
@@ -89,9 +114,34 @@ export function MessagesPage() {
     members,
   );
 
+  // Sync unread count clearing when an unread room is opened, or clear stale 404 room
+  useEffect(() => {
+    if (!selectedId || !organizationId) return;
+    if (detailQuery.data) {
+      const summary = conversations.find((c) => c.id === selectedId);
+      if (summary && summary.unreadCount > 0) {
+        void queryClient.invalidateQueries({
+          queryKey: [MESSAGES_CONVERSATIONS_QUERY_KEY, organizationId],
+        });
+      }
+      return;
+    }
+    if (detailQuery.error) {
+      const status = (detailQuery.error as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
+        workspaceRouteMemoryStore.getState().setMessagesRoom(organizationId, null);
+        navigate(APP_ROUTES.MESSAGES, { replace: true });
+      }
+    }
+  }, [conversations, detailQuery.data, detailQuery.error, navigate, organizationId, queryClient, selectedId]);
+
   // Mutations for real messaging
   const sendMessageMutation = useSendMessageMutation(selectedId, organizationId);
+  const toggleReactionMutation = useToggleReactionMutation(selectedId);
   const createConversationMutation = useCreateConversationMutation(organizationId);
+  const [failedByConversation, setFailedByConversation] = useState<
+    Record<string, Message[]>
+  >({});
 
   // Filters and search
   const [activeFilter, setActiveFilter] = useState<ConversationFilter>("all");
@@ -99,25 +149,44 @@ export function MessagesPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [newChatDialogOpen, setNewChatDialogOpen] = useState(false);
 
-  // Active conversation object (combines summary + detailed messages)
+  // Active conversation object (combines summary + detailed messages + failed local sends)
   const activeConversation = useMemo<Conversation | null>(() => {
     if (!selectedId) return null;
     const base = conversations.find((c) => c.id === selectedId);
-    if (!base) return null;
+    const failedMessages = failedByConversation[selectedId] ?? [];
+    const baseMessages = detailQuery.data?.messages ?? base?.messages ?? [];
+    const combinedMessages = [...baseMessages, ...failedMessages];
 
-    if (detailQuery.data) {
+    if (!base) {
+      if (!detailQuery.data?.conversation) return null;
       return new Conversation({
-        ...base,
-        messages: detailQuery.data.messages,
+        ...detailQuery.data.conversation,
+        messages: combinedMessages,
       });
     }
 
-    return base;
-  }, [conversations, selectedId, detailQuery.data]);
+    return new Conversation({
+      ...base,
+      messages: combinedMessages,
+    });
+  }, [conversations, selectedId, detailQuery.data, failedByConversation]);
+
+  const enrichedConversations = useMemo(() => {
+    const detailConv = detailQuery.data?.conversation;
+    if (!detailConv?.lastMessage) return conversations;
+    return conversations.map((c) => {
+      if (c.id !== detailConv.id || c.lastMessage) return c;
+      return new Conversation({
+        ...c,
+        lastMessage: detailConv.lastMessage,
+        lastMessageTime: detailConv.lastMessageTime || c.lastMessageTime,
+      });
+    });
+  }, [conversations, detailQuery.data]);
 
   // Compute filtered conversations list
   const filteredConversations = useMemo(() => {
-    return conversations.filter((c) => {
+    return enrichedConversations.filter((c) => {
       // 1. Unread Only filter (from header toggle)
       if (unreadOnly && c.unreadCount === 0) {
         return false;
@@ -147,11 +216,14 @@ export function MessagesPage() {
 
       return true;
     });
-  }, [conversations, unreadOnly, activeFilter, searchQuery]);
+  }, [enrichedConversations, unreadOnly, activeFilter, searchQuery]);
 
   // Handlers
   const handleSelectConversation = (id: string) => {
-    setSelectedId(id);
+    if (organizationId) {
+      workspaceRouteMemoryStore.getState().setMessagesRoom(organizationId, id);
+    }
+    navigate(`${APP_ROUTES.MESSAGES}/${id}`);
     // On mobile, hide chat list to reveal chat room
     setIsChatListOpen(false);
     // On desktop, if sidebar was expanded, minimize it to reveal the chat room
@@ -175,14 +247,58 @@ export function MessagesPage() {
   };
 
   const handleSendMessage = (content: string) => {
-    if (!selectedId || !content.trim()) return;
-    sendMessageMutation.mutate({
-      content: content.trim(),
-    });
+    const trimmed = content.trim();
+    if (!selectedId || !trimmed) return;
+    const targetConversationId = selectedId;
+    sendMessageMutation.mutate(
+      { content: trimmed },
+      {
+        onError: () => {
+          const ownName = currentUser?.user
+            ? `${currentUser.user.firstName ?? ""} ${currentUser.user.lastName ?? ""}`.trim() ||
+              currentUser.user.email ||
+              "You"
+            : "You";
+          const failedMsg = new Message({
+            id: `failed-${Date.now()}`,
+            senderId: currentUserId ?? "me",
+            senderName: ownName,
+            senderAvatar: currentUser?.user?.image ?? undefined,
+            content: trimmed,
+            createdAt: new Date().toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+            }),
+            isMine: true,
+            sendFailed: true,
+          });
+          setFailedByConversation((prev) => ({
+            ...prev,
+            [targetConversationId]: [
+              ...(prev[targetConversationId] ?? []),
+              failedMsg,
+            ],
+          }));
+        },
+      },
+    );
   };
 
-  const handleReact = (_messageId: string, _emoji: string) => {
-    // Reaction handling placeholder for future websocket reaction events
+  const handleRetryMessage = (failedMsg: Message) => {
+    if (!selectedId) return;
+    const targetConversationId = selectedId;
+    setFailedByConversation((prev) => ({
+      ...prev,
+      [targetConversationId]: (prev[targetConversationId] ?? []).filter(
+        (m) => m.id !== failedMsg.id,
+      ),
+    }));
+    handleSendMessage(failedMsg.content);
+  };
+
+  const handleReact = (messageId: string, emoji: string) => {
+    if (!selectedId) return;
+    toggleReactionMutation.mutate({ messageId, emoji });
   };
 
   const handleMarkAllAsRead = () => {
@@ -195,9 +311,7 @@ export function MessagesPage() {
     // Check if conversation already exists with this contact
     const existing = conversations.find((c) => c.id === contact.id);
     if (existing) {
-      setSelectedId(existing.id);
-      setIsChatListOpen(false);
-      if (isSidebarOpen) setSidebarOpen(false);
+      handleSelectConversation(existing.id);
       return;
     }
 
@@ -211,9 +325,7 @@ export function MessagesPage() {
       })) as { id?: string; conversationId?: string } | undefined;
       const createdId = res?.id || res?.conversationId;
       if (createdId) {
-        setSelectedId(createdId);
-        setIsChatListOpen(false);
-        if (isSidebarOpen) setSidebarOpen(false);
+        handleSelectConversation(createdId);
       }
     } catch {
       // Fallback: create conversation with general params
@@ -227,9 +339,7 @@ export function MessagesPage() {
         })) as { id?: string; conversationId?: string } | undefined;
         const createdId = res?.id || res?.conversationId;
         if (createdId) {
-          setSelectedId(createdId);
-          setIsChatListOpen(false);
-          if (isSidebarOpen) setSidebarOpen(false);
+          handleSelectConversation(createdId);
         }
       } catch (e) {
         console.error("Failed to start conversation:", e);
@@ -237,13 +347,17 @@ export function MessagesPage() {
     }
   };
 
+  if (!conversationId && organizationId && rememberedRoomId) {
+    return (
+      <Navigate to={`${APP_ROUTES.MESSAGES}/${rememberedRoomId}`} replace />
+    );
+  }
+
   return (
     <>
-      {/* 1. Header with Title, Search ⌘K, Unread Toggle, New Chat Button */}
+      {/* 1. Header with Unread Toggle (Switch) & New Chat Button */}
       <MessagesHeader
         headerSlot={headerSlot}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
         unreadOnly={unreadOnly}
         onToggleUnreadOnly={() => setUnreadOnly((prev) => !prev)}
         onOpenNewChat={() => setNewChatDialogOpen(true)}
@@ -294,10 +408,11 @@ export function MessagesPage() {
         >
           <ChatRoom
             conversation={activeConversation}
-            typingLabel={typingLabel}
+            typingContent={typingContent}
             onSendMessage={handleSendMessage}
             onTypingChange={handleTypingChange}
             onReact={handleReact}
+            onRetryMessage={handleRetryMessage}
             onCreateNewMessage={() => setNewChatDialogOpen(true)}
             onBrowseContacts={() => setNewChatDialogOpen(true)}
             onToggleChatList={handleToggleChatList}

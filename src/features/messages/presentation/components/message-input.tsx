@@ -74,7 +74,7 @@ export function MessageInput({
 
   return (
     <div className="p-4 border-t border-border/40 shrink-0 bg-background">
-      <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-[#0d1612] px-3.5 py-2 transition-all focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/30">
+      <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2 transition-all focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
         {/* Attachment & Emoji actions */}
         <button
           type="button"
@@ -115,7 +115,7 @@ export function MessageInput({
           type="button"
           onClick={handleSend}
           disabled={!content.trim()}
-          className="h-8.5 shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+          className="h-8.5 shrink-0 rounded-lg bg-foreground hover:bg-foreground/90 text-background px-3.5 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
         >
           <Send className="size-3.5" />
           <span>Send</span>

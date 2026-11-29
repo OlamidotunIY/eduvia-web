@@ -15,6 +15,14 @@ interface ConversationItemProps {
   onClick: () => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return (parts[0] ?? "U").slice(0, 2).toUpperCase();
+}
+
 export function ConversationItem({
   conversation,
   isSelected,
@@ -31,7 +39,7 @@ export function ConversationItem({
               className="object-cover rounded-full"
             />
             <AvatarFallback className="rounded-full text-xs font-semibold bg-muted">
-              {conversation.name.slice(0, 2).toUpperCase()}
+              {getInitials(conversation.name)}
             </AvatarFallback>
           </Avatar>
           {conversation.online && (
@@ -77,8 +85,8 @@ export function ConversationItem({
       onClick={onClick}
       className={`group flex w-full items-center gap-3 p-2.5 rounded-xl text-left transition-colors cursor-pointer border ${
         isSelected
-          ? "bg-[#0c2419] border-[#17432e]"
-          : "border-transparent hover:bg-muted/20"
+          ? "bg-muted/80 border-border/80"
+          : "border-transparent hover:bg-muted/30"
       }`}
     >
       {renderIcon()}
@@ -95,7 +103,7 @@ export function ConversationItem({
           {conversation.lastMessageTime && (
             <span
               className={`shrink-0 text-[11px] ${
-                isSelected ? "text-emerald-400 font-medium" : "text-muted-foreground/70"
+                isSelected ? "text-foreground/80 font-medium" : "text-muted-foreground/70"
               }`}
             >
               {conversation.lastMessageTime}
@@ -109,7 +117,7 @@ export function ConversationItem({
           </span>
 
           {conversation.unreadCount > 0 && (
-            <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white shadow-xs">
+            <span className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-bold text-background shadow-xs">
               {conversation.unreadCount}
             </span>
           )}

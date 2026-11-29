@@ -1,118 +1,254 @@
-import { Download, FileText, Smile } from "lucide-react";
-import type { Message } from "@/shared/domain";
+import { SmilePlus } from "lucide-react";
+import { cn } from "cn";
+import type { Message, MessageAttachment } from "@/shared/domain";
+import {
+  ChatAttachmentList,
+  ChatDeliveryFooter,
+} from "@/shared/composites/chat";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
+import {
+  Bubble,
+  BubbleContent,
+  BubbleGroup,
+  BubbleReactions,
+} from "@/shared/ui/bubble";
+import { Marker, MarkerContent } from "@/shared/ui/marker";
+import { MessageContent, MessageHeader } from "@/shared/ui/message";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/shared/ui/popover";
+
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "🎉"] as const;
 
 interface ChatMessageProps {
-  message: Message;
+  messages?: Message[];
+  message?: Message;
   onReact: (messageId: string, emoji: string) => void;
+  onRetry?: (message: Message) => void;
+  onAttachmentClick?: (attachment: MessageAttachment, index: number) => void;
 }
 
-export function ChatMessage({ message, onReact }: ChatMessageProps) {
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return "U";
+}
+
+function renderSingleMessageItem(
+  msg: Message,
+  isMine: boolean,
+  isLastInTurn: boolean,
+  onReact: (messageId: string, emoji: string) => void,
+  onAttachmentClick?: (attachment: MessageAttachment, index: number) => void,
+) {
+  const hasReactions = Boolean(msg.reactions && msg.reactions.length > 0);
+  const canReact = !msg.sendFailed && !msg.id.startsWith("failed-");
+
   return (
-    <div className="space-y-3">
-      {/* 1. Optional Unread Messages Divider */}
-      {message.isUnreadDividerBefore && (
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-emerald-500/40" />
-          <span className="shrink-0 rounded-full border border-emerald-500/40 bg-[#0c2419] px-3.5 py-0.5 text-xs font-semibold text-emerald-400 shadow-xs">
-            3 new messages
-          </span>
-          <div className="h-px flex-1 bg-emerald-500/40" />
-        </div>
+    <div
+      key={msg.id}
+      className={cn(
+        "group/item flex flex-col gap-1.5 min-w-0 max-w-full",
+        isMine ? "items-end" : "items-start",
+      )}
+    >
+      {msg.attachments && msg.attachments.length > 0 && (
+        <ChatAttachmentList
+          attachments={msg.attachments}
+          onAttachmentClick={onAttachmentClick}
+        />
       )}
 
-      {/* 2. Message Bubble Item */}
-      <div className="group flex items-start gap-3.5">
-        <Avatar className="size-8.5 shrink-0 rounded-full border border-border/40">
-          <AvatarImage
-            src={message.senderAvatar}
-            alt={message.senderName}
-            className="object-cover"
-          />
-          <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">
-            {message.senderName.slice(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
+      {msg.content.trim().length > 0 && (
+        <div
+          className={cn(
+            "flex items-center gap-1.5 min-w-0 max-w-full",
+            isMine ? "flex-row-reverse" : "flex-row",
+          )}
+        >
+          <Bubble
+            variant={isMine ? "default" : "muted"}
+            align={isMine ? "end" : "start"}
+            className={cn(
+              "max-w-full",
+              hasReactions && !isLastInTurn && "mb-3.5",
+            )}
+          >
+            <BubbleContent className="min-w-28">{msg.content}</BubbleContent>
+            {hasReactions && (
+              <BubbleReactions align={isMine ? "end" : "start"}>
+                {msg.reactions!.map((reaction) => (
+                  <button
+                    key={reaction.emoji}
+                    type="button"
+                    disabled={!canReact}
+                    onClick={() => onReact(msg.id, reaction.emoji)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs transition-colors cursor-pointer",
+                      reaction.hasReacted
+                        ? "bg-primary/15 text-primary font-semibold"
+                        : "text-foreground/85 hover:bg-muted/80",
+                    )}
+                  >
+                    <span>{reaction.emoji}</span>
+                    {reaction.count > 1 && (
+                      <span className="text-[11px] font-medium">
+                        {reaction.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </BubbleReactions>
+            )}
+          </Bubble>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Header row: Sender name & Timestamp */}
-          <div className="flex items-baseline gap-2">
-            <span className="text-xs md:text-sm font-bold text-foreground">
-              {message.senderName}
-            </span>
-            <span className="text-[11px] text-muted-foreground/70">
-              {message.createdAt}
-            </span>
-          </div>
-
-          {/* Message content text */}
-          <p className="mt-1 text-xs md:text-sm text-foreground/90 leading-relaxed">
-            {message.content}
-          </p>
-
-          {/* Attachment card (if any) */}
-          {message.attachments && message.attachments.length > 0 && (
-            <div className="mt-2.5 space-y-2">
-              {message.attachments.map((att) => (
-                <div
-                  key={att.id}
-                  className="flex max-w-sm items-center justify-between gap-3 rounded-xl border border-border/40 bg-[#0d1612] p-3 transition-all hover:border-emerald-500/40 hover:bg-[#0f1b15]"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/40 bg-muted/20 text-muted-foreground">
-                      <FileText className="size-4.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {att.name}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">
-                        PDF • {att.size}
-                      </p>
-                    </div>
-                  </div>
-
+          {canReact && (
+            <Popover>
+              <PopoverTrigger
+                render={
                   <button
                     type="button"
-                    title="Download attachment"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors cursor-pointer"
+                    title="React"
+                    aria-label="Add reaction"
+                    className="opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  />
+                }
+              >
+                <SmilePlus className="size-3.5" />
+              </PopoverTrigger>
+              <PopoverContent
+                align={isMine ? "end" : "start"}
+                className="w-auto p-1.5 flex items-center gap-1"
+              >
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => onReact(msg.id, emoji)}
+                    className="flex size-7 items-center justify-center rounded-md text-base hover:bg-muted transition-colors cursor-pointer"
                   >
-                    <Download className="size-4" />
+                    {emoji}
                   </button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </PopoverContent>
+            </Popover>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
 
-          {/* Reactions row */}
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {message.reactions &&
-              message.reactions.map((reaction) => (
-                <button
-                  key={reaction.emoji}
-                  type="button"
-                  onClick={() => onReact(message.id, reaction.emoji)}
-                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-all cursor-pointer ${
-                    reaction.hasReacted
-                      ? "border-emerald-500/50 bg-[#0c2419] text-emerald-400"
-                      : "border-border/40 bg-[#0d1612] text-muted-foreground hover:border-border/70 hover:text-foreground"
-                  }`}
-                >
-                  <span>{reaction.emoji}</span>
-                  <span className="font-semibold text-[11px]">{reaction.count}</span>
-                </button>
-              ))}
+/** Renders a single message or a grouped consecutive turn with Avatar aligned to the bubble baseline and Footer below. */
+export function ChatMessage({
+  messages,
+  message,
+  onReact,
+  onRetry,
+  onAttachmentClick,
+}: ChatMessageProps) {
+  const items = messages ?? (message ? [message] : []);
+  if (items.length === 0) return null;
 
-            {/* Quick add reaction button on hover */}
-            <button
-              type="button"
-              onClick={() => onReact(message.id, "❤️")}
-              title="Add reaction"
-              className="opacity-0 group-hover:opacity-100 transition-opacity flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/40 hover:text-foreground cursor-pointer"
-            >
-              <Smile className="size-3.5" />
-            </button>
-          </div>
+  const first = items[0];
+  const last = items[items.length - 1];
+  const isMine = first.isMine;
+  const align = isMine ? "end" : "start";
+  const lastHasReactions = Boolean(last.reactions && last.reactions.length > 0);
+
+  return (
+    <div className="space-y-3">
+      {first.isUnreadDividerBefore && (
+        <Marker variant="separator" className="my-4 text-xs text-muted-foreground">
+          <MarkerContent className="rounded-full border border-border/60 bg-muted px-3 py-0.5 text-[11px] font-semibold text-foreground">
+            New messages
+          </MarkerContent>
+        </Marker>
+      )}
+
+      <div
+        data-slot="message"
+        data-align={align}
+        className={cn(
+          "group/message flex w-full min-w-0 flex-col gap-1 text-sm",
+          isMine ? "items-end" : "items-start",
+        )}
+      >
+        {!isMine && (
+          <MessageHeader className="pl-11 pr-0">
+            <span className="font-semibold text-foreground">
+              {first.senderName}
+            </span>
+          </MessageHeader>
+        )}
+
+        {/* Avatar and bubble container share the exact same bottom baseline */}
+        <div
+          className={cn(
+            "flex w-full min-w-0 items-end gap-2",
+            isMine ? "flex-row-reverse" : "flex-row",
+          )}
+        >
+          <Avatar className="size-8 shrink-0 rounded-full bg-muted">
+            <AvatarImage
+              src={first.senderAvatar}
+              alt={first.senderName}
+              className="object-cover"
+            />
+            <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">
+              {getInitials(first.senderName)}
+            </AvatarFallback>
+          </Avatar>
+
+          <MessageContent className="gap-1.5">
+            {items.length > 1 ? (
+              <BubbleGroup data-slot="bubble-group">
+                {items.map((msg, idx) =>
+                  renderSingleMessageItem(
+                    msg,
+                    isMine,
+                    idx === items.length - 1,
+                    onReact,
+                    onAttachmentClick,
+                  ),
+                )}
+              </BubbleGroup>
+            ) : (
+              renderSingleMessageItem(
+                first,
+                isMine,
+                true,
+                onReact,
+                onAttachmentClick,
+              )
+            )}
+          </MessageContent>
+        </div>
+
+        {/* Footer sits underneath both the avatar and the message content */}
+        <div
+          className={cn(
+            "flex w-full",
+            isMine ? "justify-end pr-10" : "pl-10",
+            lastHasReactions && "mt-3",
+          )}
+        >
+          <ChatDeliveryFooter
+            timestamp={last.createdAt}
+            status={last.status}
+            showStatusIcon={isMine}
+            errorLabel={last.sendFailed ? "Failed to send" : null}
+            onRetry={
+              last.sendFailed && onRetry ? () => onRetry(last) : undefined
+            }
+          />
         </div>
       </div>
     </div>
