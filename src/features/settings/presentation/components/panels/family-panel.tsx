@@ -1,10 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Users, GraduationCap, Check } from "lucide-react";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
 import { Button } from "@/shared/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function FamilyPreferencesPanel() {
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+
   const [requireApproval, setRequireApproval] = useState(true);
   const [primaryCurriculum, setPrimaryCurriculum] = useState("cambridge");
   const [recordSessions, setRecordSessions] = useState(true);
@@ -12,8 +26,27 @@ export function FamilyPreferencesPanel() {
   const [digestDay, setDigestDay] = useState("friday");
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    const f = settingsQuery.data?.family as Record<string, unknown> | undefined;
+    if (!f) return;
+    if (typeof f.requireApproval === "boolean") setRequireApproval(f.requireApproval);
+    if (typeof f.primaryCurriculum === "string") setPrimaryCurriculum(f.primaryCurriculum);
+    if (typeof f.recordSessions === "boolean") setRecordSessions(f.recordSessions);
+    if (typeof f.simplifiedLogin === "boolean") setSimplifiedLogin(f.simplifiedLogin);
+    if (typeof f.digestDay === "string") setDigestDay(f.digestDay);
+  }, [settingsQuery.data]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    await updateSettings.mutateAsync({
+      family: {
+        requireApproval,
+        primaryCurriculum,
+        recordSessions,
+        simplifiedLogin,
+        digestDay,
+      },
+    });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -100,18 +133,18 @@ export function FamilyPreferencesPanel() {
             <Label htmlFor="curriculum-select" className="text-xs font-medium text-muted-foreground">
               Default Curriculum Framework
             </Label>
-            <select
-              id="curriculum-select"
-              value={primaryCurriculum}
-              onChange={(e) => setPrimaryCurriculum(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="british">British National Curriculum (Key Stages 1-4)</option>
-              <option value="cambridge">Cambridge Primary & Secondary (Checkpoint / IGCSE)</option>
-              <option value="nigerian">Nigerian Curriculum (NERDC / BECE / WAEC)</option>
-              <option value="us">US Common Core Standards</option>
-              <option value="ib">International Baccalaureate (IB MYP/DP)</option>
-            </select>
+            <Select value={primaryCurriculum} onValueChange={(v) => v && setPrimaryCurriculum(v)}>
+              <SelectTrigger id="curriculum-select" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select curriculum" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.curriculums ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-[11px] text-muted-foreground">
               Applied automatically to topics, progress benchmarks, and assessment tests.
             </p>
@@ -121,16 +154,18 @@ export function FamilyPreferencesPanel() {
             <Label htmlFor="digest-day" className="text-xs font-medium text-muted-foreground">
               Weekly Progress Report Delivery
             </Label>
-            <select
-              id="digest-day"
-              value={digestDay}
-              onChange={(e) => setDigestDay(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="friday">Every Friday Afternoon (5:00 PM)</option>
-              <option value="sunday">Every Sunday Evening (7:00 PM)</option>
-              <option value="monday">Every Monday Morning (8:00 AM)</option>
-            </select>
+            <Select value={digestDay} onValueChange={(v) => v && setDigestDay(v)}>
+              <SelectTrigger id="digest-day" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select day" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.digestDays ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>

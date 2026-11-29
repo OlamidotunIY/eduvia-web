@@ -1,21 +1,56 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Sparkles, Landmark, Check } from "lucide-react";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function TeachingPreferencesPanel() {
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+
   const [defaultDuration, setDefaultDuration] = useState("60");
   const [bufferTime, setBufferTime] = useState("10");
   const [instantBooking, setInstantBooking] = useState(false);
   const [aiReportDrafts, setAiReportDrafts] = useState(true);
   const [payoutSchedule, setPayoutSchedule] = useState("weekly");
-  const [bankAccount, setBankAccount] = useState("0123456789 (Access Bank)");
+  const [bankAccount, setBankAccount] = useState("");
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    const t = settingsQuery.data?.teaching as Record<string, unknown> | undefined;
+    if (!t) return;
+    if (typeof t.defaultDuration === "string") setDefaultDuration(t.defaultDuration);
+    if (typeof t.bufferTime === "string") setBufferTime(t.bufferTime);
+    if (typeof t.instantBooking === "boolean") setInstantBooking(t.instantBooking);
+    if (typeof t.aiReportDrafts === "boolean") setAiReportDrafts(t.aiReportDrafts);
+    if (typeof t.payoutSchedule === "string") setPayoutSchedule(t.payoutSchedule);
+    if (typeof t.bankAccount === "string") setBankAccount(t.bankAccount);
+  }, [settingsQuery.data]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    await updateSettings.mutateAsync({
+      teaching: {
+        defaultDuration,
+        bufferTime,
+        instantBooking,
+        aiReportDrafts,
+        payoutSchedule,
+        bankAccount,
+      },
+    });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -44,33 +79,36 @@ export function TeachingPreferencesPanel() {
             <Label htmlFor="duration" className="text-xs font-medium text-muted-foreground">
               Default Lesson Duration
             </Label>
-            <select
-              id="duration"
-              value={defaultDuration}
-              onChange={(e) => setDefaultDuration(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="45">45 minutes</option>
-              <option value="60">60 minutes (1 hour - Recommended)</option>
-              <option value="90">90 minutes (1.5 hours)</option>
-            </select>
+            <Select value={defaultDuration} onValueChange={(v) => v && setDefaultDuration(v)}>
+              <SelectTrigger id="duration" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select duration" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.lessonDurations ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="buffer" className="text-xs font-medium text-muted-foreground">
               Buffer Time Between Sessions
             </Label>
-            <select
-              id="buffer"
-              value={bufferTime}
-              onChange={(e) => setBufferTime(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="0">No buffer</option>
-              <option value="5">5 minutes</option>
-              <option value="10">10 minutes (Recommended)</option>
-              <option value="15">15 minutes</option>
-            </select>
+            <Select value={bufferTime} onValueChange={(v) => v && setBufferTime(v)}>
+              <SelectTrigger id="buffer" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select buffer" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.bufferTimes ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
@@ -129,16 +167,18 @@ export function TeachingPreferencesPanel() {
             <Label htmlFor="payout-schedule" className="text-xs font-medium text-muted-foreground">
               Payout Schedule
             </Label>
-            <select
-              id="payout-schedule"
-              value={payoutSchedule}
-              onChange={(e) => setPayoutSchedule(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="weekly">Weekly (Every Monday)</option>
-              <option value="biweekly">Bi-weekly (Every 1st and 15th)</option>
-              <option value="monthly">Monthly (End of month)</option>
-            </select>
+            <Select value={payoutSchedule} onValueChange={(v) => v && setPayoutSchedule(v)}>
+              <SelectTrigger id="payout-schedule" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select schedule" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.payoutSchedules ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">

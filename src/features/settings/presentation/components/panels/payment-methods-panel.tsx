@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CreditCard,
   Plus,
@@ -13,31 +13,34 @@ import { Label } from "@/shared/ui/label";
 import { Badge } from "@/shared/ui/badge";
 import { Switch } from "@/shared/ui/switch";
 import type { SavedPaymentCard } from "../../../domain/settings.types";
-
-const INITIAL_CARDS: SavedPaymentCard[] = [
-  {
-    id: "card_1",
-    brand: "visa",
-    last4: "4242",
-    expiryMonth: "08",
-    expiryYear: "28",
-    isDefault: true,
-    cardholderName: "Alex Johnson",
-  },
-  {
-    id: "card_2",
-    brand: "mastercard",
-    last4: "8891",
-    expiryMonth: "11",
-    expiryYear: "27",
-    isDefault: false,
-    cardholderName: "Alex Johnson",
-  },
-];
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function PaymentMethodsPanel() {
-  const [cards, setCards] = useState<SavedPaymentCard[]>(INITIAL_CARDS);
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+  const [cards, setCards] = useState<SavedPaymentCard[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    const saved = settingsQuery.data?.paymentMethods?.savedMethods;
+    if (Array.isArray(saved)) {
+      setCards(saved as SavedPaymentCard[]);
+    }
+  }, [settingsQuery.data]);
+
+  const persistCards = (nextCards: SavedPaymentCard[]) => {
+    setCards(nextCards);
+    updateSettings.mutate({
+      paymentMethods: {
+        ...(settingsQuery.data?.paymentMethods ?? {}),
+        savedMethods: nextCards,
+      },
+    });
+  };
+  void persistCards;
   const [autoPay, setAutoPay] = useState(true);
   const [requireCvv, setRequireCvv] = useState(true);
 

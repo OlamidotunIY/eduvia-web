@@ -1,24 +1,49 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, Check, Globe, Mail, Phone, ShieldCheck, User } from "lucide-react";
+import { refreshCurrentUser } from "@/features/authentication";
 import { sessionStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Badge } from "@/shared/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
+import { settingsApi } from "../../../infrastructure/settings.api";
 
 export function GeneralProfilePanel() {
   const currentUser = sessionStore((state) => state.currentUser);
   const user = currentUser?.user;
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
 
-  const [firstName, setFirstName] = useState(user?.firstName || "Alex");
-  const [lastName, setLastName] = useState(user?.lastName || "Johnson");
-  const [email] = useState(user?.email || "alex.johnson@eduvia.org");
-  const [phone, setPhone] = useState("+234 802 345 6789");
-  const [timezone, setTimezone] = useState(user?.timezone || "Africa/Lagos");
+  const [firstName, setFirstName] = useState(user?.firstName ?? "");
+  const [lastName, setLastName] = useState(user?.lastName ?? "");
+  const [email] = useState(user?.email ?? "");
+  const [phone, setPhone] = useState("");
+  const [timezone, setTimezone] = useState(user?.timezone ?? "UTC");
   const [language, setLanguage] = useState("en");
   const [currency, setCurrency] = useState("USD");
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!settingsQuery.data) return;
+    setPhone(settingsQuery.data.phoneNumber ?? "");
+    setTimezone(settingsQuery.data.timezone || user?.timezone || "UTC");
+    setLanguage(settingsQuery.data.locale || "en");
+    if (settingsQuery.data.paymentMethods?.defaultCurrency) {
+      setCurrency(settingsQuery.data.paymentMethods.defaultCurrency);
+    }
+  }, [settingsQuery.data, user?.timezone]);
 
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const initials =
@@ -27,8 +52,21 @@ export function GeneralProfilePanel() {
       .map((n) => n.charAt(0).toUpperCase())
       .join("") || "U";
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    await Promise.all([
+      settingsApi.updateProfile({ firstName, lastName }),
+      updateSettings.mutateAsync({
+        phoneNumber: phone || null,
+        timezone,
+        locale: language,
+        paymentMethods: {
+          ...(settingsQuery.data?.paymentMethods ?? {}),
+          defaultCurrency: currency,
+        },
+      }),
+    ]);
+    await refreshCurrentUser();
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -190,20 +228,18 @@ export function GeneralProfilePanel() {
             <Label htmlFor="timezone" className="text-xs font-medium text-muted-foreground">
               Timezone
             </Label>
-            <select
-              id="timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="Africa/Lagos">Africa/Lagos (GMT+1)</option>
-              <option value="Africa/Accra">Africa/Accra (GMT+0)</option>
-              <option value="Europe/London">Europe/London (GMT+0 / GMT+1)</option>
-              <option value="America/New_York">America/New York (EST/EDT)</option>
-              <option value="America/Chicago">America/Chicago (CST/CDT)</option>
-              <option value="America/Los_Angeles">America/Los Angeles (PST/PDT)</option>
-              <option value="Asia/Dubai">Asia/Dubai (GST+4)</option>
-            </select>
+            <Select value={timezone} onValueChange={(v) => v && setTimezone(v)}>
+              <SelectTrigger id="timezone" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select timezone" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.timezones ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-[11px] text-muted-foreground">
               All lesson calendars and session times display in this timezone.
             </p>
@@ -213,35 +249,36 @@ export function GeneralProfilePanel() {
             <Label htmlFor="language" className="text-xs font-medium text-muted-foreground">
               Display Language
             </Label>
-            <select
-              id="language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="en">English (UK / International)</option>
-              <option value="en-us">English (US)</option>
-              <option value="fr">Français (French)</option>
-              <option value="es">Español (Spanish)</option>
-            </select>
+            <Select value={language} onValueChange={(v) => v && setLanguage(v)}>
+              <SelectTrigger id="language" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select language" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.languages ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="currency" className="text-xs font-medium text-muted-foreground">
               Preferred Currency
             </Label>
-            <select
-              id="currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="USD">USD ($) - US Dollar</option>
-              <option value="GBP">GBP (£) - British Pound</option>
-              <option value="EUR">EUR (€) - Euro</option>
-              <option value="NGN">NGN (₦) - Nigerian Naira</option>
-              <option value="CAD">CAD ($) - Canadian Dollar</option>
-            </select>
+            <Select value={currency} onValueChange={(v) => v && setCurrency(v)}>
+              <SelectTrigger id="currency" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.currencies ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
