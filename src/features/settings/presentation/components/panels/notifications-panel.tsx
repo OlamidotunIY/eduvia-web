@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Mail,
@@ -7,8 +7,16 @@ import {
 } from "lucide-react";
 import { Switch } from "@/shared/ui/switch";
 import { Badge } from "@/shared/ui/badge";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function NotificationSettingsPanel() {
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+  const hydratedRef = useRef(false);
+
   // Channel toggles
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [inAppAlerts, setInAppAlerts] = useState(true);
@@ -20,6 +28,48 @@ export function NotificationSettingsPanel() {
   const [tutorMessages, setTutorMessages] = useState(true);
   const [billingNotices, setBillingNotices] = useState(true);
   const [marketingNews, setMarketingNews] = useState(false);
+
+  useEffect(() => {
+    const n = settingsQuery.data?.notifications as Record<string, boolean> | undefined;
+    if (!n || hydratedRef.current) return;
+    hydratedRef.current = true;
+    if (typeof n.email === "boolean") setEmailAlerts(n.email);
+    if (typeof n.push === "boolean") setInAppAlerts(n.push);
+    if (typeof n.sms === "boolean") setSmsAlerts(n.sms);
+    if (typeof n.lessonReminders === "boolean") setLessonReminders(n.lessonReminders);
+    if (typeof n.weeklyDigest === "boolean") setProgressReports(n.weeklyDigest);
+    if (typeof n.messageAlerts === "boolean") setTutorMessages(n.messageAlerts);
+    if (typeof n.billingNotices === "boolean") setBillingNotices(n.billingNotices);
+    if (typeof n.marketingNews === "boolean") setMarketingNews(n.marketingNews);
+  }, [settingsQuery.data]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      updateSettings.mutate({
+        notifications: {
+          email: emailAlerts,
+          push: inAppAlerts,
+          sms: smsAlerts,
+          lessonReminders,
+          weeklyDigest: progressReports,
+          messageAlerts: tutorMessages,
+          billingNotices,
+          marketingNews,
+        },
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    emailAlerts,
+    inAppAlerts,
+    smsAlerts,
+    lessonReminders,
+    progressReports,
+    tutorMessages,
+    billingNotices,
+    marketingNews,
+  ]);
 
   return (
     <div className="space-y-8 max-w-3xl">

@@ -1,10 +1,21 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PenTool, Grid, Cpu, RefreshCw } from "lucide-react";
 import { boardSettingsStore } from "@/shared/store";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
 import type { BoardSurfaceStyle } from "@/shared/domain";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function LearningBoardPanel() {
   const {
@@ -12,10 +23,42 @@ export function LearningBoardPanel() {
     setSurfaceStyle,
     resetSettings,
   } = boardSettingsStore();
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+  const hydratedRef = useRef(false);
 
   const [hardwareAcceleration, setHardwareAcceleration] = useState(true);
   const [autoSaveInterval, setAutoSaveInterval] = useState("30");
   const [smoothingLevel, setSmoothingLevel] = useState("medium");
+
+  useEffect(() => {
+    const lb = settingsQuery.data?.learningBoard as Record<string, unknown> | undefined;
+    if (!lb || hydratedRef.current) return;
+    hydratedRef.current = true;
+    if (typeof lb.defaultSurface === "string") {
+      setSurfaceStyle(lb.defaultSurface as BoardSurfaceStyle);
+    }
+    if (typeof lb.hardwareAcceleration === "boolean") {
+      setHardwareAcceleration(lb.hardwareAcceleration);
+    }
+    if (typeof lb.autoSaveInterval === "string") setAutoSaveInterval(lb.autoSaveInterval);
+    if (typeof lb.smoothingLevel === "string") setSmoothingLevel(lb.smoothingLevel);
+  }, [setSurfaceStyle, settingsQuery.data]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      updateSettings.mutate({
+        learningBoard: {
+          defaultSurface: surfaceStyle,
+          hardwareAcceleration,
+          autoSaveInterval,
+          smoothingLevel,
+        },
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [surfaceStyle, hardwareAcceleration, autoSaveInterval, smoothingLevel]);
 
   const surfaceStyles: { id: BoardSurfaceStyle; label: string; desc: string }[] = [
     { id: "blank", label: "Blank Canvas", desc: "Clean, empty sheet without lines or background guides." },
@@ -97,34 +140,36 @@ export function LearningBoardPanel() {
             <Label htmlFor="smoothing" className="text-xs font-medium text-muted-foreground">
               Stylus & Pen Stroke Smoothing
             </Label>
-            <select
-              id="smoothing"
-              value={smoothingLevel}
-              onChange={(e) => setSmoothingLevel(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="none">Off (Raw stylus inputs)</option>
-              <option value="low">Low (Light jitter dampening)</option>
-              <option value="medium">Medium (Recommended for neat handwriting)</option>
-              <option value="high">High (Maximum curve stabilization)</option>
-            </select>
+            <Select value={smoothingLevel} onValueChange={(v) => v && setSmoothingLevel(v)}>
+              <SelectTrigger id="smoothing" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select smoothing" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.smoothingLevels ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="autosave" className="text-xs font-medium text-muted-foreground">
               Canvas Auto-Save Frequency
             </Label>
-            <select
-              id="autosave"
-              value={autoSaveInterval}
-              onChange={(e) => setAutoSaveInterval(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="15">Every 15 seconds</option>
-              <option value="30">Every 30 seconds (Default)</option>
-              <option value="60">Every 60 seconds</option>
-              <option value="on-stroke">Immediately after each stroke sequence</option>
-            </select>
+            <Select value={autoSaveInterval} onValueChange={(v) => v && setAutoSaveInterval(v)}>
+              <SelectTrigger id="autosave" className="h-9 w-full text-xs">
+                <SelectValue placeholder="Select interval" />
+              </SelectTrigger>
+              <SelectContent>
+                {(settingsQuery.data?.catalog?.autoSaveIntervals ?? []).map((item) => (
+                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>

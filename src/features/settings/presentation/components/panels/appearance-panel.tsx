@@ -1,14 +1,49 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Monitor, Moon, Sun, Palette, Sparkles } from "lucide-react";
 import { useTheme } from "@/app/providers/theme-provider";
 import { Switch } from "@/shared/ui/switch";
 import { Label } from "@/shared/ui/label";
+import {
+  useUpdateUserSettingsMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function AppearancePanel() {
   const { theme, setTheme } = useTheme();
+  const settingsQuery = useUserSettingsQuery();
+  const updateSettings = useUpdateUserSettingsMutation();
+  const hydratedRef = useRef(false);
+
   const [reduceMotion, setReduceMotion] = useState(false);
   const [compactDensity, setCompactDensity] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
+
+  useEffect(() => {
+    const app = settingsQuery.data?.appearance as Record<string, unknown> | undefined;
+    if (!app || hydratedRef.current) return;
+    hydratedRef.current = true;
+    if (app.theme === "light" || app.theme === "dark" || app.theme === "system") {
+      setTheme(app.theme);
+    }
+    if (typeof app.reducedMotion === "boolean") setReduceMotion(app.reducedMotion);
+    if (typeof app.compactMode === "boolean") setCompactDensity(app.compactMode);
+    if (typeof app.highContrast === "boolean") setHighContrast(app.highContrast);
+  }, [settingsQuery.data, setTheme]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      updateSettings.mutate({
+        appearance: {
+          theme,
+          reducedMotion: reduceMotion,
+          compactMode: compactDensity,
+          highContrast,
+        },
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [theme, reduceMotion, compactDensity, highContrast]);
 
   return (
     <div className="space-y-8 max-w-3xl">

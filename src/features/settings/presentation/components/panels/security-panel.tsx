@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   KeyRound,
@@ -13,13 +13,31 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
 import { Badge } from "@/shared/ui/badge";
+import {
+  useAuthSessionsQuery,
+  useRevokeSessionMutation,
+  useUserSettingsQuery,
+} from "../../../application/use-user-settings";
 
 export function SecurityPanel() {
+  const settingsQuery = useUserSettingsQuery();
+  const sessionsQuery = useAuthSessionsQuery();
+  const revokeSession = useRevokeSessionMutation();
+
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaved, setPasswordSaved] = useState(false);
+
+  useEffect(() => {
+    if (settingsQuery.data) {
+      setTwoFactorEnabled(settingsQuery.data.twoFactorEnabled);
+    }
+  }, [settingsQuery.data]);
+
+  const sessions = sessionsQuery.data ?? [];
+  const otherSessions = sessions.filter((s) => !s.isCurrent);
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,56 +173,73 @@ export function SecurityPanel() {
             <Laptop className="size-4 text-primary" />
             <span>Active Login Sessions</span>
           </h3>
-          <Button variant="ghost" size="xs" className="h-7 text-xs text-muted-foreground hover:text-foreground">
-            Sign out other sessions
-          </Button>
+          {otherSessions.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-7 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                otherSessions.forEach((s) => revokeSession.mutate(s.id));
+              }}
+            >
+              Sign out other sessions
+            </Button>
+          )}
         </div>
 
         <div className="divide-y divide-border/30">
-          {/* Session 1: Current */}
-          <div className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Laptop className="size-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-foreground">
-                    Chrome on Windows (11)
-                  </span>
-                  <Badge variant="secondary" className="text-[10px] bg-primary/15 text-primary py-0 h-4">
-                    Current Device
-                  </Badge>
+          {sessions.map((session) => {
+            const isMobile = /mobile|android|iphone|ipad|dart|flutter/i.test(
+              session.userAgent ?? "",
+            );
+            return (
+              <div key={session.id} className="flex items-center justify-between py-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={
+                      session.isCurrent
+                        ? "flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                        : "flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+                    }
+                  >
+                    {isMobile ? <Smartphone className="size-4" /> : <Laptop className="size-4" />}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {session.userAgent || "Eduvia Session"}
+                      </span>
+                      {session.isCurrent && (
+                        <Badge variant="secondary" className="text-[10px] bg-primary/15 text-primary py-0 h-4">
+                          Current Device
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      IP: {session.ipAddress || "Unknown"} •{" "}
+                      {session.isCurrent
+                        ? "Active now"
+                        : `Last active ${new Date(session.updatedAt).toLocaleString()}`}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Lagos, Nigeria • IP: 102.89.44.12 • Active now
-                </p>
+                {!session.isCurrent && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-7 text-xs text-muted-foreground hover:text-destructive"
+                    disabled={revokeSession.isPending}
+                    onClick={() => revokeSession.mutate(session.id)}
+                  >
+                    <LogOut className="size-3 mr-1" />
+                    Revoke
+                  </Button>
+                )}
               </div>
-            </div>
-          </div>
-
-          {/* Session 2: Mobile */}
-          <div className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                <Smartphone className="size-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-foreground">
-                    Eduvia Mobile on iPhone 15 Pro
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  London, United Kingdom • IP: 82.165.197.1 • Last active 2 hours ago
-                </p>
-              </div>
-            </div>
-            <Button variant="ghost" size="xs" className="h-7 text-xs text-muted-foreground hover:text-destructive">
-              <LogOut className="size-3 mr-1" />
-              Revoke
-            </Button>
-          </div>
+            );
+          })}
         </div>
       </div>
 
