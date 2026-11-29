@@ -1,4 +1,6 @@
 export * from './auth.guard'
+export * from './command-center.guard'
 export * from './guest.guard'
+export * from './marketplace.guard'
 export * from './onboarding.guard'
 export * from './role.guard'
