@@ -302,3 +302,19 @@
     animation: commandVoiceBarPulse 0.85s ease-in-out infinite;
   }
 }
+
+@keyframes aiStatusBreathe {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.ai-status-breathe {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: aiStatusBreathe 1.6s ease-in-out infinite;
+  }
+}
