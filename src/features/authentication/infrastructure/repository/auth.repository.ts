@@ -89,6 +89,20 @@ export class AuthRepository implements IAuthRepository {
       organizations: Array.isArray(payload.organizations)
         ? payload.organizations.map((item) => this.toOrganizationMembership(item))
         : [],
+      activePlan: this.toActivePlan(payload.activePlan),
+    };
+  }
+
+  private toActivePlan(value: unknown): CurrentUserBootstrap["activePlan"] {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const plan = value as Record<string, unknown>;
+    return {
+      planTier: typeof plan.planTier === "string" ? plan.planTier : "free",
+      name: typeof plan.name === "string" ? plan.name : "Free",
+      status: typeof plan.status === "string" ? plan.status : "active",
+      maxAiModelTier:
+        typeof plan.maxAiModelTier === "string" ? plan.maxAiModelTier : "low",
+      canUseOrchestration: Boolean(plan.canUseOrchestration),
     };
   }
 

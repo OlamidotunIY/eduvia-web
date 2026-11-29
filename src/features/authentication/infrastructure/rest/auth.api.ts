@@ -29,6 +29,16 @@ export const authApi = {
   exchangeGoogle: (code: string) =>
     apiClient.post<unknown>('/auth/google/exchange', { code }).then((response) => response.data),
 
+  getGoogleConfig: () =>
+    apiClient
+      .get<{ clientId: string | null }>('/auth/google/config')
+      .then((response) => response.data),
+
+  authenticateGoogleNative: (idToken: string, intent: 'login' | 'signup' = 'login') =>
+    apiClient
+      .post<unknown>('/auth/google/native', { idToken, intent })
+      .then((response) => response.data),
+
   refresh: (body: RefreshTokenDto) =>
     apiClient.post<unknown>('/auth/refresh', body).then((response) => response.data),
 
