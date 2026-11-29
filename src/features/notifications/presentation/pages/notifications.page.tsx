@@ -118,7 +118,7 @@ export function NotificationsPage() {
   const isFiltered = Boolean(searchQuery.trim() || activeCategory !== "all");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 w-full max-w-5xl mx-auto">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       {/* Header Bar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -311,6 +311,6 @@ export function NotificationsPage() {
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

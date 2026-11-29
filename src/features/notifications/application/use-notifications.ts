@@ -26,7 +26,7 @@ export function useNotificationsQuery(status?: NotificationStatus) {
   });
 }
 
-export function useUnreadNotificationCountQuery() {
+export function useUnreadNotificationCountQuery(enabled = true) {
   return useQuery({
     queryKey: ["notifications", "count"],
     queryFn: async (): Promise<number> => {
@@ -39,6 +39,7 @@ export function useUnreadNotificationCountQuery() {
         return 0;
       }
     },
+    enabled,
     staleTime: 1000 * 30,
     refetchInterval: 1000 * 60,
   });
