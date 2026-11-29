@@ -12,7 +12,9 @@ import type {
   ApproveTeacherApplicationInput,
   TeacherApplicationRecord,
 } from '@/shared/domain';
+import { APP_ROUTES } from '@/shared/constant/routes.constants';
 import { sessionStore } from '@/shared/store';
+import { Link } from 'react-router-dom';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -109,6 +111,37 @@ export function ApplicationsPage() {
   }, [applications, activeTab]);
 
   const acceptingTeachers = settingsQuery.data?.acceptingTeachers ?? false;
+  const marketplaceListed = settingsQuery.data?.marketplaceListed ?? false;
+  const readyForEnrollment =
+    settingsQuery.data?.setupStatus?.readyForStudentEnrollment ?? false;
+  const readyForHiring =
+    settingsQuery.data?.setupStatus?.readyForTeacherHiring ?? false;
+
+  const handleToggleMarketplaceListed = () => {
+    setFeedbackBanner(null);
+    updateSettingsMutation.mutate(
+      { marketplaceListed: !marketplaceListed },
+      {
+        onSuccess: (updated) => {
+          setFeedbackBanner({
+            type: 'success',
+            message: updated.marketplaceListed
+              ? 'Your academy is now publicly listed on the Eduvia Marketplace.'
+              : 'Your academy has been hidden from the public Eduvia Marketplace.',
+          });
+        },
+        onError: (err) => {
+          setFeedbackBanner({
+            type: 'error',
+            message: extractErrorMessage(
+              err,
+              'Complete your Marketplace Setup first before publishing.',
+            ),
+          });
+        },
+      },
+    );
+  };
 
   const handleToggleAccepting = () => {
     setFeedbackBanner(null);
@@ -126,7 +159,10 @@ export function ApplicationsPage() {
         onError: (err) => {
           setFeedbackBanner({
             type: 'error',
-            message: extractErrorMessage(err, 'Could not update application settings.'),
+            message: extractErrorMessage(
+              err,
+              'Complete Marketplace Setup and choose hiring subjects first.',
+            ),
           });
         },
       },
@@ -198,31 +234,77 @@ export function ApplicationsPage() {
           {settingsQuery.isLoading ? (
             <Skeleton className="h-9 w-44 rounded-lg" />
           ) : (
-            <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-1.5">
-              <Globe className="size-3.5 text-muted-foreground" />
-              <Badge
-                variant="outline"
-                className={
-                  acceptingTeachers
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500 text-xs'
-                    : 'border-border bg-muted/60 text-muted-foreground text-xs'
-                }
-              >
-                {acceptingTeachers ? 'Accepting teachers' : 'Applications paused'}
-              </Badge>
-              {canReview && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={updateSettingsMutation.isPending}
-                  onClick={handleToggleAccepting}
-                  className="text-xs h-7 px-2 text-foreground hover:bg-muted"
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-1.5">
+                <Globe className="size-3.5 text-muted-foreground" />
+                <Badge
+                  variant="outline"
+                  className={
+                    marketplaceListed
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500 text-xs'
+                      : 'border-border bg-muted/60 text-muted-foreground text-xs'
+                  }
                 >
-                  {acceptingTeachers ? 'Pause' : 'Open applications'}
-                </Button>
-              )}
-            </div>
+                  {marketplaceListed ? 'Public on marketplace' : 'Hidden on marketplace'}
+                </Badge>
+                {canReview && (
+                  readyForEnrollment || marketplaceListed ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={updateSettingsMutation.isPending}
+                      onClick={handleToggleMarketplaceListed}
+                      className="text-xs h-7 px-2 text-foreground hover:bg-muted"
+                    >
+                      {marketplaceListed ? 'Hide' : 'List publicly'}
+                    </Button>
+                  ) : (
+                    <Link
+                      to={APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS}
+                      className="text-xs font-semibold text-primary hover:underline px-2"
+                    >
+                      Complete Setup
+                    </Link>
+                  )
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-1.5">
+                <UserCheck className="size-3.5 text-muted-foreground" />
+                <Badge
+                  variant="outline"
+                  className={
+                    acceptingTeachers
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500 text-xs'
+                      : 'border-border bg-muted/60 text-muted-foreground text-xs'
+                  }
+                >
+                  {acceptingTeachers ? 'Accepting teachers' : 'Applications paused'}
+                </Badge>
+                {canReview && (
+                  readyForHiring || acceptingTeachers ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={updateSettingsMutation.isPending}
+                      onClick={handleToggleAccepting}
+                      className="text-xs h-7 px-2 text-foreground hover:bg-muted"
+                    >
+                      {acceptingTeachers ? 'Pause' : 'Open applications'}
+                    </Button>
+                  ) : (
+                    <Link
+                      to={APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS}
+                      className="text-xs font-semibold text-primary hover:underline px-2"
+                    >
+                      Pick Hiring Subjects
+                    </Link>
+                  )
+                )}
+              </div>
+            </>
           )}
 
           <Button
