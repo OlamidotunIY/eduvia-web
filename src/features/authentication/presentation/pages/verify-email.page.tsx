@@ -120,7 +120,7 @@ export function VerifyEmailPage() {
         <p className="mt-6 text-center text-sm text-muted-foreground">
           <Link
             className="font-medium text-primary hover:underline"
-            to={APP_ROUTES.LOGIN}
+            to={`${APP_ROUTES.HOME}?auth=login`}
           >
             Back to sign in
           </Link>
