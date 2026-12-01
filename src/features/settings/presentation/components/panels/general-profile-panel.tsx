@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Camera, Check, Globe, Mail, Phone, ShieldCheck, User } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Globe,
+  Mail,
+  Phone,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import { refreshCurrentUser } from "@/features/authentication";
 import { sessionStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
@@ -72,14 +80,15 @@ export function GeneralProfilePanel() {
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-3xl">
+    <form onSubmit={handleSave} className="space-y-8 w-full">
       {/* Header */}
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
           General Profile
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-          Manage your personal information, contact email, and regional preferences.
+          Manage your personal information, contact email, and regional
+          preferences.
         </p>
       </div>
 
@@ -107,7 +116,12 @@ export function GeneralProfilePanel() {
               JPG, PNG or WEBP up to 5MB. Recommended ratio 1:1.
             </p>
             <div className="flex items-center gap-2 mt-2">
-              <Button type="button" variant="outline" size="xs" className="h-7 text-xs">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="h-7 text-xs"
+              >
                 Upload New
               </Button>
               <Button
@@ -122,7 +136,10 @@ export function GeneralProfilePanel() {
           </div>
         </div>
 
-        <Badge variant="outline" className="h-6 w-fit text-[11px] font-medium border-primary/30 bg-primary/10 text-primary capitalize">
+        <Badge
+          variant="outline"
+          className="h-6 w-fit text-[11px] font-medium border-primary/30 bg-primary/10 text-primary capitalize"
+        >
           Role: {user?.userType || "Parent"}
         </Badge>
       </div>
@@ -136,7 +153,10 @@ export function GeneralProfilePanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="first-name" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="first-name"
+              className="text-xs font-medium text-muted-foreground"
+            >
               First Name
             </Label>
             <Input
@@ -150,7 +170,10 @@ export function GeneralProfilePanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="last-name" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="last-name"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Last Name
             </Label>
             <Input
@@ -175,7 +198,10 @@ export function GeneralProfilePanel() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">
+              <Label
+                htmlFor="email"
+                className="text-xs font-medium text-muted-foreground"
+              >
                 Email Address
               </Label>
               <span className="flex items-center gap-1 text-[11px] text-primary font-medium">
@@ -196,7 +222,10 @@ export function GeneralProfilePanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="phone"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Phone Number
             </Label>
             <div className="relative">
@@ -225,7 +254,10 @@ export function GeneralProfilePanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="timezone" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="timezone"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Timezone
             </Label>
             <Select value={timezone} onValueChange={(v) => v && setTimezone(v)}>
@@ -234,7 +266,11 @@ export function GeneralProfilePanel() {
               </SelectTrigger>
               <SelectContent>
                 {(settingsQuery.data?.catalog?.timezones ?? []).map((item) => (
-                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                  <SelectItem
+                    key={item.value}
+                    value={item.value}
+                    className="text-xs"
+                  >
                     {item.label}
                   </SelectItem>
                 ))}
@@ -246,7 +282,10 @@ export function GeneralProfilePanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="language" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="language"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Display Language
             </Label>
             <Select value={language} onValueChange={(v) => v && setLanguage(v)}>
@@ -255,7 +294,11 @@ export function GeneralProfilePanel() {
               </SelectTrigger>
               <SelectContent>
                 {(settingsQuery.data?.catalog?.languages ?? []).map((item) => (
-                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                  <SelectItem
+                    key={item.value}
+                    value={item.value}
+                    className="text-xs"
+                  >
                     {item.label}
                   </SelectItem>
                 ))}
@@ -264,7 +307,10 @@ export function GeneralProfilePanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="currency" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="currency"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Preferred Currency
             </Label>
             <Select value={currency} onValueChange={(v) => v && setCurrency(v)}>
@@ -273,7 +319,11 @@ export function GeneralProfilePanel() {
               </SelectTrigger>
               <SelectContent>
                 {(settingsQuery.data?.catalog?.currencies ?? []).map((item) => (
-                  <SelectItem key={item.value} value={item.value} className="text-xs">
+                  <SelectItem
+                    key={item.value}
+                    value={item.value}
+                    className="text-xs"
+                  >
                     {item.label}
                   </SelectItem>
                 ))}
@@ -293,7 +343,11 @@ export function GeneralProfilePanel() {
             </span>
           )}
         </div>
-        <Button type="submit" size="sm" className="h-9 px-5 text-xs font-semibold">
+        <Button
+          type="submit"
+          size="sm"
+          className="h-9 px-5 text-xs font-semibold"
+        >
           Save Changes
         </Button>
       </div>

@@ -51,19 +51,23 @@ export function SecurityPanel() {
   };
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 max-w-full">
       {/* Header */}
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
           Security & Access
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-          Manage your password, multi-factor authentication, and monitor active sessions.
+          Manage your password, multi-factor authentication, and monitor active
+          sessions.
         </p>
       </div>
 
       {/* Change Password */}
-      <form onSubmit={handlePasswordSubmit} className="space-y-4 pb-6 border-b border-border/40">
+      <form
+        onSubmit={handlePasswordSubmit}
+        className="space-y-4 pb-6 border-b border-border/40"
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <KeyRound className="size-4 text-primary" />
@@ -79,7 +83,10 @@ export function SecurityPanel() {
 
         <div className="space-y-3 max-w-md">
           <div className="space-y-1.5">
-            <Label htmlFor="curr-password" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="curr-password"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Current Password
             </Label>
             <Input
@@ -94,7 +101,10 @@ export function SecurityPanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="new-password" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="new-password"
+              className="text-xs font-medium text-muted-foreground"
+            >
               New Password
             </Label>
             <Input
@@ -109,7 +119,10 @@ export function SecurityPanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="confirm-password" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="confirm-password"
+              className="text-xs font-medium text-muted-foreground"
+            >
               Confirm New Password
             </Label>
             <Input
@@ -123,7 +136,12 @@ export function SecurityPanel() {
             />
           </div>
 
-          <Button type="submit" size="sm" variant="outline" className="h-8 text-xs mt-2">
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs mt-2"
+          >
             Update Password
           </Button>
         </div>
@@ -154,7 +172,8 @@ export function SecurityPanel() {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Add an additional layer of security to your account. When enabled, signing in will require a one-time verification code.
+              Add an additional layer of security to your account. When enabled,
+              signing in will require a one-time verification code.
             </p>
           </div>
 
@@ -194,7 +213,10 @@ export function SecurityPanel() {
               session.userAgent ?? "",
             );
             return (
-              <div key={session.id} className="flex items-center justify-between py-3">
+              <div
+                key={session.id}
+                className="flex items-center justify-between py-3"
+              >
                 <div className="flex items-center gap-3">
                   <div
                     className={
@@ -203,7 +225,11 @@ export function SecurityPanel() {
                         : "flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"
                     }
                   >
-                    {isMobile ? <Smartphone className="size-4" /> : <Laptop className="size-4" />}
+                    {isMobile ? (
+                      <Smartphone className="size-4" />
+                    ) : (
+                      <Laptop className="size-4" />
+                    )}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -211,7 +237,10 @@ export function SecurityPanel() {
                         {session.userAgent || "Eduvia Session"}
                       </span>
                       {session.isCurrent && (
-                        <Badge variant="secondary" className="text-[10px] bg-primary/15 text-primary py-0 h-4">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] bg-primary/15 text-primary py-0 h-4"
+                        >
                           Current Device
                         </Badge>
                       )}
@@ -255,10 +284,15 @@ export function SecurityPanel() {
               Deactivate or Delete Account
             </p>
             <p className="text-xs text-muted-foreground">
-              Permanently delete your user profile, children's enrollment records, and historical lesson reports.
+              Permanently delete your user profile, children's enrollment
+              records, and historical lesson reports.
             </p>
           </div>
-          <Button variant="destructive" size="sm" className="h-8 text-xs shrink-0">
+          <Button
+            variant="destructive"
+            size="sm"
+            className="h-8 text-xs shrink-0"
+          >
             Delete Account
           </Button>
         </div>
