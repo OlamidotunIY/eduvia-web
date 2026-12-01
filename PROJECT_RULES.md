@@ -78,3 +78,10 @@ src/features/<feature-name>/
 2. **No Functions Outside the Class:**
    - **All** mapping, parsing, transformation, data validation, and formatting functions (such as `toClassroom()`, `mapBackendMessageToDomain()`, `formatTimestamp()`, `toOrganizationRole()`, `readString()`, etc.) **must be `private` methods inside the repository class**.
    - A repository file must contain **only** the class definition and its singleton export (e.g., `export const questionRepository = new QuestionRepository();`). Standalone functions outside the class are strictly prohibited.
+
+---
+
+## 5. Git Commit Workflow Rule
+
+- **All completed code and rule edits must be committed immediately in mini chunks before running any test, build, or typecheck script whatsoever.**
+- Do not defer `git commit` until after test scripts run; commit the completed changes first, then execute verification scripts afterward.
