@@ -8,7 +8,6 @@ import {
 } from "react-router-dom";
 import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
 import { useMarketplaceOrganizationsQuery } from "@/features/organization";
-import { useSettingsDialog } from "@/features/settings";
 import {
   APP_ROUTES,
   subjectBrowseRoute,
@@ -225,7 +224,7 @@ export function MarketplaceBrowsePage() {
   const audienceMode = isParent ? "parent" : isTeacher ? "teacher" : "auto";
 
   return (
-    <div className="w-full bg-white text-slate-900">
+    <div className="w-full bg-background text-foreground">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {/* 1. Breadcrumbs */}
         <Breadcrumb>
@@ -237,7 +236,7 @@ export function MarketplaceBrowsePage() {
                     ? APP_ROUTES.MARKETPLACE_SUBJECTS
                     : APP_ROUTES.HOME
                 }
-                className="inline-flex items-center text-slate-500 hover:text-slate-900"
+                className="inline-flex items-center text-muted-foreground hover:text-foreground"
                 aria-label="Home"
               >
                 <Home className="size-3.5" />
@@ -248,12 +247,12 @@ export function MarketplaceBrowsePage() {
               {activeCategoryName ? (
                 <Link
                   to={APP_ROUTES.MARKETPLACE_SUBJECTS}
-                  className="text-slate-600 hover:text-slate-950"
+                  className="text-muted-foreground hover:text-foreground"
                 >
                   Subjects
                 </Link>
               ) : (
-                <BreadcrumbPage className="text-slate-900">
+                <BreadcrumbPage className="text-foreground">
                   All Subjects
                 </BreadcrumbPage>
               )}
@@ -266,12 +265,12 @@ export function MarketplaceBrowsePage() {
                   {activeSubjectObj ? (
                     <Link
                       to={subjectBrowseRoute(toCategorySlug(activeCategoryName))}
-                      className="text-slate-600 hover:text-slate-950"
+                      className="text-muted-foreground hover:text-foreground"
                     >
                       {activeCategoryName}
                     </Link>
                   ) : (
-                    <BreadcrumbPage className="text-slate-900">
+                    <BreadcrumbPage className="text-foreground">
                       {activeCategoryName}
                     </BreadcrumbPage>
                   )}
@@ -280,7 +279,7 @@ export function MarketplaceBrowsePage() {
                   <>
                     <BreadcrumbSeparator />
                     <BreadcrumbItem>
-                      <BreadcrumbPage className="text-slate-900">
+                      <BreadcrumbPage className="text-foreground">
                         {activeSubjectObj.name}
                       </BreadcrumbPage>
                     </BreadcrumbItem>
@@ -293,16 +292,16 @@ export function MarketplaceBrowsePage() {
 
         {/* 2. Clean Category / Subject Heading & Description */}
         <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {pageTitle}
           </h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <p className="max-w-3xl">{pageDescription}</p>
             <Link
               to={APP_ROUTES.PLATFORM}
-              className="inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-emerald-700 shrink-0"
+              className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-emerald-700 dark:hover:text-emerald-400 shrink-0"
             >
-              <span className="grid size-4 place-items-center rounded-full bg-slate-900 text-white">
+              <span className="grid size-4 place-items-center rounded-full bg-foreground text-background">
                 <Play className="size-2.5 fill-current ml-0.5" />
               </span>
               <span>How Eduvia Works</span>
@@ -311,13 +310,13 @@ export function MarketplaceBrowsePage() {
         </div>
 
         {/* 3. Compact Filter Bar (No Category/Subject dropdowns — use Sub-Nav to switch subjects) */}
-        <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <Select
               value={maxMonthlyBudget}
               onValueChange={(value) => setMaxMonthlyBudget(value ?? "all")}
             >
-              <SelectTrigger className="h-9 min-w-[130px] rounded-md border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 hover:border-slate-400">
+              <SelectTrigger className="h-9 min-w-[130px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                 <SelectValue>
                   {maxMonthlyBudget === "all"
                     ? "Budget"
@@ -336,7 +335,7 @@ export function MarketplaceBrowsePage() {
               value={billingCycle}
               onValueChange={(value) => setBillingCycle(value ?? "all")}
             >
-              <SelectTrigger className="h-9 min-w-[140px] rounded-md border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 hover:border-slate-400">
+              <SelectTrigger className="h-9 min-w-[140px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                 <SelectValue>
                   {billingCycle === "all"
                     ? "Billing Cycle"
@@ -358,7 +357,7 @@ export function MarketplaceBrowsePage() {
                 value={selectedCountry}
                 onValueChange={(value) => setSelectedCountry(value ?? "all")}
               >
-                <SelectTrigger className="h-9 min-w-[125px] rounded-md border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 hover:border-slate-400">
+                <SelectTrigger className="h-9 min-w-[125px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                   <SelectValue>
                     {selectedCountry === "all" ? "Country" : selectedCountry}
                   </SelectValue>
@@ -376,7 +375,7 @@ export function MarketplaceBrowsePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground/90 cursor-pointer">
               <Switch
                 checked={tuitionOnly}
                 onCheckedChange={setTuitionOnly}
@@ -385,7 +384,7 @@ export function MarketplaceBrowsePage() {
               <span>Tuition plans</span>
             </label>
 
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground/90 cursor-pointer">
               <Switch
                 checked={hiringOnly}
                 onCheckedChange={setHiringOnly}
@@ -399,14 +398,14 @@ export function MarketplaceBrowsePage() {
         {/* Active Query Chip + Results Count & Sort Row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-muted-foreground">
               {filtered.length}{" "}
               {filtered.length === 1 ? "result" : "results"}
             </span>
             {queryParamQ.trim() && (
               <Badge
                 variant="outline"
-                className="gap-1 border-slate-300 bg-slate-50 text-xs text-slate-800"
+                className="gap-1 border-border bg-muted/40 text-xs text-foreground/90"
               >
                 Search: &ldquo;{queryParamQ.trim()}&rdquo;
                 <button
@@ -427,7 +426,7 @@ export function MarketplaceBrowsePage() {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 Clear filters
               </button>
@@ -435,14 +434,14 @@ export function MarketplaceBrowsePage() {
           </div>
 
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-500">Sort by:</span>
+            <span className="text-muted-foreground">Sort by:</span>
             <Select
               value={sortBy}
               onValueChange={(value) => {
                 if (value) setSortBy(value as SortKey);
               }}
             >
-              <SelectTrigger className="h-8 border-0 bg-transparent px-1.5 text-xs font-bold text-slate-950 shadow-none focus:ring-0">
+              <SelectTrigger className="h-8 border-0 bg-transparent px-1.5 text-xs font-bold text-foreground shadow-none focus:ring-0">
                 <SelectValue>{SORT_LABELS[sortBy]}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
@@ -479,19 +478,19 @@ export function MarketplaceBrowsePage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-6 py-16 text-center space-y-4">
-            <div className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+          <div className="rounded-xl border border-border bg-muted/40 px-6 py-16 text-center space-y-4">
+            <div className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:text-emerald-400">
               <Compass className="size-6" />
             </div>
             <div className="space-y-2">
-              <h2 className="font-heading text-xl font-bold text-slate-950">
+              <h2 className="font-heading text-xl font-bold text-foreground">
                 {hasFilters
                   ? "No academies match these filters yet"
                   : activeSubjectObj || activeCategoryName
                     ? `No public academies listed for ${activeSubjectObj?.name ?? activeCategoryName} yet`
                     : "No public academies listed yet"}
               </h2>
-              <p className="mx-auto max-w-md text-sm text-slate-600">
+              <p className="mx-auto max-w-md text-sm text-muted-foreground">
                 {hasFilters
                   ? "Try clearing or relaxing one of your active filters."
                   : isTeacher && hasActiveOrg
@@ -505,7 +504,7 @@ export function MarketplaceBrowsePage() {
                   type="button"
                   variant="outline"
                   onClick={clearAllFilters}
-                  className="border-slate-300 bg-white text-slate-900"
+                  className="border-border bg-background text-foreground"
                 >
                   Clear filters
                 </Button>
@@ -514,7 +513,7 @@ export function MarketplaceBrowsePage() {
                   type="button"
                   variant="outline"
                   onClick={() => navigate(APP_ROUTES.MARKETPLACE_SUBJECTS)}
-                  className="border-slate-300 bg-white text-slate-900"
+                  className="border-border bg-background text-foreground"
                 >
                   Explore all subjects
                 </Button>
@@ -525,7 +524,7 @@ export function MarketplaceBrowsePage() {
                     type="button"
                     className="gap-2 bg-emerald-700 text-white hover:bg-emerald-800"
                     onClick={() =>
-                      useSettingsDialog.getState().openSettings("marketplace")
+                      navigate(APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS)
                     }
                   >
                     <Settings className="size-4" />
