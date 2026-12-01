@@ -21,6 +21,7 @@ import type {
   TeacherApplicationSettings,
   TeacherApplicationStatus,
   MarketplaceSubjectItem,
+  MarketplaceTeacherProfile,
   UpdateOrganizationProfilePayload,
   UpdateMarketplaceApplicationSettingsPayload,
 } from '@/shared/domain';
@@ -59,6 +60,13 @@ export const organizationApi = {
   listMarketplaceOrganizationSubjects: (organizationId: string) =>
     apiClient
       .get<MarketplaceSubjectItem[]>(`/marketplace/organizations/${organizationId}/subjects`)
+      .then((response) => response.data),
+
+  getMarketplaceTeacherProfile: (userId: string) =>
+    apiClient
+      .get<MarketplaceTeacherProfile>(
+        `/marketplace/teachers/${encodeURIComponent(userId)}`,
+      )
       .then((response) => response.data),
 
   apply: (organizationId: string, input?: ApplyToOrganizationInput) =>

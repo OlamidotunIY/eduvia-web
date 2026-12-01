@@ -3,6 +3,7 @@ import {
   MarketplaceOrganizationDetail,
   MyTeacherApplication,
   type MarketplaceSubjectItem,
+  type MarketplaceTeacherProfile,
   type OrganizationPublicProfileRecord,
   OrganizationMemberRecord,
   OrganizationRoleDefinition,
@@ -54,6 +55,10 @@ export class OrganizationRepository implements IOrganizationRepository {
   async getMarketplaceOrganizationDetail(slugOrId: string): Promise<MarketplaceOrganizationDetail> {
     const dto = await organizationApi.getMarketplaceOrganizationDetail(slugOrId);
     return MarketplaceOrganizationDetail.fromDto(dto);
+  }
+
+  async getMarketplaceTeacherProfile(userId: string): Promise<MarketplaceTeacherProfile> {
+    return organizationApi.getMarketplaceTeacherProfile(userId);
   }
 
   async listMyApplications(): Promise<MyTeacherApplication[]> {
