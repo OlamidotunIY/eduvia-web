@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { LayoutProvider } from "@/app/providers/layout-provider";
-import { useTheme } from "@/app/providers/theme-provider";
 import { MainHeaderSlotProvider } from "@/app/shell/main/header";
 import { SettingsDialog } from "@/features/settings";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
@@ -13,13 +12,7 @@ import { useHeroSearchVisibility } from "./use-hero-search";
 
 function MarketplaceShellInner() {
   const { pathname, search } = useLocation();
-  const { setForcedTheme } = useTheme();
   const { setHeroSearchVisible, setPastHero } = useHeroSearchVisibility();
-
-  useLayoutEffect(() => {
-    setForcedTheme("light");
-    return () => setForcedTheme(null);
-  }, [setForcedTheme]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0 });
@@ -29,9 +22,9 @@ function MarketplaceShellInner() {
     }
   }, [pathname, search, setHeroSearchVisible, setPastHero]);
 
+  const isMessagesPage = pathname.startsWith(APP_ROUTES.MESSAGES);
   const isFullViewportWorkspaceView =
-    pathname.startsWith(APP_ROUTES.CALENDAR) ||
-    pathname.startsWith(APP_ROUTES.MESSAGES);
+    pathname.startsWith(APP_ROUTES.CALENDAR) || isMessagesPage;
 
   const isPaddedWorkspaceView =
     pathname.startsWith(APP_ROUTES.CHILDREN) ||
@@ -44,19 +37,21 @@ function MarketplaceShellInner() {
       <div
         className={
           isFullViewportWorkspaceView
-            ? "flex h-svh min-h-0 flex-col overflow-hidden bg-white text-slate-900"
-            : "flex min-h-screen flex-col bg-white text-slate-900"
+            ? "flex h-svh min-h-0 flex-col overflow-hidden bg-background text-foreground"
+            : "flex min-h-screen flex-col bg-background text-foreground"
         }
       >
         <MarketplaceHeader />
 
         <main
           className={
-            isFullViewportWorkspaceView
-              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4 md:p-6"
-              : isPaddedWorkspaceView
-                ? "mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8"
-                : "flex min-h-0 min-w-0 flex-1 flex-col"
+            isMessagesPage
+              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0 m-0"
+              : isFullViewportWorkspaceView
+                ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4 md:p-6"
+                : isPaddedWorkspaceView
+                  ? "mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8"
+                  : "flex min-h-0 min-w-0 flex-1 flex-col"
           }
         >
           <Outlet />
