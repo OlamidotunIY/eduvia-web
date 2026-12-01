@@ -35,12 +35,12 @@ export function TrendingAcademiesSection({
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-950 sm:text-[26px]">
+        <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
           Trending tutoring academies
         </h2>
         <Link
           to={APP_ROUTES.MARKETPLACE_SUBJECTS}
-          className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 shrink-0"
+          className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 shrink-0"
         >
           See all
         </Link>
@@ -66,7 +66,7 @@ export function TrendingAcademiesSection({
               size="icon"
               aria-label="Scroll trending academies left"
               onClick={() => scrollByCards("left")}
-              className="hidden lg:flex absolute -left-4 top-24 z-10 size-10 rounded-full border-slate-200 bg-white text-slate-900 shadow-md hover:bg-slate-50"
+              className="hidden lg:flex absolute -left-4 top-24 z-10 size-10 rounded-full border-border bg-card text-foreground shadow-md hover:bg-muted"
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -93,21 +93,21 @@ export function TrendingAcademiesSection({
               size="icon"
               aria-label="Scroll trending academies right"
               onClick={() => scrollByCards("right")}
-              className="hidden lg:flex absolute -right-4 top-24 z-10 size-10 rounded-full border-slate-200 bg-white text-slate-900 shadow-md hover:bg-slate-50"
+              className="hidden lg:flex absolute -right-4 top-24 z-10 size-10 rounded-full border-border bg-card text-foreground shadow-md hover:bg-muted"
             >
               <ChevronRight className="size-4" />
             </Button>
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-6 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-border bg-muted/40 p-6 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
-            <Compass className="mt-0.5 size-5 shrink-0 text-emerald-700" />
+            <Compass className="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
             <div>
-              <h3 className="font-heading text-base font-bold text-slate-950">
+              <h3 className="font-heading text-base font-bold text-foreground">
                 No public academies listed yet
               </h3>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 Verified academies appear here as soon as they publish their
                 storefront and tuition plans in Eduvia.
               </p>

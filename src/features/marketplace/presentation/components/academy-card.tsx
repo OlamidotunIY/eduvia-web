@@ -110,7 +110,7 @@ export function AcademyCard({
       className="group flex flex-col focus:outline-none"
     >
       {/* Fiverr-style clean 16:10 Rounded Showcase Image */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100 ring-1 ring-black/5">
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-muted ring-1 ring-border">
         <img
           src={coverSrc}
           alt={organization.name}
@@ -132,14 +132,14 @@ export function AcademyCard({
               <img
                 src={organization.logoUrl}
                 alt={`${organization.name} logo`}
-                className="size-6 shrink-0 rounded-full border border-slate-200 object-cover bg-white"
+                className="size-6 shrink-0 rounded-full border border-border object-cover bg-background"
               />
             ) : (
               <div className="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
                 {organization.name.charAt(0).toUpperCase()}
               </div>
             )}
-            <span className="truncate text-sm font-bold text-slate-900">
+            <span className="truncate text-sm font-bold text-foreground">
               {organization.name}
             </span>
           </div>
@@ -152,46 +152,46 @@ export function AcademyCard({
               Hiring
             </Badge>
           ) : (
-            <span className="shrink-0 text-xs font-medium text-slate-500">
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">
               {organization.country}
             </span>
           )}
         </div>
 
-        <p className="text-sm leading-snug text-slate-800 line-clamp-2 group-hover:underline">
+        <p className="text-sm leading-snug text-foreground/90 line-clamp-2 group-hover:underline">
           {summaryLine}
         </p>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-600">
-          <Star className="size-3.5 fill-slate-950 text-slate-950" />
-          <span className="font-bold text-slate-950">Verified</span>
-          <span className="text-slate-400">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Star className="size-3.5 fill-foreground text-foreground" />
+          <span className="font-bold text-foreground">Verified</span>
+          <span className="text-muted-foreground">
             ({organization.studentCount}{" "}
             {organization.studentCount === 1 ? "student" : "students"})
           </span>
         </div>
 
-        <p className="pt-0.5 text-sm font-bold text-slate-950">
+        <p className="pt-0.5 text-sm font-bold text-foreground">
           {priceLabel ?? "Custom tuition plans"}
           {organization.startingPrice && (
-            <span className="text-xs font-normal text-slate-500">
+            <span className="text-xs font-normal text-muted-foreground">
               {" "}
               / {organization.startingPrice.billingInterval}
             </span>
           )}
         </p>
 
-        <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           {organization.acceptingTeachers ? (
             <>
-              <Briefcase className="size-3.5 text-slate-400" />
+              <Briefcase className="size-3.5 text-muted-foreground" />
               <span>
                 {organization.teacherCount} tutors · Open to teacher applications
               </span>
             </>
           ) : (
             <>
-              <Video className="size-3.5 text-slate-400" />
+              <Video className="size-3.5 text-muted-foreground" />
               <span>Live interactive video lessons</span>
             </>
           )}
