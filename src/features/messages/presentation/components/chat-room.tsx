@@ -140,7 +140,7 @@ export function ChatRoom({
   };
 
   return (
-    <div className="flex h-full flex-1 min-w-0 flex-col bg-background overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 min-w-0 flex-col bg-background overflow-hidden">
       {/* 1. Chat Header */}
       <div className="flex h-14 items-center justify-between border-b border-border/40 px-3.5 md:px-5 shrink-0 bg-background/50">
         <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
@@ -206,7 +206,7 @@ export function ChatRoom({
       </div>
 
       {/* 2. Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 md:px-6 py-4">
         <MessageGroup className="gap-5">
           {groupedMessages.map((group) => (
             <ChatMessage

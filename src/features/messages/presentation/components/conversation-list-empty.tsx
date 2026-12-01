@@ -10,11 +10,11 @@ export function ConversationListEmpty({
   onStartNewChat,
 }: ConversationListEmptyProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+    <div className="my-auto flex flex-col items-center p-4 sm:p-6 text-center">
       <img
         src={emptyChatListIllustration}
         alt="No conversations yet"
-        className="mb-4 h-40 w-40 object-contain drop-shadow-md select-none"
+        className="mb-3 h-32 w-32 sm:h-36 sm:w-36 object-contain drop-shadow-md select-none"
       />
       <h3 className="font-heading text-base font-bold text-foreground">
         No conversations yet

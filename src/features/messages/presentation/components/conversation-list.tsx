@@ -42,7 +42,7 @@ export function ConversationList({
   ];
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
       {/* 1. Header with Title and More Options */}
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
         <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
@@ -118,7 +118,7 @@ export function ConversationList({
       </div>
 
       {/* 4. Scrollable Conversations List */}
-      <div className="flex flex-1 flex-col overflow-y-auto px-2 pb-2 space-y-1">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 space-y-1">
         {conversations.length === 0 ? (
           <ConversationListEmpty onStartNewChat={onStartNewChat} />
         ) : (
