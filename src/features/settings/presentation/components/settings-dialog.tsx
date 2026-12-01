@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import {
+  Award,
   Bell,
   BookOpen,
   Camera,
@@ -13,14 +14,18 @@ import {
   Receipt,
   Search,
   Settings as SettingsIcon,
-  Store,
   User,
   Users,
   X,
 } from "lucide-react";
 import { cn } from "cn";
 import { sessionStore } from "@/shared/store";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/shared/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { useSettingsDialog } from "../../application/use-settings-dialog";
@@ -28,6 +33,7 @@ import type { SettingsSectionId } from "../../domain/settings.types";
 
 // Panels
 import { GeneralProfilePanel } from "./panels/general-profile-panel";
+import { EducatorProfilePanel } from "./panels/educator-profile-panel";
 import { SecurityPanel } from "./panels/security-panel";
 import { AiTokensPanel } from "./panels/ai-tokens-panel";
 import { OrgBillingPanel } from "./panels/org-billing-panel";
@@ -39,7 +45,6 @@ import { LearningBoardPanel } from "./panels/learning-board-panel";
 import { AudioVideoPanel } from "./panels/audio-video-panel";
 import { FamilyPreferencesPanel } from "./panels/family-panel";
 import { TeachingPreferencesPanel } from "./panels/teaching-panel";
-import { OrganizationMarketplaceSettingsPanel } from "@/features/organization/presentation/components/organization-marketplace-settings-panel";
 
 interface SettingsNavGroup {
   title: string;
@@ -57,6 +62,7 @@ export function SettingsDialog() {
     useSettingsDialog();
   const currentUser = sessionStore((state) => state.currentUser);
   const userRole = currentUser?.user?.userType ?? "parent";
+  const activeOrg = currentUser?.activeOrganization ?? null;
 
   const [searchFilter, setSearchFilter] = useState("");
 
@@ -98,22 +104,63 @@ export function SettingsDialog() {
       },
     ];
 
-    if (userRole === "teacher" || userRole === "admin") {
-      groups.push(
-        {
-          title: "AI & Organization Billing",
+    if (userRole === "teacher") {
+      groups.push({
+        title: "Educator & Teaching",
+        items: [
+          {
+            id: "teacher-profile",
+            label: "Educator Profile",
+            icon: Award,
+            description:
+              "Personal bio, qualifications, accomplishments, and career record",
+          },
+          {
+            id: "teaching",
+            label: "Lesson Availability",
+            icon: BookOpen,
+            description: "Session durations, buffers, and AI note drafting",
+          },
+          {
+            id: "learning-board",
+            label: "Learning Board",
+            icon: Grid,
+            description: "Canvas surface, grid, and smart ink defaults",
+          },
+          {
+            id: "audio-video",
+            label: "Audio & Video",
+            icon: Camera,
+            description:
+              "Microphone, noise suppression, and speaker settings",
+          },
+        ],
+      });
+    }
+
+    if (activeOrg && (userRole === "teacher" || userRole === "admin")) {
+      const permissions = activeOrg.permissions ?? [];
+      const isOwnerOrAdmin =
+        activeOrg.role === "owner" ||
+        activeOrg.role === "admin" ||
+        activeOrg.role === "OrgOwner" ||
+        activeOrg.role === "OrgAdmin";
+      const canManageOrgBilling =
+        permissions.includes("billing:manage") ||
+        permissions.includes("billing:read") ||
+        permissions.includes("organization:update") ||
+        isOwnerOrAdmin;
+
+      if (canManageOrgBilling) {
+        groups.push({
+          title: `Organization (${activeOrg.name})`,
           items: [
-            {
-              id: "marketplace",
-              label: "Academy & Marketplace",
-              icon: Store,
-              description: "Public marketplace listing, open hiring, and bio",
-            },
             {
               id: "ai-tokens",
               label: "AI & Tokens",
               icon: Cpu,
-              description: "Token balance, top-up packs, and assistant preferences",
+              description:
+                "Token balance, top-up packs, and assistant preferences",
             },
             {
               id: "org-billing",
@@ -122,31 +169,8 @@ export function SettingsDialog() {
               description: "Active organization tier, seats, and plan upgrades",
             },
           ],
-        },
-        {
-          title: "Classroom & Teaching",
-          items: [
-            {
-              id: "learning-board",
-              label: "Learning Board",
-              icon: Grid,
-              description: "Canvas surface, grid, and smart ink defaults",
-            },
-            {
-              id: "audio-video",
-              label: "Audio & Video",
-              icon: Camera,
-              description: "Microphone, noise suppression, and speaker settings",
-            },
-            {
-              id: "teaching",
-              label: "Lesson Availability",
-              icon: BookOpen,
-              description: "Session durations, buffers, and AI note drafting",
-            },
-          ],
-        },
-      );
+        });
+      }
     }
 
     if (userRole === "parent") {
@@ -175,7 +199,8 @@ export function SettingsDialog() {
               id: "family",
               label: "Family & Children",
               icon: Users,
-              description: "Parental approvals, recording playback, and digests",
+              description:
+                "Parental approvals, recording playback, and digests",
             },
           ],
         },
@@ -203,7 +228,7 @@ export function SettingsDialog() {
     }
 
     return groups;
-  }, [userRole]);
+  }, [activeOrg, userRole]);
 
   // Filter items if searching in sidebar
   const filteredGroups = useMemo(() => {
@@ -237,18 +262,20 @@ export function SettingsDialog() {
     return null;
   }, [navigationGroups, activeSection]);
 
-  const activeGroup = useMemo(() => {
-    for (const group of navigationGroups) {
-      if (group.items.some((i) => i.id === activeSection)) return group;
+  useEffect(() => {
+    if (isOpen && !activeItem) {
+      setActiveSection("profile");
     }
-    return null;
-  }, [navigationGroups, activeSection]);
+  }, [isOpen, activeItem, setActiveSection]);
 
   // Render the active panel
   const renderPanel = () => {
-    switch (activeSection) {
+    const safeSection = activeItem ? activeSection : "profile";
+    switch (safeSection) {
       case "profile":
         return <GeneralProfilePanel />;
+      case "teacher-profile":
+        return <EducatorProfilePanel />;
       case "security":
         return <SecurityPanel />;
       case "ai-tokens":
@@ -271,8 +298,6 @@ export function SettingsDialog() {
         return <FamilyPreferencesPanel />;
       case "teaching":
         return <TeachingPreferencesPanel />;
-      case "marketplace":
-        return <OrganizationMarketplaceSettingsPanel />;
       default:
         return <GeneralProfilePanel />;
     }
@@ -282,59 +307,15 @@ export function SettingsDialog() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && closeSettings()}>
       <DialogContent
         showCloseButton={false}
-        className="w-full max-w-full h-full max-h-full sm:w-[92vw] md:w-[90vw] lg:w-[88vw] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl sm:h-[88dvh] sm:max-h-[88dvh] top-0 left-0 translate-x-0 translate-y-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 p-0 gap-0 overflow-hidden flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-border/80 bg-background shadow-2xl"
+        className="w-full max-w-full h-full max-h-full sm:w-[90%]  sm:max-w-[90%] sm:h-[90%] sm:max-h-[90%] top-0 left-0 translate-x-0 translate-y-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 p-0! gap-0 overflow-hidden flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-border/80 bg-background shadow-2xl"
       >
         {/* Accessible Dialog Title for Screen Readers */}
         <div className="sr-only">
           <DialogTitle>Account Settings</DialogTitle>
           <DialogDescription>
-            Manage profile, security, payment methods, notifications, and classroom preferences.
+            Manage profile, security, payment methods, notifications, and
+            classroom preferences.
           </DialogDescription>
-        </div>
-
-        {/* Dialog Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border/60 bg-muted/20 shrink-0">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {/* Mobile Back Button: displayed on mobile when viewing content panel */}
-            {mobileView === "content" && (
-              <button
-                type="button"
-                onClick={() => setMobileView("nav")}
-                aria-label="Back to settings categories"
-                className="flex items-center gap-1 md:hidden -ml-1 mr-1 px-2 py-1 rounded-lg hover:bg-muted/60 text-primary font-medium text-xs sm:text-sm cursor-pointer transition-colors shrink-0"
-              >
-                <ChevronLeft className="size-4" />
-                <span>Sections</span>
-              </button>
-            )}
-
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <SettingsIcon className="size-4.5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="font-heading text-base sm:text-lg font-bold text-foreground leading-tight truncate">
-                {mobileView === "content" && activeItem ? activeItem.label : "Settings"}
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 truncate">
-                {mobileView === "content" && activeGroup ? activeGroup.title : "Preferences and configuration"}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <kbd className="hidden sm:inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              Esc to close
-            </kbd>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={closeSettings}
-              className="size-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <X className="size-4.5" />
-              <span className="sr-only">Close settings</span>
-            </Button>
-          </div>
         </div>
 
         {/* Dialog Body (Two-Column Sidebar Layout on Desktop, Master-Detail on Mobile) */}
