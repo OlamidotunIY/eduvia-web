@@ -51,7 +51,7 @@ export function BillingPanel() {
   };
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 w-full">
       {/* Header */}
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
@@ -105,7 +105,7 @@ export function BillingPanel() {
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 max-w-md">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full">
           <div className="relative flex-1 w-full">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input

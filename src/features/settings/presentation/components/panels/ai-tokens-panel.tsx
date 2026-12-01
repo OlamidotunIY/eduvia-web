@@ -121,7 +121,7 @@ export function AiTokensPanel() {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 w-full">
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
           AI & Tokens
@@ -234,7 +234,7 @@ export function AiTokensPanel() {
           <span>Assistant Preferences</span>
         </h3>
 
-        <div className="space-y-4 max-w-lg">
+        <div className="space-y-4 w-full">
           <div className="space-y-1.5">
             <Label htmlFor="ai-tone" className="text-xs font-medium text-muted-foreground">
               Response Tone
