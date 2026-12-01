@@ -11,6 +11,8 @@ import { createPortal } from "react-dom";
 type MainHeaderSlotContextValue = {
   element: HTMLDivElement | null;
   setElement: Dispatch<SetStateAction<HTMLDivElement | null>>;
+  tailElement: HTMLDivElement | null;
+  setTailElement: Dispatch<SetStateAction<HTMLDivElement | null>>;
 };
 
 const MainHeaderSlotContext = createContext<MainHeaderSlotContextValue | null>(
@@ -19,9 +21,12 @@ const MainHeaderSlotContext = createContext<MainHeaderSlotContextValue | null>(
 
 export function MainHeaderSlotProvider({ children }: { children: ReactNode }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [tailElement, setTailElement] = useState<HTMLDivElement | null>(null);
 
   return (
-    <MainHeaderSlotContext.Provider value={{ element, setElement }}>
+    <MainHeaderSlotContext.Provider
+      value={{ element, setElement, tailElement, setTailElement }}
+    >
       {children}
     </MainHeaderSlotContext.Provider>
   );
@@ -43,4 +48,10 @@ export function MainHeaderPortal({ children }: { children: ReactNode }) {
   const { element } = useMainHeaderSlot();
   if (!element) return null;
   return createPortal(children, element);
+}
+
+export function MainHeaderTailPortal({ children }: { children: ReactNode }) {
+  const { tailElement } = useMainHeaderSlot();
+  if (!tailElement) return null;
+  return createPortal(children, tailElement);
 }

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bell, Compass, HelpCircle, Sparkles } from "lucide-react";
+import { Bell, HelpCircle, Sparkles } from "lucide-react";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { Separator } from "@/shared/ui/separator";
 import { Button } from "@/shared/ui/button";
@@ -11,7 +11,7 @@ import { useMainHeaderSlot } from "./main-header-slot";
 import { GlobalBreadcrumbs } from "./global-breadcrumbs";
 
 export function MainHeader() {
-  const { setElement } = useMainHeaderSlot();
+  const { setElement, setTailElement } = useMainHeaderSlot();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const isMembersPage = pathname.startsWith("/organization/members");
@@ -41,13 +41,12 @@ export function MainHeader() {
         {userType === "teacher" && (
           <Button
             type="button"
-            variant="ghost"
+            variant="link"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="h-8 px-2 text-xs font-medium text-foreground underline underline-offset-4 hover:text-primary"
             onClick={() => navigate(APP_ROUTES.MARKETPLACE_SUBJECTS)}
           >
-            <Compass className="size-3.5 text-primary" />
-            <span className="hidden sm:inline">Marketplace</span>
+            Marketplace
           </Button>
         )}
 
@@ -86,6 +85,8 @@ export function MainHeader() {
             </p>
           </TooltipContent>
         </Tooltip>
+
+        <div ref={setTailElement} className="flex items-center shrink-0" />
 
         {isMembersPage && (
           <Button
