@@ -23,7 +23,7 @@ const FAQ_ENTRIES: FaqEntry[] = [
         academies across dozens of{" "}
         <Link
           to={APP_ROUTES.MARKETPLACE_SUBJECTS}
-          className="underline underline-offset-2 text-slate-800 hover:text-emerald-700"
+          className="underline underline-offset-2 text-foreground hover:text-emerald-700 dark:hover:text-emerald-400"
         >
           academic &amp; technical subjects
         </Link>
@@ -69,11 +69,11 @@ const FAQ_ENTRIES: FaqEntry[] = [
 
 export function FaqSection() {
   return (
-    <section className="border-t border-slate-200 bg-white py-16 sm:py-20">
+    <section className="border-t border-border bg-background py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-4">
-            <h2 className="font-heading text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
+            <h2 className="font-heading text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
               FAQs
             </h2>
           </div>
@@ -84,12 +84,12 @@ export function FaqSection() {
                 <AccordionItem
                   key={item.id}
                   value={item.id}
-                  className="border-slate-200"
+                  className="border-border"
                 >
-                  <AccordionTrigger className="py-5 text-left text-[15px] font-semibold text-slate-950 hover:text-slate-800 hover:no-underline sm:text-base cursor-pointer">
+                  <AccordionTrigger className="py-5 text-left text-[15px] font-semibold text-foreground hover:text-foreground/80 hover:no-underline sm:text-base cursor-pointer">
                     {item.question}
                   </AccordionTrigger>
-                  <AccordionContent className="text-sm leading-relaxed text-slate-600 pb-5">
+                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground pb-5">
                     {item.answer}
                   </AccordionContent>
                 </AccordionItem>
