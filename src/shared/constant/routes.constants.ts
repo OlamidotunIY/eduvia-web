@@ -6,6 +6,7 @@ export const APP_ROUTES = {
   WHO_ITS_FOR: "/who-its-for",
   PRICING: "/pricing",
   ACADEMY_DETAIL: "/academies",
+  TEACHER_PROFILE: "/teachers",
   MARKETPLACE_SUBJECTS: "/subjects",
   MY_APPLICATIONS: "/my-applications",
 
@@ -44,6 +45,10 @@ export const APP_ROUTES = {
 
 export function academyDetailRoute(slugOrId: string): string {
   return `${APP_ROUTES.ACADEMY_DETAIL}/${encodeURIComponent(slugOrId)}`;
+}
+
+export function teacherProfileRoute(userId: string): string {
+  return `${APP_ROUTES.TEACHER_PROFILE}/${encodeURIComponent(userId)}`;
 }
 
 export function subjectBrowseRoute(
