@@ -172,8 +172,8 @@ export function CategoryShowcaseSection({
                 onClick={() => setSelectedCategory(group.category)}
                 className={
                   isActive
-                    ? "h-10 shrink-0 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-slate-900"
-                    : "h-10 shrink-0 rounded-full px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+                    ? "h-10 shrink-0 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/90"
+                    : "h-10 shrink-0 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
                 }
               >
                 {group.category}
@@ -188,7 +188,7 @@ export function CategoryShowcaseSection({
           size="icon-sm"
           aria-label="Scroll categories right"
           onClick={scrollCategoryTabsRight}
-          className="size-9 shrink-0 rounded-full border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50"
+          className="size-9 shrink-0 rounded-full border-border bg-card text-foreground shadow-xs hover:bg-muted"
         >
           <ChevronRight className="size-4" />
         </Button>
@@ -215,14 +215,14 @@ export function CategoryShowcaseSection({
                   className="group block focus:outline-none"
                 >
                   <div
-                    className={`w-full overflow-hidden rounded-2xl shadow-xs ring-1 ring-black/5 ${card.heightClass}`}
+                    className={`w-full overflow-hidden rounded-2xl shadow-xs ring-1 ring-border ${card.heightClass}`}
                   >
                     <SubjectCardArtwork
                       shortCode={card.shortCode}
                       index={colIndex * 3 + rowIndex}
                     />
                   </div>
-                  <p className="mt-3 text-[15px] font-semibold text-slate-950 group-hover:text-emerald-700 transition-colors">
+                  <p className="mt-3 text-[15px] font-semibold text-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
                     {card.label}
                   </p>
                 </Link>
@@ -239,7 +239,7 @@ export function CategoryShowcaseSection({
               ? subjectBrowseRoute(toCategorySlug(activeCategory))
               : APP_ROUTES.MARKETPLACE_SUBJECTS
           }
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800 hover:text-emerald-700 transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
         >
           <span>Explore all in {activeCategory}</span>
           <ArrowRight className="size-4" />

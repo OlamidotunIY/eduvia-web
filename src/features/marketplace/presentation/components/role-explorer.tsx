@@ -89,7 +89,7 @@ export function RoleExplorer() {
       <div
         role="tablist"
         aria-label="Choose your role on Eduvia"
-        className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-px no-scrollbar"
+        className="flex items-center gap-2 overflow-x-auto border-b border-border pb-px no-scrollbar"
       >
         {ROLES.map((role) => {
           const active = role.id === activeId;
@@ -104,8 +104,8 @@ export function RoleExplorer() {
               onClick={() => setActiveId(role.id)}
               className={`relative shrink-0 px-4 py-3 text-sm font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "text-emerald-800 border-b-2 border-emerald-700"
-                  : "text-slate-600 hover:text-slate-950"
+                  ? "text-emerald-800 dark:text-emerald-400 border-b-2 border-emerald-700 dark:border-emerald-400"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {role.label}
@@ -122,22 +122,22 @@ export function RoleExplorer() {
         className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12"
       >
         <div className="lg:col-span-6 space-y-5">
-          <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-700">
+          <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             {activeRole.eyebrow}
           </span>
-          <h3 className="font-heading text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl leading-snug">
+          <h3 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl leading-snug">
             {activeRole.headline}
           </h3>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
             {activeRole.description}
           </p>
           <ul className="space-y-3 pt-1">
             {activeRole.points.map((pt) => (
               <li
                 key={pt}
-                className="flex items-start gap-2.5 text-sm text-slate-700"
+                className="flex items-start gap-2.5 text-sm text-foreground/90"
               >
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <span>{pt}</span>
               </li>
             ))}
@@ -158,7 +158,7 @@ export function RoleExplorer() {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm aspect-[16/10]">
+          <div className="overflow-hidden rounded-2xl border border-border bg-muted shadow-sm aspect-[16/10]">
             <img
               src={activeRole.image}
               alt={activeRole.imageAlt}
