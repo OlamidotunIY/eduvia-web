@@ -41,7 +41,12 @@ type NavigationItem = { label: string; to: string; icon: LucideIcon; requiredPer
 type NavigationGroup = { label?: string; items: NavigationItem[] }
 
 const teacherGroups: NavigationGroup[] = [
-  { items: [{ label: 'Command Center', to: APP_ROUTES.DASHBOARD, icon: Command }] },
+  {
+    items: [
+      { label: 'Command Center', to: APP_ROUTES.DASHBOARD, icon: Command },
+      { label: 'Marketplace & Listing', to: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS, icon: Compass, requiredPermission: 'organization:update' },
+    ],
+  },
   {
     label: 'Teaching',
     items: [
@@ -69,7 +74,6 @@ const organizationManagementGroup: NavigationGroup = {
     { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, requiredPermission: 'roles:read' },
     { label: 'Applications', to: '/organization/applications', icon: UserCheck, requiredPermission: 'applications:read' },
     { label: 'Subjects', to: '/organization/subjects', icon: BookOpen, requiredPermission: 'subjects:read' },
-    { label: 'Marketplace & Listing', to: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS, icon: Compass, requiredPermission: 'organization:update' },
     { label: 'Analytics', to: '/organization/analytics', icon: BarChart3, requiredPermission: 'analytics:read' },
   ],
 }

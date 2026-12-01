@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, PanelRightOpen } from "lucide-react";
-import { MainHeaderPortal } from "@/app/shell/main/header/main-header-slot";
+import { MainHeaderTailPortal } from "@/app/shell/main/header/main-header-slot";
 import {
   AiQuotaError,
   teacherAiApi,
@@ -850,8 +850,8 @@ export function CommandCenterPage() {
 
   return (
     <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-background">
-      {/* Header Drawer Trigger for Chat List */}
-      <MainHeaderPortal>
+      {/* Header Drawer Trigger for Chat List (rendered after Notifications at tail end) */}
+      <MainHeaderTailPortal>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -871,7 +871,7 @@ export function CommandCenterPage() {
             <p className="text-xs">Chat list</p>
           </TooltipContent>
         </Tooltip>
-      </MainHeaderPortal>
+      </MainHeaderTailPortal>
 
       {/* Main Command Center Conversation Area */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
