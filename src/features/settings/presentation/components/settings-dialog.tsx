@@ -4,7 +4,6 @@ import {
   Bell,
   BookOpen,
   Camera,
-  ChevronLeft,
   ChevronRight,
   Cpu,
   CreditCard,
@@ -13,10 +12,8 @@ import {
   Palette,
   Receipt,
   Search,
-  Settings as SettingsIcon,
   User,
   Users,
-  X,
 } from "lucide-react";
 import { cn } from "cn";
 import { sessionStore } from "@/shared/store";
@@ -26,7 +23,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/shared/ui/dialog";
-import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { useSettingsDialog } from "../../application/use-settings-dialog";
 import type { SettingsSectionId } from "../../domain/settings.types";
