@@ -5,4 +5,5 @@ export * from './marketplace-browse.page';
 export * from './my-applications.page';
 export * from './platform.page';
 export * from './pricing.page';
+export * from './teacher-profile.page';
 export * from './who-its-for.page';

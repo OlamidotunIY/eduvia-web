@@ -9,6 +9,7 @@ import {
   MyApplicationsPage,
   PlatformShowcasePage,
   PricingShowcasePage,
+  TeacherProfilePage,
   WhoItsForPage,
 } from "@/features/marketplace";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
@@ -34,6 +35,10 @@ export const marketplaceRoutes: RouteObject[] = [
       {
         path: `${APP_ROUTES.ACADEMY_DETAIL}/:slug`,
         element: <AcademyDetailPage />,
+      },
+      {
+        path: `${APP_ROUTES.TEACHER_PROFILE}/:userId`,
+        element: <TeacherProfilePage />,
       },
       { path: APP_ROUTES.PLATFORM, element: <PlatformShowcasePage /> },
       { path: APP_ROUTES.AI, element: <AiAssistantShowcasePage /> },
