@@ -125,7 +125,7 @@ export function LandingHomePage() {
   };
 
   return (
-    <div className="w-full bg-white text-slate-900">
+    <div className="w-full bg-background text-foreground">
       {/* 1. Edge-to-Edge Fiverr Hero Banner touching header directly (ZERO outer box padding / rounded container) */}
       <section
         ref={heroSectionRef}
@@ -195,10 +195,10 @@ export function LandingHomePage() {
       {/* 5. Role Showcase (Families, Teachers, Founders, Students) */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 space-y-8">
         <div className="max-w-2xl space-y-2">
-          <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+          <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             How Eduvia works for every role
           </h2>
-          <p className="text-sm sm:text-base text-slate-600">
+          <p className="text-sm sm:text-base text-muted-foreground">
             Select your perspective to explore the marketplace and classroom
             experience.
           </p>
@@ -210,8 +210,8 @@ export function LandingHomePage() {
       {/* 6. Dual Audience Banners (For Families vs Academy Founders) */}
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 sm:grid-cols-5">
-            <div className="sm:col-span-2 aspect-[4/3] sm:aspect-auto bg-slate-200">
+          <div className="grid overflow-hidden rounded-2xl border border-border bg-muted/40 sm:grid-cols-5">
+            <div className="sm:col-span-2 aspect-[4/3] sm:aspect-auto bg-muted">
               <img
                 src={showcaseParentsImg}
                 alt="Parent and teenager reviewing tuition progress together"
@@ -220,13 +220,13 @@ export function LandingHomePage() {
             </div>
             <div className="flex flex-col justify-between p-6 sm:col-span-3 space-y-4">
               <div className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   For Parents &amp; Guardians
                 </span>
-                <h3 className="font-heading text-xl font-bold text-slate-950">
+                <h3 className="font-heading text-xl font-bold text-foreground">
                   Consistent tutoring with clear weekly progress
                 </h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   Compare academies side by side, set up separate student logins,
                   and read teacher-approved reports after every session.
                 </p>
@@ -238,7 +238,7 @@ export function LandingHomePage() {
                     variant: "outline",
                     size: "sm",
                     className:
-                      "rounded-md border-slate-900 bg-white font-semibold text-slate-900 hover:bg-slate-100 gap-1.5",
+                      "rounded-md border-border bg-background font-semibold text-foreground hover:bg-muted gap-1.5",
                   })}
                 >
                   Explore Subjects
@@ -248,8 +248,8 @@ export function LandingHomePage() {
             </div>
           </div>
 
-          <div className="grid overflow-hidden rounded-2xl border border-emerald-200 bg-emerald-50/70 sm:grid-cols-5">
-            <div className="sm:col-span-2 aspect-[4/3] sm:aspect-auto bg-emerald-100">
+          <div className="grid overflow-hidden rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 sm:grid-cols-5">
+            <div className="sm:col-span-2 aspect-[4/3] sm:aspect-auto bg-emerald-100 dark:bg-emerald-950">
               <img
                 src={promoAcademyImg}
                 alt="Educator hosting an academy class on tablet"
@@ -258,13 +258,13 @@ export function LandingHomePage() {
             </div>
             <div className="flex flex-col justify-between p-6 sm:col-span-3 space-y-4">
               <div className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                   For Tutoring Founders &amp; Tutors
                 </span>
-                <h3 className="font-heading text-xl font-bold text-slate-950">
+                <h3 className="font-heading text-xl font-bold text-foreground">
                   Launch your academy or apply to teach
                 </h3>
-                <p className="text-sm text-slate-700 leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   Create your organization, enable public Marketplace listing,
                   recruit teachers, and run live classrooms with built-in billing.
                 </p>
@@ -285,7 +285,7 @@ export function LandingHomePage() {
                     variant: "outline",
                     size: "sm",
                     className:
-                      "rounded-md border-emerald-800/30 bg-white font-semibold text-emerald-900 hover:bg-emerald-50",
+                      "rounded-md border-emerald-800/30 dark:border-emerald-700/60 bg-background font-semibold text-emerald-900 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60",
                   })}
                 >
                   Apply to Teach

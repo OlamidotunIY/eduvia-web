@@ -64,17 +64,17 @@ const CAPABILITIES = [
 
 export function PlatformShowcasePage() {
   return (
-    <div className="w-full bg-white text-slate-900">
-      <section className="border-b border-slate-200 bg-slate-50 py-14 sm:py-20">
+    <div className="w-full bg-background text-foreground">
+      <section className="border-b border-border bg-muted/40 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             <Layers className="size-3.5" />
             Eduvia Platform
           </div>
-          <h1 className="max-w-3xl font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+          <h1 className="max-w-3xl font-heading text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
             Every classroom, curriculum, and billing workflow in one workspace
           </h1>
-          <p className="max-w-2xl text-base text-slate-600 sm:text-lg leading-relaxed">
+          <p className="max-w-2xl text-base text-muted-foreground sm:text-lg leading-relaxed">
             See how Eduvia connects public discovery on the marketplace with
             live interactive boards, syllabus mastery, and parent reports.
           </p>
@@ -96,7 +96,7 @@ export function PlatformShowcasePage() {
                 variant: "outline",
                 size: "lg",
                 className:
-                  "rounded-md border-slate-300 bg-white px-6 text-sm font-semibold text-slate-900 hover:bg-slate-100",
+                  "rounded-md border-border bg-background px-6 text-sm font-semibold text-foreground hover:bg-muted",
               })}
             >
               Create an Academy
@@ -109,29 +109,29 @@ export function PlatformShowcasePage() {
         {CAPABILITIES.map((cap, index) => (
           <div
             key={cap.name}
-            className="grid items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:grid-cols-12"
+            className="grid items-center gap-8 rounded-2xl border border-border bg-background p-6 sm:p-8 lg:grid-cols-12"
           >
             <div
               className={`lg:col-span-6 space-y-4 ${
                 index % 2 === 1 ? "lg:order-2" : ""
               }`}
             >
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 {cap.category}
               </span>
-              <h2 className="font-heading text-2xl font-bold text-slate-950">
+              <h2 className="font-heading text-2xl font-bold text-foreground">
                 {cap.name}
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                 {cap.summary}
               </p>
               <ul className="space-y-2.5 pt-1">
                 {cap.points.map((pt) => (
                   <li
                     key={pt}
-                    className="flex items-start gap-2.5 text-sm text-slate-700"
+                    className="flex items-start gap-2.5 text-sm text-foreground/90"
                   >
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -143,7 +143,7 @@ export function PlatformShowcasePage() {
                 index % 2 === 1 ? "lg:order-1" : ""
               }`}
             >
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 aspect-[16/10]">
+              <div className="overflow-hidden rounded-xl border border-border bg-muted aspect-[16/10]">
                 <img
                   src={cap.image}
                   alt={cap.alt}
