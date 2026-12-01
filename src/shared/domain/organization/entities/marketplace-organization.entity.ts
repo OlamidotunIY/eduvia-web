@@ -15,6 +15,47 @@ export interface MarketplaceFaqItem {
   answer: string;
 }
 
+export interface MarketplaceTeacherAccomplishment {
+  title: string;
+  issuer?: string | null;
+  year?: string | null;
+}
+
+export interface MarketplaceTeacherCareerStats {
+  completedLessonsCount: number;
+  teachingHours: number;
+  studentsTaughtCount: number;
+  academiesCount: number;
+  reportsSubmittedCount: number;
+  averageRating: number | null;
+}
+
+export interface MarketplaceTeacherAffiliatedAcademy {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  country: string;
+  role: string;
+}
+
+export interface MarketplaceTeacherProfile {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  avatarUrl: string | null;
+  headline: string | null;
+  bio: string | null;
+  qualification: string;
+  yearOfExperience: number;
+  subjects: string[];
+  accomplishments: MarketplaceTeacherAccomplishment[];
+  careerStats: MarketplaceTeacherCareerStats;
+  affiliations: MarketplaceTeacherAffiliatedAcademy[];
+  memberSince: string;
+}
+
 export class MarketplaceOrganization {
   readonly id: string;
   readonly name: string;
@@ -130,11 +171,15 @@ export class MarketplaceOrganizationDetail {
   readonly teacherCount: number;
   readonly studentCount: number;
   readonly activeClassroomCount: number;
+  readonly founder: MarketplaceTeacherProfile | null;
+  readonly teachers: MarketplaceTeacherProfile[];
 
   constructor(
     props: MarketplaceOrganizationDetailDto & {
       coverImageUrl?: string | null;
       marketplaceFaqs?: MarketplaceFaqItem[];
+      founder?: MarketplaceTeacherProfile | null;
+      teachers?: MarketplaceTeacherProfile[];
     },
   ) {
     this.id = props.id;
@@ -158,6 +203,8 @@ export class MarketplaceOrganizationDetail {
     this.teacherCount = props.teacherCount ?? 0;
     this.studentCount = props.studentCount ?? 0;
     this.activeClassroomCount = props.activeClassroomCount ?? 0;
+    this.founder = props.founder ?? null;
+    this.teachers = Array.isArray(props.teachers) ? props.teachers : [];
   }
 
   static fromDto(dto: MarketplaceOrganizationDetailDto): MarketplaceOrganizationDetail {
