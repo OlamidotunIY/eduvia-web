@@ -191,7 +191,7 @@ export function MarketplaceHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-background">
         {/* Single Main Header */}
         <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
           <Link to={logoDestination} className="shrink-0">
@@ -218,7 +218,7 @@ export function MarketplaceHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-emerald-50/70 hover:text-emerald-800"
+                  className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-foreground/90 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-800 dark:hover:text-emerald-300"
                   onClick={() =>
                     setAuthModalState({
                       open: true,
@@ -238,7 +238,7 @@ export function MarketplaceHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-emerald-50/70 hover:text-emerald-800"
+                  className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-foreground/90 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-800 dark:hover:text-emerald-300"
                   onClick={() =>
                     setAuthModalState({
                       open: true,
@@ -258,7 +258,7 @@ export function MarketplaceHeader() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="hidden sm:inline-flex h-9 rounded-md border-emerald-700 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                  className="hidden sm:inline-flex h-9 rounded-md border-emerald-700 dark:border-emerald-500 px-4 text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300"
                   onClick={() =>
                     setAuthModalState({
                       open: true,
@@ -291,7 +291,7 @@ export function MarketplaceHeader() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="relative size-9 rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  className="relative size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                   onClick={() => navigate(APP_ROUTES.NOTIFICATIONS)}
                   aria-label="Notifications"
                 >
@@ -309,7 +309,7 @@ export function MarketplaceHeader() {
                     render={
                       <button
                         type="button"
-                        className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pl-1 pr-2.5 hover:bg-muted/70 transition-colors cursor-pointer"
                       >
                         <Avatar className="size-7 rounded-full">
                           <AvatarImage
@@ -320,21 +320,21 @@ export function MarketplaceHeader() {
                             {initials}
                           </AvatarFallback>
                         </Avatar>
-                        <ChevronDown className="size-3.5 text-slate-500" />
+                        <ChevronDown className="size-3.5 text-muted-foreground" />
                       </button>
                     }
                   />
                   <DropdownMenuContent
                     align="end"
-                    className="w-60 border-slate-200 bg-white text-slate-900 shadow-lg"
+                    className="w-60 border-border bg-background text-foreground shadow-lg"
                   >
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="font-normal">
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-sm font-semibold text-slate-900 truncate">
+                          <span className="text-sm font-semibold text-foreground truncate">
                             {displayName}
                           </span>
-                          <span className="text-xs text-slate-500 truncate">
+                          <span className="text-xs text-muted-foreground truncate">
                             {currentUser?.user.email}
                           </span>
                         </div>
@@ -344,7 +344,7 @@ export function MarketplaceHeader() {
 
                     {isTeacher && hasActiveOrg && (
                       <DropdownMenuItem
-                        className="cursor-pointer font-semibold text-emerald-700"
+                        className="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400"
                         onClick={() => navigate(APP_ROUTES.DASHBOARD)}
                       >
                         <span>Switch to Dashboard</span>
@@ -353,7 +353,7 @@ export function MarketplaceHeader() {
 
                     {isTeacher && !hasActiveOrg && (
                       <DropdownMenuItem
-                        className="cursor-pointer font-semibold text-emerald-700"
+                        className="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400"
                         onClick={() =>
                           navigate(APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION)
                         }
@@ -442,7 +442,7 @@ export function MarketplaceHeader() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="lg:hidden size-9 text-slate-700"
+                className="lg:hidden size-9 text-foreground/90"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
               >
@@ -458,7 +458,7 @@ export function MarketplaceHeader() {
 
         {/* Mobile full-width responsive search strip */}
         {showHeaderSearch && (
-          <div className="sm:hidden border-t border-slate-100 bg-white px-4 py-2.5">
+          <div className="sm:hidden border-t border-border bg-background px-4 py-2.5">
             <MarketplaceSearchBar
               value={searchValue}
               onChange={setSearchValue}
@@ -472,7 +472,7 @@ export function MarketplaceHeader() {
         {/* Fiverr-style Category Sub-Navigation + Grouped Full-Width Hover Mega-Dropdown */}
         {showCategorySubHeader && (
           <div
-            className="relative border-t border-slate-200 bg-white animate-in fade-in duration-150"
+            className="relative border-t border-border bg-background animate-in fade-in duration-150"
             onMouseLeave={() => setHoveredCategory(null)}
           >
             <div className="mx-auto flex h-11 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
@@ -480,7 +480,7 @@ export function MarketplaceHeader() {
                 type="button"
                 aria-label="Scroll categories left"
                 onClick={() => scrollSubjects("left")}
-                className="mr-1 grid size-7 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                className="mr-1 grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -501,8 +501,8 @@ export function MarketplaceHeader() {
                       onClick={() => setHoveredCategory(null)}
                       className={`shrink-0 whitespace-nowrap border-b-2 py-2.5 text-sm font-medium transition-colors ${
                         isHovered
-                          ? "border-emerald-700 text-slate-950"
-                          : "border-transparent text-slate-600 hover:text-slate-950"
+                          ? "border-emerald-700 text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {group.category}
@@ -515,7 +515,7 @@ export function MarketplaceHeader() {
                 type="button"
                 aria-label="Scroll categories right"
                 onClick={() => scrollSubjects("right")}
-                className="ml-1 grid size-7 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                className="ml-1 grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -523,7 +523,7 @@ export function MarketplaceHeader() {
 
             {/* Fiverr Grouped Multi-Column Catalog Hover Dropdown */}
             {hoveredCategoryGroup && (
-              <div className="absolute left-0 right-0 top-full z-50 border-t border-b border-slate-200 bg-white shadow-xl">
+              <div className="absolute left-0 right-0 top-full z-50 border-t border-b border-border bg-background shadow-xl">
                 <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
                   <div className="columns-1 gap-8 space-y-6 sm:columns-2 lg:columns-4">
                     {hoveredMegaColumns.map((group) => (
@@ -531,7 +531,7 @@ export function MarketplaceHeader() {
                         key={group.title}
                         className="break-inside-avoid space-y-2.5"
                       >
-                        <h4 className="text-sm font-bold text-slate-950">
+                        <h4 className="text-sm font-bold text-foreground">
                           {group.title}
                         </h4>
                         <ul className="space-y-2">
@@ -548,7 +548,7 @@ export function MarketplaceHeader() {
                                 <Link
                                   to={href}
                                   onClick={() => setHoveredCategory(null)}
-                                  className="inline-flex items-center gap-1.5 text-[13px] text-slate-600 hover:text-emerald-700 transition-colors"
+                                  className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
                                 >
                                   <span>{item.label}</span>
                                   {item.badge && (
@@ -575,7 +575,7 @@ export function MarketplaceHeader() {
 
         {/* Mobile / Tablet Drawer (Unauthenticated Visitors) */}
         {!isAuthenticated && mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-4">
+          <div className="lg:hidden border-t border-border bg-background px-4 py-4 space-y-4">
             <MarketplaceSearchBar
               value={searchValue}
               onChange={setSearchValue}
@@ -588,7 +588,7 @@ export function MarketplaceHeader() {
                 <Button
                   type="button"
                   variant="ghost"
-                  className="justify-start px-3 text-sm font-medium text-slate-700"
+                  className="justify-start px-3 text-sm font-medium text-foreground/90"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setAuthModalState({
@@ -607,7 +607,7 @@ export function MarketplaceHeader() {
                 <Button
                   type="button"
                   variant="ghost"
-                  className="justify-start px-3 text-sm font-medium text-slate-700"
+                  className="justify-start px-3 text-sm font-medium text-foreground/90"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setAuthModalState({
@@ -623,11 +623,11 @@ export function MarketplaceHeader() {
                 >
                   Teach on Eduvia
                 </Button>
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
                   <Button
                     type="button"
                     variant="outline"
-                    className="border-emerald-700 text-emerald-700"
+                    className="border-emerald-700 text-emerald-700 dark:text-emerald-400"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       setAuthModalState({ open: true, tab: "login" });

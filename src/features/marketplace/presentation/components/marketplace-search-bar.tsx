@@ -23,19 +23,19 @@ export function MarketplaceSearchBar({
   return (
     <form
       onSubmit={onSubmit}
-      className={`flex ${heightClass} w-full overflow-hidden rounded-md border border-slate-300 bg-white focus-within:border-slate-900 transition-colors ${className}`}
+      className={`flex ${heightClass} w-full overflow-hidden rounded-md border border-border bg-background focus-within:border-ring transition-colors ${className}`}
     >
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent px-4 text-sm text-slate-950 placeholder:text-slate-500 outline-none"
+        className="min-w-0 flex-1 bg-transparent px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none"
       />
       <button
         type="submit"
         aria-label="Search marketplace"
-        className={`flex ${buttonWidth} shrink-0 items-center justify-center bg-slate-950 text-white hover:bg-slate-800 transition-colors cursor-pointer`}
+        className={`flex ${buttonWidth} shrink-0 items-center justify-center bg-foreground text-background hover:bg-foreground/90 transition-colors cursor-pointer`}
       >
         <Search className="size-4" />
       </button>
