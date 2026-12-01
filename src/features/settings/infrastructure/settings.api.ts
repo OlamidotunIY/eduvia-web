@@ -91,6 +91,56 @@ export interface AuthSessionSummary {
   isCurrent: boolean;
 }
 
+export interface TeacherAccomplishmentItem {
+  title: string;
+  issuer?: string | null;
+  year?: string | null;
+}
+
+export interface TeacherCareerStats {
+  completedLessonsCount: number;
+  teachingHours: number;
+  studentsTaughtCount: number;
+  academiesCount: number;
+  reportsSubmittedCount: number;
+  averageRating: number | null;
+}
+
+export interface TeacherAffiliatedAcademy {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  country: string;
+  role: string;
+}
+
+export interface TeacherPortfolioPayload {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  avatarUrl: string | null;
+  headline: string | null;
+  bio: string | null;
+  qualification: string;
+  yearOfExperience: number;
+  subjects: string[];
+  accomplishments: TeacherAccomplishmentItem[];
+  careerStats: TeacherCareerStats;
+  affiliations: TeacherAffiliatedAcademy[];
+  memberSince: string;
+}
+
+export interface UpdateTeacherPortfolioInput {
+  headline?: string | null;
+  bio?: string | null;
+  qualification?: string;
+  yearOfExperience?: number;
+  subjects?: string[];
+  accomplishments?: TeacherAccomplishmentItem[];
+}
+
 export const settingsApi = {
   getSettings: () =>
     apiClient.get<UserSettingsPayload>('/users/me/settings').then((r) => r.data),
@@ -100,6 +150,16 @@ export const settingsApi = {
 
   updateProfile: (body: { firstName?: string; lastName?: string; email?: string }) =>
     apiClient.patch('/users/me', body).then((r) => r.data),
+
+  getTeacherProfile: () =>
+    apiClient
+      .get<TeacherPortfolioPayload>('/users/me/teacher-profile')
+      .then((r) => r.data),
+
+  updateTeacherProfile: (body: UpdateTeacherPortfolioInput) =>
+    apiClient
+      .patch<TeacherPortfolioPayload>('/users/me/teacher-profile', body)
+      .then((r) => r.data),
 
   listSessions: () =>
     apiClient.get<AuthSessionSummary[]>('/auth/sessions').then((r) => r.data),
