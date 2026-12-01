@@ -54,17 +54,17 @@ const ROLE_SUMMARIES = [
 
 export function WhoItsForPage() {
   return (
-    <div className="w-full bg-white text-slate-900">
-      <section className="border-b border-slate-200 bg-slate-50 py-14 sm:py-20">
+    <div className="w-full bg-background text-foreground">
+      <section className="border-b border-border bg-muted/40 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             <Users className="size-3.5" />
             Built for Every Role
           </div>
-          <h1 className="max-w-3xl font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+          <h1 className="max-w-3xl font-heading text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
             How Families, Students, Teachers, and Academy Owners work together
           </h1>
-          <p className="max-w-2xl text-base text-slate-600 sm:text-lg leading-relaxed">
+          <p className="max-w-2xl text-base text-muted-foreground sm:text-lg leading-relaxed">
             Each role opens the right experience automatically—Marketplace Mode
             for discovery and family management, Dashboard Mode for live
             teaching and learning.
@@ -81,24 +81,24 @@ export function WhoItsForPage() {
               <article
                 key={role.id}
                 id={role.id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4"
+                className="rounded-2xl border border-border bg-background p-6 space-y-4"
               >
-                <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   {role.badge}
                 </span>
-                <h2 className="font-heading text-xl font-bold text-slate-950">
+                <h2 className="font-heading text-xl font-bold text-foreground">
                   {role.title}
                 </h2>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   {role.description}
                 </p>
                 <ul className="space-y-2">
                   {role.points.map((pt) => (
                     <li
                       key={pt}
-                      className="flex items-start gap-2 text-xs sm:text-sm text-slate-700"
+                      className="flex items-start gap-2 text-xs sm:text-sm text-foreground/90"
                     >
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                       <span>{pt}</span>
                     </li>
                   ))}
