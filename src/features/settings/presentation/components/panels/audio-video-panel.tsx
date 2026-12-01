@@ -209,7 +209,7 @@ export function AudioVideoPanel() {
   };
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 w-full">
       {/* Header */}
       <div className="border-b border-border/50 pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -245,7 +245,7 @@ export function AudioVideoPanel() {
           <span>Camera Input</span>
         </h3>
 
-        <div className="space-y-3 max-w-md">
+        <div className="space-y-3 w-full">
           <div className="space-y-1.5">
             <Label htmlFor="camera-select" className="text-xs font-medium text-muted-foreground">
               Webcam
@@ -322,7 +322,7 @@ export function AudioVideoPanel() {
           <span>Microphone Input</span>
         </h3>
 
-        <div className="space-y-3 max-w-md">
+        <div className="space-y-3 w-full">
           <div className="space-y-1.5">
             <Label htmlFor="mic-select" className="text-xs font-medium text-muted-foreground">
               Microphone
@@ -374,7 +374,7 @@ export function AudioVideoPanel() {
           <span>Speakers & Sound Output</span>
         </h3>
 
-        <div className="space-y-3 max-w-md">
+        <div className="space-y-3 w-full">
           <div className="space-y-1.5">
             <Label htmlFor="speaker-select" className="text-xs font-medium text-muted-foreground">
               Output Device

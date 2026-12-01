@@ -56,7 +56,7 @@ export function TeachingPreferencesPanel() {
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-3xl">
+    <form onSubmit={handleSave} className="space-y-8 w-full">
       {/* Header */}
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
