@@ -42,7 +42,10 @@ import {
   subjectBrowseRoute,
   teacherProfileRoute,
 } from "@/shared/constant/routes.constants";
-import type { ApplyToOrganizationInput } from "@/shared/domain";
+import {
+  type ApplyToOrganizationInput,
+  toCategorySlug,
+} from "@/shared/domain";
 import { authStore, sessionStore } from "@/shared/store";
 import {
   Accordion,
@@ -79,7 +82,6 @@ import {
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { AcademyCard, resolveAcademyCover } from "../components/academy-card";
-import { toCategorySlug } from "../utils/platform-subject-categories";
 
 export function AcademyDetailPage() {
   const { slug } = useParams<{ slug: string }>();
