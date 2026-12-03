@@ -1,0 +1,762 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import {
+  AiConversation,
+  AiMessage,
+  type CommandMode,
+  type ContextAttachment,
+  type ToolStepProgress,
+} from "@/shared/domain";
+import { useUiContext } from "@/shared/hooks";
+import {
+  commandCenterStore,
+  sessionStore,
+  useCommandCenterThreads,
+  useRememberedCommandCenterThread,
+  workspaceRouteMemoryStore,
+} from "@/shared/store";
+import { AiQuotaError, commandCenterRepository } from "../../infrastructure";
+import {
+  useArchiveAiConversationMutation,
+  useCreateAiConversationMutation,
+} from "../mutations";
+import { useAiConversationsQuery, useAiEntitlementsQuery } from "../queries";
+
+export function useCommandCenterSession() {
+  const currentUser = sessionStore((state) => state.currentUser);
+  const orgId = currentUser?.activeOrganization?.id;
+  const userRole = currentUser?.user.userType ?? "teacher";
+  const firstName = currentUser?.user.firstName;
+
+  const userInitials = useMemo(() => {
+    const f = currentUser?.user.firstName?.[0] ?? "E";
+    const l = currentUser?.user.lastName?.[0] ?? "D";
+    return `${f}${l}`.toUpperCase();
+  }, [currentUser?.user.firstName, currentUser?.user.lastName]);
+
+  const uiContext = useUiContext();
+  const { conversationId } = useParams<{ conversationId?: string }>();
+  const navigate = useNavigate();
+  const rememberedThreadId = useRememberedCommandCenterThread(orgId);
+  const selectedThreadId = conversationId ?? null;
+
+  const threads = useCommandCenterThreads(orgId);
+  const setThreads = useCallback(
+    (
+      updater:
+        | AiConversation[]
+        | ((prev: AiConversation[]) => AiConversation[]),
+    ) => {
+      if (!orgId) return;
+      commandCenterStore.getState().setThreads(orgId, updater);
+    },
+    [orgId],
+  );
+
+  const [isLoadingThread, setIsLoadingThread] = useState(false);
+  const [mode, setMode] = useState<CommandMode>("discuss");
+  const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
+    [],
+  );
+  const [isSending, setIsSending] = useState(false);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+
+  const skipNextUrlLoadRef = useRef<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const sendingThreadIdRef = useRef<string | null>(null);
+
+  const entitlementsQuery = useAiEntitlementsQuery(orgId);
+  const conversationsQuery = useAiConversationsQuery(orgId, {
+    limit: 30,
+    offset: 0,
+  });
+  const createConversationMutation = useCreateAiConversationMutation(orgId);
+  const archiveConversationMutation = useArchiveAiConversationMutation(orgId);
+
+  const canUseOrchestration = entitlementsQuery.data?.canUseOrchestration ?? false;
+
+  useEffect(() => {
+    if (entitlementsQuery.data && !entitlementsQuery.data.canUseOrchestration) {
+      setMode("discuss");
+    }
+  }, [entitlementsQuery.data]);
+
+  useEffect(() => {
+    const items = conversationsQuery.data?.items;
+    if (!items) return;
+
+    setThreads((prev) => {
+      const prevById = new Map(prev.map((t) => [t.id, t]));
+      const nextList = items.map((conv) => {
+        const existing = prevById.get(conv.id);
+        return existing
+          ? conv.withPatch({
+              messages: existing.messages,
+              pinned: existing.pinned,
+              isRunning: existing.isRunning,
+              kind: existing.kind,
+              contexts: existing.contexts,
+            })
+          : conv;
+      });
+      for (const existing of prev) {
+        if (!nextList.some((c) => c.id === existing.id)) {
+          nextList.unshift(existing);
+        }
+      }
+      return nextList;
+    });
+  }, [conversationsQuery.data, setThreads]);
+
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === selectedThreadId) ?? null,
+    [selectedThreadId, threads],
+  );
+
+  const loadThreadDetail = useCallback(
+    async (threadId: string) => {
+      if (!orgId) return;
+      const cachedThread = commandCenterStore
+        .getState()
+        .threadsByOrg[orgId]?.find((t) => t.id === threadId);
+      if (!cachedThread || cachedThread.messages.length === 0) {
+        setIsLoadingThread(true);
+      }
+
+      try {
+        const detail = await commandCenterRepository.getConversation(
+          orgId,
+          threadId,
+        );
+        const rawMessages = detail.messages ?? [];
+        const isThreadCurrentlySending = sendingThreadIdRef.current === threadId;
+        const mappedMessages = rawMessages.map((msg, idx) => {
+          const isTrailingUnansweredPrompt =
+            msg.isUser() &&
+            idx === rawMessages.length - 1 &&
+            !isThreadCurrentlySending;
+
+          return msg.withPatch({
+            mode,
+            ...(isTrailingUnansweredPrompt
+              ? { sendError: "Failed to send" }
+              : {}),
+          });
+        });
+
+        setThreads((prev) => {
+          const exists = prev.some((t) => t.id === threadId);
+          if (exists) {
+            return prev.map((t) =>
+              t.id === threadId
+                ? t.withPatch({
+                    title: detail.title ?? t.title,
+                    messages: mappedMessages,
+                    pendingProposals: detail.pendingProposals,
+                  })
+                : t,
+            );
+          }
+          return [
+            detail.withPatch({
+              kind: mode,
+              messages: mappedMessages,
+            }),
+            ...prev,
+          ];
+        });
+      } catch (error) {
+        const status = (error as { response?: { status?: number } })?.response
+          ?.status;
+        if (status === 404) {
+          workspaceRouteMemoryStore
+            .getState()
+            .setCommandCenterThread(orgId, null);
+          setThreads((prev) => prev.filter((t) => t.id !== threadId));
+          if (conversationId === threadId) {
+            navigate(APP_ROUTES.COMMAND_CENTER, { replace: true });
+          }
+        }
+      } finally {
+        setIsLoadingThread(false);
+      }
+    },
+    [conversationId, mode, navigate, orgId, setThreads],
+  );
+
+  useEffect(() => {
+    if (!orgId || !conversationId) return;
+    workspaceRouteMemoryStore
+      .getState()
+      .setCommandCenterThread(orgId, conversationId);
+  }, [conversationId, orgId]);
+
+  useEffect(() => {
+    if (!orgId || !conversationId) return;
+    if (skipNextUrlLoadRef.current === conversationId) {
+      skipNextUrlLoadRef.current = null;
+      return;
+    }
+    void loadThreadDetail(conversationId);
+  }, [conversationId, loadThreadDetail, orgId]);
+
+  const handleSelectThread = useCallback(
+    (threadId: string) => {
+      if (orgId) {
+        workspaceRouteMemoryStore
+          .getState()
+          .setCommandCenterThread(orgId, threadId);
+      }
+      navigate(`${APP_ROUTES.COMMAND_CENTER}/${threadId}`);
+    },
+    [navigate, orgId],
+  );
+
+  const handleNewSession = useCallback(() => {
+    if (orgId) {
+      workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
+    }
+    navigate(APP_ROUTES.COMMAND_CENTER);
+    setNoticeBanner(null);
+  }, [navigate, orgId]);
+
+  const handleDeleteThread = useCallback(
+    async (threadId: string) => {
+      if (!orgId) return;
+      setThreads((prev) => prev.filter((t) => t.id !== threadId));
+      if (rememberedThreadId === threadId) {
+        workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
+      }
+      if (selectedThreadId === threadId) {
+        navigate(APP_ROUTES.COMMAND_CENTER, { replace: true });
+      }
+      try {
+        await archiveConversationMutation.mutateAsync(threadId);
+      } catch {
+        // Non-fatal
+      }
+    },
+    [
+      archiveConversationMutation,
+      navigate,
+      orgId,
+      rememberedThreadId,
+      selectedThreadId,
+      setThreads,
+    ],
+  );
+
+  const handleTogglePin = useCallback(
+    (threadId: string) => {
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === threadId ? t.withPatch({ pinned: !t.pinned }) : t,
+        ),
+      );
+    },
+    [setThreads],
+  );
+
+  const handleModeChange = useCallback(
+    (nextMode: CommandMode) => {
+      if (nextMode === "orchestrate" && !canUseOrchestration) {
+        setNoticeBanner(
+          "AI orchestration requires a paid subscription plan. On the Free plan you can ask general Eduvia questions using low-tier models.",
+        );
+        return;
+      }
+      setNoticeBanner(null);
+      setMode(nextMode);
+    },
+    [canUseOrchestration],
+  );
+
+  const handleToggleContext = useCallback((ctx: ContextAttachment) => {
+    setSelectedContexts((prev) =>
+      prev.some((c) => c.id === ctx.id)
+        ? prev.filter((c) => c.id !== ctx.id)
+        : [...prev, ctx],
+    );
+  }, []);
+
+  const sendPrompt = useCallback(
+    async (
+      promptText: string,
+      options?: { retryMessageId?: string; retryClientMsgId?: string },
+    ) => {
+      const trimmed = promptText.trim();
+      if (!trimmed || !orgId || isSending) return;
+
+      setIsSending(true);
+      setNoticeBanner(null);
+      abortControllerRef.current?.abort();
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+
+      let targetThreadId = selectedThreadId;
+      sendingThreadIdRef.current = targetThreadId;
+      let activeUserMsgId = options?.retryClientMsgId ?? `user-${Date.now()}`;
+      const isRetry = Boolean(
+        options?.retryMessageId || options?.retryClientMsgId,
+      );
+      const assistantMsgId = `assistant-${Date.now() + 1}`;
+      const nowIso = new Date().toISOString();
+
+      try {
+        if (!targetThreadId) {
+          const title = trimmed.slice(0, 60);
+          const created = await createConversationMutation.mutateAsync({ title });
+          targetThreadId = created.id;
+          sendingThreadIdRef.current = created.id;
+          const newThread = created.withPatch({
+            title: created.title || title,
+            kind: mode,
+            contexts: selectedContexts,
+            isRunning: true,
+          });
+          skipNextUrlLoadRef.current = created.id;
+          setThreads((prev) => [newThread, ...prev]);
+          workspaceRouteMemoryStore
+            .getState()
+            .setCommandCenterThread(orgId, created.id);
+          navigate(`${APP_ROUTES.COMMAND_CENTER}/${created.id}`, {
+            replace: true,
+          });
+        }
+
+        const assistantPlaceholder = new AiMessage({
+          id: assistantMsgId,
+          conversationId: targetThreadId,
+          role: "assistant",
+          mode,
+          content: "",
+          createdAt: nowIso,
+          statusLabel: isRetry
+            ? "Retrying request…"
+            : "Understanding your request…",
+          activeTools: [],
+          toolSteps: [],
+          isStreaming: true,
+        });
+
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === targetThreadId
+              ? t.withPatch({
+                  isRunning: true,
+                  updatedAt: nowIso,
+                  messages: isRetry
+                    ? [
+                        ...t.messages.map((m) =>
+                          m.id === activeUserMsgId
+                            ? m.withPatch({ sendError: undefined })
+                            : m,
+                        ),
+                        assistantPlaceholder,
+                      ]
+                    : [
+                        ...t.messages,
+                        new AiMessage({
+                          id: activeUserMsgId,
+                          conversationId: targetThreadId!,
+                          role: "user",
+                          mode,
+                          content: trimmed,
+                          createdAt: nowIso,
+                          contexts: selectedContexts,
+                        }),
+                        assistantPlaceholder,
+                      ],
+                })
+              : t,
+          ),
+        );
+
+        let accumulated = "";
+        let currentTools: string[] = [];
+        let currentToolSteps: ToolStepProgress[] = [];
+
+        const updateAssistantMessage = (
+          patch: Partial<ConstructorParameters<typeof AiMessage>[0]>,
+          preview?: string,
+        ) => {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? t.withPatch({
+                    ...(preview !== undefined ? { preview } : {}),
+                    messages: t.messages.map((m) =>
+                      m.id === assistantMsgId ? m.withPatch(patch) : m,
+                    ),
+                  })
+                : t,
+            ),
+          );
+        };
+
+        await commandCenterRepository.streamMessage(
+          orgId,
+          targetThreadId,
+          {
+            message: trimmed,
+            uiContext,
+            metadata: {
+              surface: "command_center",
+              mode,
+              contexts: selectedContexts.map((c) => c.label),
+            },
+            ...(options?.retryMessageId
+              ? { retryMessageId: options.retryMessageId }
+              : {}),
+          },
+          (evt) => {
+            if (evt.event === "user_message") {
+              const serverMsgId =
+                typeof evt.data.messageId === "string"
+                  ? evt.data.messageId
+                  : null;
+              if (serverMsgId && serverMsgId !== activeUserMsgId) {
+                const prevClientId = activeUserMsgId;
+                activeUserMsgId = serverMsgId;
+                setThreads((prev) =>
+                  prev.map((t) =>
+                    t.id === targetThreadId
+                      ? t.withPatch({
+                          messages: t.messages.map((m) =>
+                            m.id === prevClientId
+                              ? m.withPatch({ id: serverMsgId })
+                              : m,
+                          ),
+                        })
+                      : t,
+                  ),
+                );
+              }
+            } else if (evt.event === "status") {
+              const nextStatus =
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : typeof evt.data.phase === "string"
+                    ? evt.data.phase
+                    : "Thinking…";
+              const tools = Array.isArray(evt.data.tools)
+                ? evt.data.tools.filter((t): t is string => typeof t === "string")
+                : [];
+              if (tools.length > 0) {
+                currentTools = Array.from(new Set([...currentTools, ...tools]));
+                for (const toolName of tools) {
+                  const hasRunning = currentToolSteps.some(
+                    (s) => s.toolName === toolName && s.status === "running",
+                  );
+                  if (!hasRunning) {
+                    currentToolSteps = [
+                      ...currentToolSteps,
+                      {
+                        id: `${toolName}-${currentToolSteps.length}`,
+                        toolName,
+                        status: "running",
+                        summary: `Calling ${toolName.replace(/_/g, " ")}…`,
+                      },
+                    ];
+                  }
+                }
+              }
+              updateAssistantMessage({
+                statusLabel: nextStatus,
+                activeTools: currentTools,
+                toolSteps: currentToolSteps,
+              });
+            } else if (evt.event === "tool") {
+              const toolName =
+                typeof evt.data.tool_name === "string"
+                  ? evt.data.tool_name
+                  : typeof evt.data.toolName === "string"
+                    ? evt.data.toolName
+                    : typeof evt.data.name === "string"
+                      ? evt.data.name
+                      : null;
+              if (toolName) {
+                const rawStatus =
+                  typeof evt.data.status === "string"
+                    ? evt.data.status
+                    : "running";
+                const normalizedStatus: ToolStepProgress["status"] =
+                  rawStatus === "running"
+                    ? "running"
+                    : rawStatus === "proposed"
+                      ? "proposed"
+                      : rawStatus === "duplicate_skipped"
+                        ? "skipped"
+                        : rawStatus === "error" ||
+                            rawStatus === "denied" ||
+                            rawStatus === "invalid_arguments" ||
+                            rawStatus === "unavailable"
+                          ? "failed"
+                          : "succeeded";
+                const stepId =
+                  typeof evt.data.execution_id === "string" &&
+                  evt.data.execution_id
+                    ? evt.data.execution_id
+                    : typeof evt.data.executionId === "string" &&
+                        evt.data.executionId
+                      ? evt.data.executionId
+                      : `${toolName}-${currentToolSteps.length}`;
+                const summary =
+                  typeof evt.data.summary === "string"
+                    ? evt.data.summary
+                    : undefined;
+
+                const matchIdx = currentToolSteps.findIndex(
+                  (s) =>
+                    s.id === stepId ||
+                    (s.toolName === toolName && s.status === "running"),
+                );
+                if (matchIdx >= 0) {
+                  currentToolSteps = currentToolSteps.map((s, idx) =>
+                    idx === matchIdx
+                      ? {
+                          ...s,
+                          id: stepId,
+                          status: normalizedStatus,
+                          ...(summary ? { summary } : {}),
+                        }
+                      : s,
+                  );
+                } else {
+                  currentToolSteps = [
+                    ...currentToolSteps,
+                    {
+                      id: stepId,
+                      toolName,
+                      status: normalizedStatus,
+                      summary,
+                    },
+                  ];
+                }
+
+                currentTools = currentToolSteps
+                  .filter((s) => s.status === "running")
+                  .map((s) => s.toolName);
+                updateAssistantMessage({
+                  activeTools: currentTools,
+                  toolSteps: currentToolSteps,
+                });
+              }
+            } else if (evt.event === "delta") {
+              const delta =
+                typeof evt.data.delta === "string"
+                  ? evt.data.delta
+                  : typeof evt.data.text === "string"
+                    ? evt.data.text
+                    : "";
+              if (!delta) return;
+              accumulated += delta;
+              updateAssistantMessage(
+                { content: accumulated, statusLabel: undefined },
+                accumulated.slice(0, 80),
+              );
+            } else if (evt.event === "done") {
+              updateAssistantMessage({
+                statusLabel: undefined,
+                activeTools: [],
+                isStreaming: false,
+              });
+            } else if (evt.event === "error") {
+              const msg =
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : "Failed to send";
+              setNoticeBanner(msg);
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === targetThreadId
+                    ? t.withPatch({
+                        messages: t.messages.map((m) =>
+                          m.id === activeUserMsgId
+                            ? m.withPatch({ sendError: "Failed to send" })
+                            : m.id === assistantMsgId
+                              ? m.withPatch({
+                                  statusLabel: undefined,
+                                  isStreaming: false,
+                                })
+                              : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            }
+          },
+          abortController.signal,
+        );
+
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === targetThreadId
+              ? t.withPatch({
+                  isRunning: false,
+                  messages: t.messages.map((m) =>
+                    m.id === assistantMsgId
+                      ? m.withPatch({
+                          statusLabel: undefined,
+                          isStreaming: false,
+                        })
+                      : m,
+                  ),
+                })
+              : t,
+          ),
+        );
+      } catch (error) {
+        const isAborted =
+          abortController.signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError") ||
+          (error as { name?: string })?.name === "AbortError";
+
+        if (isAborted) {
+          if (targetThreadId) {
+            setThreads((prev) =>
+              prev.map((t) =>
+                t.id === targetThreadId
+                  ? t.withPatch({
+                      isRunning: false,
+                      messages: t.messages.map((m) =>
+                        m.id === assistantMsgId
+                          ? m.withPatch({
+                              statusLabel: undefined,
+                              isStreaming: false,
+                            })
+                          : m,
+                      ),
+                    })
+                  : t,
+              ),
+            );
+          }
+          return;
+        }
+
+        const message =
+          error instanceof AiQuotaError || error instanceof Error
+            ? error.message
+            : "Failed to reach Eduvia AI.";
+        setNoticeBanner(message);
+        if (targetThreadId) {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? t.withPatch({
+                    isRunning: false,
+                    messages: t.messages.map((m) =>
+                      m.id === activeUserMsgId
+                        ? m.withPatch({ sendError: "Failed to send" })
+                        : m.id === assistantMsgId
+                          ? m.withPatch({
+                              statusLabel: undefined,
+                              isStreaming: false,
+                            })
+                          : m,
+                    ),
+                  })
+                : t,
+            ),
+          );
+        }
+      } finally {
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
+        sendingThreadIdRef.current = null;
+        setIsSending(false);
+      }
+    },
+    [
+      createConversationMutation,
+      isSending,
+      mode,
+      navigate,
+      orgId,
+      selectedContexts,
+      selectedThreadId,
+      setThreads,
+      uiContext,
+    ],
+  );
+
+  const handleStopGeneration = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    const activeId = sendingThreadIdRef.current ?? selectedThreadId;
+    sendingThreadIdRef.current = null;
+    setIsSending(false);
+    if (!activeId) return;
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeId
+          ? t.withPatch({
+              isRunning: false,
+              messages: t.messages.map((m) =>
+                m.isStreaming
+                  ? m.withPatch({ statusLabel: undefined, isStreaming: false })
+                  : m,
+              ),
+            })
+          : t,
+      ),
+    );
+  }, [selectedThreadId, setThreads]);
+
+  const handleSpeakReply = useCallback(
+    (_threadId: string, spokenText: string) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(spokenText);
+      window.speechSynthesis.speak(utterance);
+    },
+    [],
+  );
+
+  const handleRetryMessage = useCallback(
+    (_threadId: string, failedMsg: AiMessage) => {
+      void sendPrompt(failedMsg.content, {
+        retryClientMsgId: failedMsg.id,
+        ...(failedMsg.id && !failedMsg.id.startsWith("user-")
+          ? { retryMessageId: failedMsg.id }
+          : {}),
+      });
+    },
+    [sendPrompt],
+  );
+
+  return {
+    orgId,
+    userRole,
+    firstName,
+    userInitials,
+    uiContext,
+    conversationId,
+    rememberedThreadId,
+    selectedThreadId,
+    threads,
+    activeThread,
+    isLoadingThread,
+    mode,
+    selectedContexts,
+    isSending,
+    noticeBanner,
+    setNoticeBanner,
+    handleSelectThread,
+    handleNewSession,
+    handleDeleteThread,
+    handleTogglePin,
+    handleModeChange,
+    handleToggleContext,
+    sendPrompt,
+    handleStopGeneration,
+    handleSpeakReply,
+    handleRetryMessage,
+  };
+}
