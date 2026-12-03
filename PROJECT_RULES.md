@@ -81,7 +81,27 @@ src/features/<feature-name>/
 
 ---
 
-## 5. Git Commit Workflow Rule
+## 5. Component & Page Separation of Concerns
+
+1. **No Monolithic Components or Pages:**
+   - Components and pages must have strict separation of concerns. Never put an entire page, drawer, thread view, or complex form into one giant file.
+   - Any component with multiple sub-sections (e.g., header, search bar, list item, composer, toolbar, pipeline, proposal card) must be organized as a **folder** containing a parent coordinator file, focused child component files, and an `index.ts` barrel export.
+   - Pages in `presentation/pages/` should be thin composition shells that wire application hooks to presentation components.
+2. **Unified Feature Boundaries vs. `src/shared/`:**
+   - Never split one logical feature into two separate `src/features/<name>` folders (e.g., AI and Command Center belong together in `src/features/command-center`).
+   - Any UI component, hook, or store used across multiple features or inside the app shell (e.g., `GlobalAiDrawer`, `AiMarkdown`, `TokenUsagePopover`, `useUiContext`, `useVoiceDictation`) belongs in `src/shared/` (`src/shared/composites/`, `src/shared/hooks/`, `src/shared/store/`).
+3. **No Static Mock Data Folders:**
+   - Never keep a `model/` folder or dead mock data files inside features.
+
+---
+
+## 6. Forms & User Inputs (TanStack Form)
+
+- All forms and interactive text/filter inputs must use **`@tanstack/react-form`** (`useForm`) rather than ad-hoc `useState` chains.
+
+---
+
+## 7. Git Commit Workflow Rule
 
 - **All completed code and rule edits must be committed immediately in mini chunks before running any test, build, or typecheck script whatsoever.**
 - Do not defer `git commit` until after test scripts run; commit the completed changes first, then execute verification scripts afterward.
