@@ -5,7 +5,7 @@ import { MainSidebar } from "./sidebar";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { LayoutProvider, useLayout } from "@/app/providers/layout-provider";
 import { boardUiStore, sessionStore } from "@/shared/store";
-import { GlobalAiDrawer } from "@/features/ai";
+import { GlobalAiDrawer } from "@/shared/composites";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
 import { SettingsDialog, useSettingsDialog } from "@/features/settings";
 

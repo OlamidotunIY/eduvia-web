@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { aiTokenUsageHandler } from '@/features/ai'
+import { aiTokenUsageHandler } from '@/features/command-center'
 import { activeOrganizationChangedHandler } from '@/features/authentication'
 import {
   boardCanvasClearedHandler,
