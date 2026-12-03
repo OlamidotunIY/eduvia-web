@@ -11,7 +11,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import {
   groupPlatformSubjectsByCategory,
   toCategorySlug,
-} from "../utils/platform-subject-categories";
+} from "@/shared/domain";
 import { SubjectCardArtwork } from "./subject-card-artwork";
 
 interface MasonryCardItem {

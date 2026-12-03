@@ -169,4 +169,35 @@ export class MarketplaceOrganizationDetail {
       current.priceAmount < lowest.priceAmount ? current : lowest,
     );
   }
+
+  toMarketplaceOrganization(): MarketplaceOrganization {
+    const lowest = this.lowestPlan();
+    return new MarketplaceOrganization({
+      id: this.id,
+      name: this.name,
+      slug: this.slug,
+      description: this.description,
+      logoUrl: this.logoUrl,
+      coverImageUrl: this.coverImageUrl,
+      websiteUrl: this.websiteUrl,
+      country: this.country,
+      timezone: this.timezone,
+      status: this.status,
+      marketplaceListed: this.marketplaceListed,
+      acceptingTeachers: this.acceptingTeachers,
+      acceptingTeachersFor: this.acceptingTeachersFor,
+      subjects: this.subjects,
+      teacherCount: this.teacherCount,
+      studentCount: this.studentCount,
+      activePlansCount: this.plans.length,
+      startingPrice: lowest
+        ? {
+            amount: lowest.priceAmount,
+            currency: lowest.currency,
+            billingInterval: lowest.billingInterval,
+            lessonsPerInterval: lowest.lessonsPerInterval,
+          }
+        : null,
+    });
+  }
 }

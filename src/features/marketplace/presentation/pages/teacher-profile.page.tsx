@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useMarketplaceTeacherProfileQuery } from "@/features/organization";
+import { useMarketplaceTeacherProfileQuery } from "../../application";
 import { useSettingsDialog } from "@/features/settings";
 import {
   APP_ROUTES,

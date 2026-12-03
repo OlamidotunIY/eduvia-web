@@ -24,12 +24,12 @@ import {
 } from "react-router-dom";
 import { authRepository, AuthModal } from "@/features/authentication";
 import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
-import { MarketplaceSearchBar } from "@/features/marketplace/presentation/components/marketplace-search-bar";
+import { MarketplaceSearchBar } from "@/features/marketplace";
 import {
   buildCategoryMegaGroups,
   groupPlatformSubjectsByCategory,
   toCategorySlug,
-} from "@/features/marketplace/presentation/utils/platform-subject-categories";
+} from "@/shared/domain";
 import { useUnreadNotificationCountQuery } from "@/features/notifications";
 import { useSettingsDialog } from "@/features/settings";
 import {
@@ -61,7 +61,6 @@ export function MarketplaceHeader() {
   const { isHeroSearchVisible, isPastCategoryHeader } =
     useHeroSearchVisibility();
 
-  const [searchValue, setSearchValue] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   const subBarRef = useRef<HTMLDivElement | null>(null);
@@ -159,9 +158,7 @@ export function MarketplaceHeader() {
       .map((part) => part?.charAt(0).toUpperCase())
       .join("") || "ED";
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchValue.trim();
+  const handleSearch = (trimmed: string) => {
     navigate(
       trimmed
         ? `${APP_ROUTES.MARKETPLACE_SUBJECTS}?q=${encodeURIComponent(trimmed)}`
@@ -202,9 +199,7 @@ export function MarketplaceHeader() {
           {showHeaderSearch && (
             <div className="hidden sm:block flex-1 min-w-0 max-w-2xl lg:max-w-3xl animate-in fade-in duration-150">
               <MarketplaceSearchBar
-                value={searchValue}
-                onChange={setSearchValue}
-                onSubmit={handleSearchSubmit}
+                onSearch={handleSearch}
                 placeholder="Search academies, subjects, or curricula..."
                 size="md"
               />
@@ -460,9 +455,7 @@ export function MarketplaceHeader() {
         {showHeaderSearch && (
           <div className="sm:hidden border-t border-border bg-background px-4 py-2.5">
             <MarketplaceSearchBar
-              value={searchValue}
-              onChange={setSearchValue}
-              onSubmit={handleSearchSubmit}
+              onSearch={handleSearch}
               placeholder="Search academies, subjects, or curricula..."
               size="md"
             />
@@ -577,9 +570,7 @@ export function MarketplaceHeader() {
         {!isAuthenticated && mobileMenuOpen && (
           <div className="lg:hidden border-t border-border bg-background px-4 py-4 space-y-4">
             <MarketplaceSearchBar
-              value={searchValue}
-              onChange={setSearchValue}
-              onSubmit={handleSearchSubmit}
+              onSearch={handleSearch}
               placeholder="Search tutoring academies or subjects..."
               size="md"
             />

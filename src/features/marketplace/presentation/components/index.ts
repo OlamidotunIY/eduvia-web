@@ -2,6 +2,7 @@ export * from './academy-card';
 export * from './ai-promo-banner';
 export * from './category-showcase-section';
 export * from './faq-section';
+export * from './marketplace-apply-dialog';
 export * from './marketplace-search-bar';
 export * from './role-explorer';
 export * from './subject-card-artwork';

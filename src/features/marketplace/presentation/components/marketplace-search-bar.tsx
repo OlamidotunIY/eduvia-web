@@ -1,44 +1,95 @@
-import { Search } from "lucide-react";
+import { useForm } from "@tanstack/react-form";
+import { Search, X } from "lucide-react";
+import { useEffect } from "react";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
 
 interface MarketplaceSearchBarProps {
-  value: string;
-  onChange: (value: string) => void;
-  onSubmit: (e: React.FormEvent) => void;
+  initialValue?: string;
+  onSearch: (query: string) => void;
   placeholder?: string;
   size?: "md" | "lg";
   className?: string;
 }
 
 export function MarketplaceSearchBar({
-  value,
-  onChange,
-  onSubmit,
-  placeholder = "What subject or academy are you looking for?",
+  initialValue = "",
+  onSearch,
+  placeholder = "Search academies, subjects, or curricula...",
   size = "md",
-  className = "",
+  className,
 }: MarketplaceSearchBarProps) {
-  const heightClass = size === "lg" ? "h-12" : "h-10";
-  const buttonWidth = size === "lg" ? "w-14" : "w-11";
+  const isLarge = size === "lg";
+
+  const form = useForm({
+    defaultValues: {
+      query: initialValue,
+    },
+    onSubmit: async ({ value }) => {
+      onSearch(value.query.trim());
+    },
+  });
+
+  useEffect(() => {
+    form.setFieldValue("query", initialValue);
+  }, [form, initialValue]);
 
   return (
     <form
-      onSubmit={onSubmit}
-      className={`flex ${heightClass} w-full overflow-hidden rounded-md border border-border bg-background focus-within:border-ring transition-colors ${className}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+      role="search"
+      className={cn(
+        "flex w-full items-stretch overflow-hidden rounded-lg border border-border bg-background shadow-xs transition-shadow focus-within:border-emerald-700 dark:focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-700/15 dark:focus-within:ring-emerald-500/20",
+        isLarge ? "h-12" : "h-10",
+        className,
+      )}
     >
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none"
-      />
-      <button
+      <form.Field name="query">
+        {(field) => (
+          <>
+            <input
+              type="search"
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => field.handleChange(e.target.value)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              className={cn(
+                "min-w-0 flex-1 bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none",
+                isLarge ? "px-4 text-sm sm:text-base" : "px-3.5 text-sm",
+              )}
+            />
+            {field.state.value && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  field.handleChange("");
+                  onSearch("");
+                }}
+                className="flex items-center px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </>
+        )}
+      </form.Field>
+
+      <Button
         type="submit"
         aria-label="Search marketplace"
-        className={`flex ${buttonWidth} shrink-0 items-center justify-center bg-foreground text-background hover:bg-foreground/90 transition-colors cursor-pointer`}
+        className={cn(
+          "h-full rounded-none bg-[#222325] text-white hover:bg-emerald-800 shrink-0",
+          isLarge ? "px-5" : "px-4",
+        )}
       >
-        <Search className="size-4" />
-      </button>
+        <Search className={cn(isLarge ? "size-5" : "size-4")} />
+      </Button>
     </form>
   );
 }

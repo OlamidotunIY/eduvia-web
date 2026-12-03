@@ -7,12 +7,12 @@ import promoAcademyImg from "@/assets/marketplace/promo-academy.jpg";
 import showcaseParentsImg from "@/assets/marketplace/showcase-parents.jpg";
 import { AuthModal } from "@/features/authentication";
 import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
-import { useMarketplaceOrganizationsQuery } from "@/features/organization";
+import { useMarketplaceOrganizationsQuery } from "../../application";
 import {
   APP_ROUTES,
   subjectBrowseRoute,
 } from "@/shared/constant/routes.constants";
-import { toCategorySlug } from "../utils/platform-subject-categories";
+import { toCategorySlug } from "@/shared/domain";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import {
   AiPromoBanner,
@@ -65,7 +65,6 @@ export function LandingHomePage() {
   const heroSectionRef = useRef<HTMLElement | null>(null);
   const heroSearchRef = useRef<HTMLDivElement | null>(null);
 
-  const [heroSearch, setHeroSearch] = useState("");
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useLayoutEffect(() => {
@@ -114,9 +113,7 @@ export function LandingHomePage() {
     };
   }, [setHeroSearchVisible, setPastHero]);
 
-  const handleHeroSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = heroSearch.trim();
+  const handleHeroSearch = (trimmed: string) => {
     navigate(
       trimmed
         ? `${APP_ROUTES.MARKETPLACE_SUBJECTS}?q=${encodeURIComponent(trimmed)}`
@@ -151,9 +148,7 @@ export function LandingHomePage() {
             {/* Unified Fiverr Rectangular Search Bar (watched by IntersectionObserver) */}
             <div ref={heroSearchRef} className="max-w-xl">
               <MarketplaceSearchBar
-                value={heroSearch}
-                onChange={setHeroSearch}
-                onSubmit={handleHeroSearch}
+                onSearch={handleHeroSearch}
                 placeholder="What subject or academy are you looking for?"
                 size="lg"
               />

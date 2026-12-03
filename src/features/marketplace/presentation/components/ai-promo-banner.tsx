@@ -22,7 +22,7 @@ export function AiPromoBanner() {
             </p>
             <div className="pt-1">
               <Link
-                to={APP_ROUTES.AI_ASSISTANT}
+                to={APP_ROUTES.AI}
                 className={buttonVariants({
                   size: "lg",
                   className:

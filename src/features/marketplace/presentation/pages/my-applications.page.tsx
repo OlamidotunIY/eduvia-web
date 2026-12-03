@@ -10,7 +10,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { refreshCurrentUser } from "@/features/authentication";
-import { useMyTeacherApplicationsQuery } from "@/features/organization";
+import { useMyTeacherApplicationsQuery } from "../../application";
 import {
   academyDetailRoute,
   APP_ROUTES,
