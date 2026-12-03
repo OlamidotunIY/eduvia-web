@@ -3555,6 +3555,7 @@ export const orgBillingCreateSubscriptionPlan = <
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
     url: "/orgs/{orgId}/subscription-plans",
     ...options,
     headers: {

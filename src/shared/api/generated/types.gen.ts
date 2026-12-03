@@ -118,6 +118,11 @@ export type CreateOrganizationDto = {
   acceptingTeachers?: boolean;
 };
 
+export type OrganizationFaqItemDto = {
+  question: string;
+  answer: string;
+};
+
 export type OrganizationPublicProfileDto = {
   id: string;
   name: string;
@@ -125,7 +130,7 @@ export type OrganizationPublicProfileDto = {
   description?: string | null;
   logoUrl?: string | null;
   coverImageUrl?: string | null;
-  marketplaceFaqs: Array<string>;
+  marketplaceFaqs: Array<OrganizationFaqItemDto>;
   websiteUrl?: string | null;
   contactEmail: string;
   country: string;
@@ -133,11 +138,6 @@ export type OrganizationPublicProfileDto = {
   status: string;
   marketplaceListed: boolean;
   acceptingTeachers: boolean;
-};
-
-export type OrganizationFaqItemDto = {
-  question: string;
-  answer: string;
 };
 
 export type UpdateOrganizationDto = {
@@ -294,6 +294,36 @@ export type SendInvitationDto = {
   inviteeEmail: string;
   role: "Teacher" | "TeachingAssistant" | "parent";
   subjects?: Array<string>;
+};
+
+export type OrganizationMemberUserDto = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  email: string;
+  image?: string | null;
+  avatarUrl?: string | null;
+  status: string;
+};
+
+export type OrganizationMemberDto = {
+  id: string;
+  orgId: string;
+  userId: string;
+  role: string;
+  roleId?: string | null;
+  subjects: Array<string>;
+  status: string;
+  joinedAt: string;
+  updatedAt: string;
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  image?: string | null;
+  avatarUrl?: string | null;
+  user?: OrganizationMemberUserDto | null;
 };
 
 export type OrganizationRoleResponseDto = {
@@ -1442,8 +1472,36 @@ export type UpgradeOrgTierDto = {
   tier: "free" | "starter" | "professional" | "enterprise";
 };
 
+export type PlanDiscountDto = {
+  id: string;
+  planId: string;
+  type: string;
+  amount: number;
+  currency?: string | null;
+  scope: string;
+  parentId?: string | null;
+  expiresAt?: string | null;
+  isActive: boolean;
+  code?: string | null;
+  createdAt: string;
+};
+
 export type SubscriptionPlanDto = {
-  [key: string]: unknown;
+  id: string;
+  orgId: string;
+  subjectId: string;
+  name: string;
+  description?: string | null;
+  priceAmount: number;
+  currency: string;
+  billingInterval: "monthly" | "quarterly" | "annually";
+  lessonsPerInterval: number;
+  isActive: boolean;
+  stripePriceId?: string | null;
+  paypalPlanId?: string | null;
+  discounts: Array<PlanDiscountDto>;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type CreateSubscriptionPlanDto = {
@@ -1454,6 +1512,10 @@ export type CreateSubscriptionPlanDto = {
   currency: string;
   billingInterval: "monthly" | "quarterly" | "annually";
   lessonsPerInterval: number;
+};
+
+export type CreateSubscriptionPlanResponseDto = {
+  id: string;
 };
 
 export type AddPlanDiscountDto = {
@@ -2416,9 +2478,7 @@ export type OrganizationGetMembersData = {
 };
 
 export type OrganizationGetMembersResponses = {
-  200: Array<{
-    [key: string]: unknown;
-  }>;
+  200: Array<OrganizationMemberDto>;
 };
 
 export type OrganizationGetMembersResponse =
@@ -4882,8 +4942,11 @@ export type OrgBillingCreateSubscriptionPlanData = {
 };
 
 export type OrgBillingCreateSubscriptionPlanResponses = {
-  201: unknown;
+  201: CreateSubscriptionPlanResponseDto;
 };
+
+export type OrgBillingCreateSubscriptionPlanResponse =
+  OrgBillingCreateSubscriptionPlanResponses[keyof OrgBillingCreateSubscriptionPlanResponses];
 
 export type OrgBillingDeactivateSubscriptionPlanData = {
   body?: never;
