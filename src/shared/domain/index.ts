@@ -9,3 +9,4 @@ export * from "./question";
 export * from "./onboarding";
 export * from "./student-progress";
 export * from "./lesson-reports";
+export * from "./command-center";
