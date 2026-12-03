@@ -67,6 +67,11 @@ export function PlatformSubjectsCatalog({
     [subjects, taxonomyBySubjectId],
   );
 
+  const hasAnyTopics = useMemo(
+    () => (taxonomyQuery.data ?? []).some((item) => (item.topics?.length ?? 0) > 0),
+    [taxonomyQuery.data],
+  );
+
   const filteredSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return subjects;
@@ -175,7 +180,9 @@ export function PlatformSubjectsCatalog({
               <TableHead className="px-4">Subject</TableHead>
               <TableHead className="px-4">Code</TableHead>
               <TableHead className="px-4">Category</TableHead>
-              <TableHead className="px-4">Topics</TableHead>
+              <TableHead className="px-4">
+                {hasAnyTopics ? "Topics" : "Slug"}
+              </TableHead>
               <TableHead className="px-4">Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -225,7 +232,7 @@ export function PlatformSubjectsCatalog({
                       </Badge>
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                      {topicsCount}
+                      {hasAnyTopics ? topicsCount : (taxonomy?.slug ?? "—")}
                     </TableCell>
                     <TableCell className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
