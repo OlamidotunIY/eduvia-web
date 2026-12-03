@@ -1,7 +1,12 @@
 import { Navigate } from "react-router-dom";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import { sessionStore } from "@/shared/store";
-import { ParentLayout, StudentLayout, TeacherLayout } from "./main";
+import {
+  ParentLayout,
+  PlatformAdminLayout,
+  StudentLayout,
+  TeacherLayout,
+} from "./main";
 import { MarketplaceLayout } from "./marketplace";
 
 export function RoleLayout() {
@@ -15,6 +20,7 @@ export function RoleLayout() {
     );
   }
   if (role === "parent") return <ParentLayout />;
-  if (role === "student" || role === "admin") return <StudentLayout />;
+  if (role === "student") return <StudentLayout />;
+  if (role === "admin") return <PlatformAdminLayout />;
   return <Navigate to={APP_ROUTES.ONBOARDING} replace />;
 }

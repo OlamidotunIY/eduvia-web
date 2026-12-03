@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
   GraduationCap,
+  Layers,
   LibraryBig,
   MessageSquare,
   ScrollText,
@@ -139,6 +140,8 @@ const adminGroups: NavigationGroup[] = [
   {
     label: 'Platform',
     items: [
+      { label: 'Curriculum', to: APP_ROUTES.CURRICULUM, icon: BookOpen },
+      { label: 'Platform Subjects', to: APP_ROUTES.SUBJECTS, icon: Layers },
       { label: 'AI Configuration', to: '/admin/ai', icon: WandSparkles },
       { label: 'Operations', to: '/admin/operations', icon: ScrollText },
     ],
