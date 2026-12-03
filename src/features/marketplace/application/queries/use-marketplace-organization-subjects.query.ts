@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { organizationRepository } from '../../infrastructure/repository/organization.repository';
+import { marketplaceRepository } from '../../infrastructure';
 
-export const MARKETPLACE_ORG_SUBJECTS_QUERY_KEY = 'marketplace-organization-subjects';
+export const MARKETPLACE_ORG_SUBJECTS_QUERY_KEY =
+  'marketplace-organization-subjects';
 
 export function useMarketplaceOrganizationSubjectsQuery(
   organizationId?: string,
@@ -11,7 +12,9 @@ export function useMarketplaceOrganizationSubjectsQuery(
     queryKey: [MARKETPLACE_ORG_SUBJECTS_QUERY_KEY, organizationId],
     queryFn: async () => {
       if (!organizationId) return [];
-      return organizationRepository.listMarketplaceOrganizationSubjects(organizationId);
+      return marketplaceRepository.listPublicOrganizationSubjects(
+        organizationId,
+      );
     },
     enabled: Boolean(organizationId) && enabled,
   });

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { organizationRepository } from '../../infrastructure/repository/organization.repository';
+import { organizationRepository } from '../../infrastructure';
 
-export const TEACHER_APPLICATION_SETTINGS_QUERY_KEY = 'organization-application-settings';
+export const TEACHER_APPLICATION_SETTINGS_QUERY_KEY =
+  'organization-application-settings';
 
 export function useTeacherApplicationSettingsQuery(organizationId?: string) {
   return useQuery({
@@ -10,7 +11,9 @@ export function useTeacherApplicationSettingsQuery(organizationId?: string) {
       if (!organizationId) {
         throw new Error('Missing organization id');
       }
-      return organizationRepository.getApplicationSettings(organizationId);
+      return organizationRepository.getTeacherApplicationSettings(
+        organizationId,
+      );
     },
     enabled: Boolean(organizationId),
   });

@@ -1,174 +1,157 @@
 import { apiClient } from '@/shared/api';
 import type {
+  ApproveApplicationDto,
+  ChangeMemberRoleDto,
   CreateOrganizationDto,
   CreateOrganizationRoleDto,
+  OrgAnalyticsResponseDto,
+  OrganizationMemberDto,
+  OrganizationPermissionResponseDto,
+  OrganizationPublicProfileDto,
+  OrganizationRoleResponseDto,
+  RejectApplicationDto,
+  SendInvitationDto,
+  TeacherApplicationDto,
+  TeacherApplicationSettingsDto,
   UpdateOrganizationDto,
   UpdateOrganizationRoleDto,
-  SendInvitationDto,
-  ChangeMemberRoleDto,
-  OrgAnalyticsResponseDto,
-  MarketplaceOrganizationDto,
-  MarketplaceOrganizationDetailDto,
-  MyTeacherApplicationDto,
+  UpdateTeacherApplicationSettingsDto,
 } from '@/shared/api/generated';
-import type {
-  OrganizationPublicProfileRecord,
-  OrganizationRoleRecord,
-  ApplyToOrganizationInput,
-  ApproveTeacherApplicationInput,
-  RejectTeacherApplicationInput,
-  TeacherApplicationRecord,
-  TeacherApplicationSettings,
-  TeacherApplicationStatus,
-  MarketplaceSubjectItem,
-  MarketplaceTeacherProfile,
-  UpdateOrganizationProfilePayload,
-  UpdateMarketplaceApplicationSettingsPayload,
-} from '@/shared/domain';
 
 export const organizationApi = {
-  create: (body: CreateOrganizationDto) =>
-    apiClient.post('/organizations', body).then(() => undefined),
-
-  getBySlug: (slug: string) =>
+  createOrganization: (payload: CreateOrganizationDto) =>
     apiClient
-      .get<OrganizationPublicProfileRecord | null>(
-        `/organizations/${encodeURIComponent(slug)}`,
-      )
-      .then((response) => response.data ?? null),
+      .post<{ organizationId: string }>('/organizations', payload)
+      .then((r) => r.data),
 
-  updateProfile: (organizationId: string, body: UpdateOrganizationProfilePayload) =>
-    apiClient.patch(`/organizations/${organizationId}`, body).then(() => undefined),
-
-  listMarketplace: () =>
+  switchOrganization: (organizationId: string) =>
     apiClient
-      .get<MarketplaceOrganizationDto[]>('/marketplace/organizations')
-      .then((response) => response.data),
-
-  getMarketplaceOrganizationDetail: (slugOrId: string) =>
-    apiClient
-      .get<MarketplaceOrganizationDetailDto>(
-        `/marketplace/organizations/${encodeURIComponent(slugOrId)}`,
-      )
-      .then((response) => response.data),
-
-  listMyApplications: () =>
-    apiClient
-      .get<MyTeacherApplicationDto[]>('/marketplace/my-applications')
-      .then((response) => response.data),
-
-  listMarketplaceOrganizationSubjects: (organizationId: string) =>
-    apiClient
-      .get<MarketplaceSubjectItem[]>(`/marketplace/organizations/${organizationId}/subjects`)
-      .then((response) => response.data),
-
-  getMarketplaceTeacherProfile: (userId: string) =>
-    apiClient
-      .get<MarketplaceTeacherProfile>(
-        `/marketplace/teachers/${encodeURIComponent(userId)}`,
-      )
-      .then((response) => response.data),
-
-  apply: (organizationId: string, input?: ApplyToOrganizationInput) =>
-    apiClient
-      .post(`/organizations/${organizationId}/applications`, {
-        appliedSubjects: input?.appliedSubjects ?? [],
-        coverLetter: input?.coverLetter ?? null,
-        qualifications: input?.qualifications ?? null,
-      })
+      .post<void>(`/organizations/active/${organizationId}`)
       .then(() => undefined),
 
-  listApplications: (organizationId: string, status?: TeacherApplicationStatus) =>
+  getPublicProfileBySlug: (slug: string) =>
     apiClient
-      .get<TeacherApplicationRecord[]>(`/organizations/${organizationId}/applications`, {
-        params: status ? { status } : undefined,
-      })
-      .then((response) => response.data),
+      .get<OrganizationPublicProfileDto>(
+        `/organizations/${encodeURIComponent(slug)}`,
+      )
+      .then((r) => r.data),
+
+  updateProfile: (organizationId: string, payload: UpdateOrganizationDto) =>
+    apiClient
+      .patch<void>(`/organizations/${organizationId}`, payload)
+      .then(() => undefined),
 
   getApplicationSettings: (organizationId: string) =>
     apiClient
-      .get<TeacherApplicationSettings>(`/organizations/${organizationId}/applications/settings`)
-      .then((response) => response.data),
+      .get<TeacherApplicationSettingsDto>(
+        `/organizations/${organizationId}/applications/settings`,
+      )
+      .then((r) => r.data),
 
   updateApplicationSettings: (
     organizationId: string,
-    body: UpdateMarketplaceApplicationSettingsPayload,
+    payload: UpdateTeacherApplicationSettingsDto,
   ) =>
     apiClient
-      .patch<TeacherApplicationSettings>(
+      .patch<TeacherApplicationSettingsDto>(
         `/organizations/${organizationId}/applications/settings`,
-        body,
+        payload,
       )
-      .then((response) => response.data),
+      .then((r) => r.data),
+
+  listApplications: (organizationId: string, status?: string) =>
+    apiClient
+      .get<TeacherApplicationDto[]>(
+        `/organizations/${organizationId}/applications`,
+        { params: status ? { status } : undefined },
+      )
+      .then((r) => r.data),
 
   approveApplication: (
     organizationId: string,
     applicationId: string,
-    body?: ApproveTeacherApplicationInput,
+    payload?: ApproveApplicationDto,
   ) =>
     apiClient
-      .post(`/organizations/${organizationId}/applications/${applicationId}/approve`, body ?? {})
-      .then((response) => response.data),
+      .post<void>(
+        `/organizations/${organizationId}/applications/${applicationId}/approve`,
+        payload ?? {},
+      )
+      .then(() => undefined),
 
   rejectApplication: (
     organizationId: string,
     applicationId: string,
-    body?: RejectTeacherApplicationInput,
+    payload?: RejectApplicationDto,
   ) =>
     apiClient
-      .post(`/organizations/${organizationId}/applications/${applicationId}/reject`, body ?? {})
-      .then((response) => response.data),
-
-  selectActive: (organizationId: string) =>
-    apiClient.post(`/organizations/active/${organizationId}`).then(() => undefined),
-
-  listRoles: (organizationId: string) =>
-    apiClient
-      .get<OrganizationRoleRecord[]>(`/organizations/${organizationId}/roles`)
-      .then((response) => response.data),
-
-  listPermissions: (organizationId: string) =>
-    apiClient
-      .get<unknown[]>(`/organizations/${organizationId}/permissions`)
-      .then((response) => response.data),
-
-  provisionRoles: (organizationId: string) =>
-    apiClient.post(`/organizations/${organizationId}/roles/provision`).then(() => undefined),
-
-  createRole: (organizationId: string, body: CreateOrganizationRoleDto) =>
-    apiClient.post(`/organizations/${organizationId}/roles`, body).then(() => undefined),
-
-  updateRole: (organizationId: string, roleId: string, body: UpdateOrganizationRoleDto) =>
-    apiClient.patch(`/organizations/${organizationId}/roles/${roleId}`, body).then(() => undefined),
+      .post<void>(
+        `/organizations/${organizationId}/applications/${applicationId}/reject`,
+        payload ?? {},
+      )
+      .then(() => undefined),
 
   listMembers: (organizationId: string) =>
     apiClient
-      .get<unknown[]>(`/organizations/${organizationId}/members`)
-      .then((response) => response.data),
+      .get<OrganizationMemberDto[]>(
+        `/organizations/${organizationId}/members`,
+      )
+      .then((r) => r.data),
 
-  inviteMember: (organizationId: string, body: SendInvitationDto) =>
+  inviteMember: (organizationId: string, payload: SendInvitationDto) =>
     apiClient
-      .post(`/organizations/${organizationId}/invitations`, body)
-      .then((response) => response.data),
+      .post<unknown>(`/organizations/${organizationId}/invitations`, payload)
+      .then((r) => r.data),
 
   changeMemberRole: (
     organizationId: string,
     userId: string,
-    body: ChangeMemberRoleDto,
+    payload: ChangeMemberRoleDto,
   ) =>
     apiClient
-      .patch(`/organizations/${organizationId}/members/${userId}/role`, body)
-      .then((response) => response.data),
+      .patch<unknown>(
+        `/organizations/${organizationId}/members/${userId}/role`,
+        payload,
+      )
+      .then((r) => r.data),
 
   suspendMember: (organizationId: string, userId: string) =>
     apiClient
-      .post(`/organizations/${organizationId}/members/${userId}/suspend`, {})
-      .then((response) => response.data),
+      .delete<unknown>(`/organizations/${organizationId}/members/${userId}`)
+      .then((r) => r.data),
 
-  getAnalytics: (organizationId: string, date?: string) =>
+  listPermissions: (organizationId: string) =>
+    apiClient
+      .get<OrganizationPermissionResponseDto[]>(
+        `/organizations/${organizationId}/permissions`,
+      )
+      .then((r) => r.data),
+
+  listRoles: (organizationId: string) =>
+    apiClient
+      .get<OrganizationRoleResponseDto[]>(
+        `/organizations/${organizationId}/roles`,
+      )
+      .then((r) => r.data),
+
+  createRole: (organizationId: string, payload: CreateOrganizationRoleDto) =>
+    apiClient
+      .post<void>(`/organizations/${organizationId}/roles`, payload)
+      .then(() => undefined),
+
+  updateRole: (
+    organizationId: string,
+    roleId: string,
+    payload: UpdateOrganizationRoleDto,
+  ) =>
+    apiClient
+      .patch<void>(`/organizations/${organizationId}/roles/${roleId}`, payload)
+      .then(() => undefined),
+
+  getAnalytics: (organizationId: string, snapshotDate?: string) =>
     apiClient
       .get<OrgAnalyticsResponseDto>(`/orgs/${organizationId}/analytics`, {
-        params: date ? { date } : undefined,
+        params: snapshotDate ? { snapshotDate } : undefined,
       })
-      .then((response) => response.data),
+      .then((r) => r.data),
 };

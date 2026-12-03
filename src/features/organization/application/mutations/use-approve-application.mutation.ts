@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ApproveTeacherApplicationInput } from '@/shared/domain';
-import { organizationRepository } from '../../infrastructure/repository/organization.repository';
-import { TEACHER_APPLICATIONS_QUERY_KEY } from '../queries/use-teacher-applications.query';
+import type { ApproveApplicationDto } from '@/shared/api/generated';
+import { organizationRepository } from '../../infrastructure';
 import { ORGANIZATION_MEMBERS_QUERY_KEY } from '../queries/use-organization-members.query';
+import { TEACHER_APPLICATIONS_QUERY_KEY } from '../queries/use-teacher-applications.query';
 
 export function useApproveApplicationMutation(organizationId?: string) {
   const queryClient = useQueryClient();
@@ -13,16 +13,20 @@ export function useApproveApplicationMutation(organizationId?: string) {
       input,
     }: {
       applicationId: string;
-      input?: ApproveTeacherApplicationInput;
+      input?: ApproveApplicationDto;
     }) => {
       if (!organizationId) throw new Error('Missing active organization');
-      return organizationRepository.approveApplication(organizationId, applicationId, input);
+      return organizationRepository.approveApplication(
+        organizationId,
+        applicationId,
+        input,
+      );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: [TEACHER_APPLICATIONS_QUERY_KEY, organizationId],
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: [ORGANIZATION_MEMBERS_QUERY_KEY, organizationId],
       });
     },

@@ -24,11 +24,11 @@ export interface IOrganizationRepository {
     payload: CreateOrganizationDto,
   ): Promise<{ organizationId: string }>;
   switchOrganization(organizationId: string): Promise<void>;
-  getPublicProfile(organizationId: string): Promise<OrganizationPublicProfile>;
+  getPublicProfileBySlug(slug: string): Promise<OrganizationPublicProfile>;
   updateOrganizationProfile(
     organizationId: string,
     payload: UpdateOrganizationDto,
-  ): Promise<OrganizationPublicProfile>;
+  ): Promise<void>;
   getTeacherApplicationSettings(
     organizationId: string,
   ): Promise<TeacherApplicationSettings>;
@@ -43,13 +43,13 @@ export interface IOrganizationRepository {
   approveApplication(
     organizationId: string,
     applicationId: string,
-    payload: ApproveApplicationDto,
-  ): Promise<TeacherApplicationRecord>;
+    payload?: ApproveApplicationDto,
+  ): Promise<void>;
   rejectApplication(
     organizationId: string,
     applicationId: string,
-    payload: RejectApplicationDto,
-  ): Promise<TeacherApplicationRecord>;
+    payload?: RejectApplicationDto,
+  ): Promise<void>;
   listMembers(organizationId: string): Promise<OrganizationMemberRecord[]>;
   inviteMember(
     organizationId: string,
@@ -61,7 +61,6 @@ export interface IOrganizationRepository {
     payload: ChangeMemberRoleDto,
   ): Promise<unknown>;
   suspendMember(organizationId: string, memberId: string): Promise<unknown>;
-  activateMember(organizationId: string, memberId: string): Promise<unknown>;
   listPermissions(
     organizationId: string,
   ): Promise<OrganizationPermissionItem[]>;
@@ -69,13 +68,12 @@ export interface IOrganizationRepository {
   createRole(
     organizationId: string,
     payload: CreateOrganizationRoleDto,
-  ): Promise<OrganizationRoleDefinition>;
+  ): Promise<void>;
   updateRole(
     organizationId: string,
     roleId: string,
     payload: UpdateOrganizationRoleDto,
-  ): Promise<OrganizationRoleDefinition>;
-  deleteRole(organizationId: string, roleId: string): Promise<void>;
+  ): Promise<void>;
   getAnalytics(
     organizationId: string,
     snapshotDate?: string,
