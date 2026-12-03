@@ -1,43 +1,79 @@
 import { useForm } from "@tanstack/react-form";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { UiContextSnapshotDto } from "@/shared/api/generated";
-import type { CommandMode, ContextAttachment } from "@/shared/domain";
+import {
+  ArrowUpIcon,
+  MicIcon,
+  SquareIcon,
+} from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
+import { cn } from "cn";
+import type {
+  AiAttachmentDto,
+  UiContextSnapshotDto,
+} from "@/shared/api/generated";
+import { VoiceVisualizer } from "@/shared/composites/ai";
+import type { AiEffortLevel, ContextAttachment } from "@/shared/domain";
 import { useVoiceDictation } from "@/shared/hooks";
-import { TooltipProvider } from "@/shared/ui/tooltip";
-import { ComposerContextChips } from "./composer-context-chips";
-import { ComposerContextPicker } from "./composer-context-picker";
-import { ComposerLeftActions } from "./composer-left-actions";
-import { ComposerRightActions } from "./composer-right-actions";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/shared/ui/input-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/shared/ui/tooltip";
+import type { ComposerContextUsage } from "../../../application";
+import { ComposerAttachMenu } from "./composer-attach-menu";
+import { ComposerAttachmentsBar } from "./composer-attachments-bar";
+import { ComposerContextMeter } from "./composer-context-meter";
+import { ComposerEffortMenu } from "./composer-effort-menu";
+import {
+  readFilesToAttachments,
+  type ComposerFileAttachment,
+} from "./composer-types";
 
 interface CommandCenterComposerProps {
   orgId?: string;
   uiContext: UiContextSnapshotDto;
-  mode: CommandMode;
+  effort: AiEffortLevel;
   selectedContexts: ContextAttachment[];
+  contextUsage: ComposerContextUsage;
   isGenerating?: boolean;
   prefillPrompt?: { id: number; text: string } | null;
-  onModeChange: (mode: CommandMode) => void;
+  onEffortChange: (effort: AiEffortLevel) => void;
   onToggleContext: (ctx: ContextAttachment) => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, attachments?: AiAttachmentDto[]) => void;
   onStop?: () => void;
   onNoticeError: (message: string | null) => void;
 }
 
+/** Command Center prompt composer built on shadcn InputGroup primitives. */
 export function CommandCenterComposer({
   orgId,
   uiContext,
-  mode,
+  effort,
   selectedContexts,
+  contextUsage,
   isGenerating = false,
   prefillPrompt,
-  onModeChange,
+  onEffortChange,
   onToggleContext,
   onSend,
   onStop,
   onNoticeError,
 }: CommandCenterComposerProps) {
-  const [showContextPicker, setShowContextPicker] = useState(false);
+  const [files, setFiles] = useState<ComposerFileAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const draftBeforeDictationRef = useRef("");
 
   const {
@@ -52,8 +88,23 @@ export function CommandCenterComposer({
     onSubmit: ({ value, formApi }) => {
       const trimmed = value.prompt.trim();
       if (!trimmed || isGenerating) return;
+      const payloadAttachments: AiAttachmentDto[] = files.map(
+        ({ name, mimeType, sizeBytes, textContent }) => ({
+          name,
+          ...(mimeType ? { mimeType } : {}),
+          ...(sizeBytes !== undefined ? { sizeBytes } : {}),
+          ...(textContent ? { textContent } : {}),
+        }),
+      );
       formApi.reset();
-      onSend(trimmed);
+      setFiles([]);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+      }
+      onSend(
+        trimmed,
+        payloadAttachments.length > 0 ? payloadAttachments : undefined,
+      );
     },
   });
 
@@ -71,6 +122,14 @@ export function CommandCenterComposer({
     if (isVoiceActive) {
       textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
     }
+  };
+
+  const handleAttachFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const nextAttachments = await readFilesToAttachments(fileList);
+    setFiles((prev) => [...prev, ...nextAttachments]);
+    event.target.value = "";
   };
 
   const handleToggleVoice = async () => {
@@ -122,73 +181,138 @@ export function CommandCenterComposer({
               e.preventDefault();
               void form.handleSubmit();
             }}
-            className="relative rounded-2xl border border-border/70 bg-card/75 dark:bg-[#18181b]/95 shadow-sm backdrop-blur-md transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 overflow-hidden"
           >
-            {showContextPicker && (
-              <ComposerContextPicker
-                selectedContexts={selectedContexts}
-                onToggleContext={onToggleContext}
-                onClose={() => setShowContextPicker(false)}
-              />
-            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => void handleAttachFiles(e)}
+            />
 
-            {!showContextPicker && (
-              <ComposerContextChips
+            <InputGroup className="h-auto rounded-2xl bg-card/85 dark:bg-[#18181b]/95 shadow-sm backdrop-blur-md">
+              <ComposerAttachmentsBar
+                files={files}
                 selectedContexts={selectedContexts}
+                onRemoveFile={(fileId) =>
+                  setFiles((prev) => prev.filter((item) => item.id !== fileId))
+                }
                 onRemoveContext={onToggleContext}
               />
-            )}
 
-            <div className="flex items-end gap-1.5 px-2 py-1.5">
-              <ComposerLeftActions
-                mode={mode}
-                showContextPicker={showContextPicker}
-                selectedContextCount={selectedContexts.length}
-                onToggleContextPicker={() =>
-                  setShowContextPicker((prev) => !prev)
-                }
-                onModeChange={onModeChange}
-              />
-
-              <div className="flex-1 min-w-0 flex items-center">
-                <form.Field name="prompt">
-                  {(field) => (
-                    <textarea
-                      ref={textareaRef}
-                      rows={1}
-                      name={field.name}
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => {
-                        field.handleChange(e.target.value);
-                        resizeTextarea();
-                      }}
-                      onKeyDown={handleKeyDown}
-                      aria-label="Prompt or instruction for Eduvia AI"
-                      placeholder={
-                        mode === "orchestrate"
-                          ? "Instruct Eduvia AI to orchestrate actions..."
-                          : "Work with Eduvia AI..."
-                      }
-                      className="w-full resize-none overflow-y-auto bg-transparent py-1.5 px-1.5 text-sm text-foreground placeholder:text-muted-foreground/60 placeholder:text-sm focus:outline-none min-h-8 max-h-56 leading-5 scrollbar-thin"
-                    />
-                  )}
-                </form.Field>
-              </div>
-
-              <form.Subscribe selector={(state) => state.values.prompt}>
-                {(prompt) => (
-                  <ComposerRightActions
-                    hasDraft={prompt.trim().length > 0}
-                    isVoiceActive={isVoiceActive}
-                    audioLevels={audioLevels}
-                    isGenerating={isGenerating}
-                    onStop={onStop}
-                    onToggleVoice={() => void handleToggleVoice()}
+              <form.Field name="prompt">
+                {(field) => (
+                  <InputGroupTextarea
+                    ref={textareaRef}
+                    rows={1}
+                    name={field.name}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => {
+                      field.handleChange(e.target.value);
+                      resizeTextarea();
+                    }}
+                    onKeyDown={handleKeyDown}
+                    aria-label="Prompt or instruction for Eduvia AI"
+                    placeholder="Ask or instruct Eduvia AI..."
+                    className="min-h-10 max-h-56 px-3.5 pt-3 pb-1 text-sm leading-5 scrollbar-thin"
                   />
                 )}
-              </form.Subscribe>
-            </div>
+              </form.Field>
+
+              <InputGroupAddon
+                align="block-end"
+                className="w-full gap-1 px-2.5 pb-2 pt-1"
+              >
+                <ComposerAttachMenu
+                  orgId={orgId}
+                  selectedContexts={selectedContexts}
+                  onPickFiles={() => fileInputRef.current?.click()}
+                  onToggleContext={onToggleContext}
+                />
+
+                <ComposerEffortMenu
+                  effort={effort}
+                  onEffortChange={onEffortChange}
+                />
+
+                <div className="ml-auto flex items-center gap-1">
+                  <ComposerContextMeter usage={contextUsage} />
+
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <InputGroupButton
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => void handleToggleVoice()}
+                          aria-pressed={isVoiceActive}
+                          aria-label={
+                            isVoiceActive
+                              ? "Stop voice dictation"
+                              : "Start voice dictation"
+                          }
+                          className={cn(
+                            "rounded-full",
+                            isVoiceActive &&
+                              "text-emerald-500 bg-emerald-500/10",
+                          )}
+                        />
+                      }
+                    >
+                      {isVoiceActive ? (
+                        <VoiceVisualizer levels={audioLevels} />
+                      ) : (
+                        <MicIcon className="size-4" />
+                      )}
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      {isVoiceActive
+                        ? "Stop voice dictation"
+                        : "Voice dictation"}
+                    </TooltipContent>
+                  </Tooltip>
+
+                  {isGenerating ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <InputGroupButton
+                            type="button"
+                            variant="default"
+                            size="icon-xs"
+                            onClick={onStop}
+                            aria-label="Stop response"
+                            className="rounded-full bg-foreground text-background hover:bg-foreground/90"
+                          />
+                        }
+                      >
+                        <SquareIcon className="size-3.5 fill-current" />
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs">
+                        Stop response
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <form.Subscribe selector={(state) => state.values.prompt}>
+                      {(prompt) => (
+                        <InputGroupButton
+                          type="submit"
+                          variant="default"
+                          size="icon-xs"
+                          disabled={prompt.trim().length === 0}
+                          aria-label="Send message"
+                          className="rounded-full"
+                        >
+                          <ArrowUpIcon className="size-4" />
+                        </InputGroupButton>
+                      )}
+                    </form.Subscribe>
+                  )}
+                </div>
+              </InputGroupAddon>
+            </InputGroup>
           </form>
         </div>
       </div>

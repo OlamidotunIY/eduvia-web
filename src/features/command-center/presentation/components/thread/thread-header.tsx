@@ -3,8 +3,8 @@ import {
   MoreHorizontal,
   Share2,
   Sparkles,
-  Zap,
 } from "lucide-react";
+import { TokenUsagePopover } from "@/shared/composites/ai";
 import type { AiConversation } from "@/shared/domain";
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 
 interface ThreadHeaderProps {
   thread: AiConversation | null;
@@ -40,12 +41,9 @@ export function ThreadHeader({ thread, onNewSession }: ThreadHeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 sm:gap-1.5">
-        {thread?.isOrchestrateMode() && (
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-500">
-            <Zap className="size-2.5 fill-amber-500/30" />
-            <span>Full access</span>
-          </span>
-        )}
+        <TooltipProvider delay={250}>
+          <TokenUsagePopover tooltipSide="bottom" />
+        </TooltipProvider>
 
         <button
           type="button"

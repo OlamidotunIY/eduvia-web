@@ -14,7 +14,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { QuotaMeter } from "./quota-meter";
 
-export function TokenUsagePopover() {
+export interface TokenUsagePopoverProps {
+  tooltipSide?: "top" | "bottom";
+}
+
+export function TokenUsagePopover({
+  tooltipSide = "top",
+}: TokenUsagePopoverProps = {}) {
   const currentUser = sessionStore((s) => s.currentUser);
   const orgId = currentUser?.activeOrganization?.id;
   const activePlan = currentUser?.activePlan;
@@ -54,7 +60,7 @@ export function TokenUsagePopover() {
             </PopoverTrigger>
           }
         />
-        <TooltipContent side="top" className="max-w-60 text-xs">
+        <TooltipContent side={tooltipSide} className="max-w-60 text-xs">
           {quota && remaining !== undefined
             ? `Token usage (${remaining.toLocaleString()} tokens remaining)`
             : "View AI token usage & monthly quota"}

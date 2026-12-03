@@ -112,13 +112,16 @@ export function CommandCenterPage() {
         <CommandCenterComposer
           orgId={session.orgId}
           uiContext={session.uiContext}
-          mode={session.mode}
+          effort={session.effort}
           selectedContexts={session.selectedContexts}
+          contextUsage={session.contextUsage}
           isGenerating={session.isSending}
           prefillPrompt={prefillPrompt}
-          onModeChange={session.handleModeChange}
+          onEffortChange={session.setEffort}
           onToggleContext={session.handleToggleContext}
-          onSend={(text) => void session.sendPrompt(text)}
+          onSend={(text, attachments) =>
+            void session.sendPrompt(text, { attachments })
+          }
           onStop={session.handleStopGeneration}
           onNoticeError={session.setNoticeBanner}
         />

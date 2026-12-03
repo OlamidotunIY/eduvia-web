@@ -1,11 +1,10 @@
-import type { CommandMode, EduviaRole } from "@/shared/domain";
+import type { EduviaRole } from "@/shared/domain";
 
 export interface QuickCommandPrompt {
   id: string;
   title: string;
   description: string;
   prompt: string;
-  mode: CommandMode;
   roles?: EduviaRole[];
 }
 
@@ -17,7 +16,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Build a 45-minute pacing plan, select 5 graduated problems, and attach them to the Learning Board.",
     prompt:
       "Prepare Thursday's SS2A Quadratics lesson: create a 45-minute plan, pull 5 medium-difficulty practice problems from the bank, and queue them for the Learning Board.",
-    mode: "orchestrate",
     roles: ["teacher", "admin"],
   },
   {
@@ -27,7 +25,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Scan completed sessions, flag repeated mastery gaps, and prepare short parent check-in notes.",
     prompt:
       "Scan this week's Lesson Reports across my classrooms, highlight students needing follow-up, and draft short parent notes ready for review.",
-    mode: "orchestrate",
     roles: ["teacher", "admin"],
   },
   {
@@ -37,7 +34,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Discuss visual board cues and common sign-flip traps before going live with students.",
     prompt:
       "Give me three intuitive ways to explain completing the square on the Learning Board, plus common algebra traps to watch out for.",
-    mode: "discuss",
     roles: ["teacher", "student", "admin"],
   },
   {
@@ -47,7 +43,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Check question distribution, flag overlapping stems, and generate 3 missing synthesis problems.",
     prompt:
       "Audit the Midterm Practice Bank for difficulty balance, flag near-duplicate algebra questions, and draft 3 replacement synthesis items.",
-    mode: "orchestrate",
     roles: ["teacher", "admin"],
   },
   {
@@ -57,7 +52,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Review completed classwork, upcoming assessments, and two 15-minute focus areas.",
     prompt:
       "Give me a clear breakdown of this week's completed lessons, upcoming assessments, and two focused 15-minute practice topics for home.",
-    mode: "discuss",
     roles: ["parent"],
   },
   {
@@ -67,7 +61,6 @@ const QUICK_PROMPTS: QuickCommandPrompt[] = [
       "Turn recent quiz mistakes into a 3-step practice walkthrough with worked examples.",
     prompt:
       "Orchestrate a 25-minute quadratics revision session based on my recent quiz mistakes and walk me through one example step by step.",
-    mode: "orchestrate",
     roles: ["student"],
   },
 ];
