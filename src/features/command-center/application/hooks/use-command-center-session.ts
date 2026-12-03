@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import type { AiAttachmentDto } from "@/shared/api/generated";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import {
   AiConversation,
   AiMessage,
   type AiCitation,
+  type AiEffortLevel,
   type AiInterruptItem,
   type AiTurnUsage,
-  type CommandMode,
   type ContextAttachment,
   type ToolStepProgress,
 } from "@/shared/domain";
@@ -24,7 +25,43 @@ import {
   useArchiveAiConversationMutation,
   useCreateAiConversationMutation,
 } from "../mutations";
-import { useAiConversationsQuery, useAiEntitlementsQuery } from "../queries";
+import { useAiConversationsQuery } from "../queries";
+
+export interface ComposerContextUsage {
+  used: number;
+  limit: number;
+  input: number;
+  output: number;
+  reasoning: number;
+}
+
+function parseTurnUsage(raw: unknown): AiTurnUsage | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  return {
+    inputTokens:
+      typeof r.input_tokens === "number"
+        ? r.input_tokens
+        : typeof r.prompt_tokens === "number"
+          ? r.prompt_tokens
+          : undefined,
+    outputTokens:
+      typeof r.output_tokens === "number"
+        ? r.output_tokens
+        : typeof r.completion_tokens === "number"
+          ? r.completion_tokens
+          : undefined,
+    reasoningTokens:
+      typeof r.reasoning_tokens === "number" ? r.reasoning_tokens : undefined,
+    totalTokens: typeof r.total_tokens === "number" ? r.total_tokens : undefined,
+    contextLimit:
+      typeof r.context_limit === "number"
+        ? r.context_limit
+        : typeof r.contextLimit === "number"
+          ? r.contextLimit
+          : undefined,
+  };
+}
 
 export function useCommandCenterSession() {
   const currentUser = sessionStore((state) => state.currentUser);
@@ -58,7 +95,7 @@ export function useCommandCenterSession() {
   );
 
   const [isLoadingThread, setIsLoadingThread] = useState(false);
-  const [mode, setMode] = useState<CommandMode>("discuss");
+  const [effort, setEffort] = useState<AiEffortLevel>("medium");
   const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
     [],
   );
@@ -69,16 +106,12 @@ export function useCommandCenterSession() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const sendingThreadIdRef = useRef<string | null>(null);
 
-  const entitlementsQuery = useAiEntitlementsQuery(orgId);
   const conversationsQuery = useAiConversationsQuery(orgId, {
     limit: 30,
     offset: 0,
   });
   const createConversationMutation = useCreateAiConversationMutation(orgId);
   const archiveConversationMutation = useArchiveAiConversationMutation(orgId);
-
-  const canUseOrchestration = entitlementsQuery.data?.canUseOrchestration ?? false;
-  const effectiveMode: CommandMode = canUseOrchestration ? mode : "discuss";
 
   useEffect(() => {
     const items = conversationsQuery.data?.items;
@@ -112,6 +145,32 @@ export function useCommandCenterSession() {
     [selectedThreadId, threads],
   );
 
+  const contextUsage = useMemo<ComposerContextUsage>(() => {
+    const messages = activeThread?.messages ?? [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const u = messages[i]?.usage;
+      if (u) {
+        const input = u.inputTokens ?? 0;
+        const output = u.outputTokens ?? 0;
+        const reasoning = u.reasoningTokens ?? 0;
+        return {
+          input,
+          output,
+          reasoning,
+          used: u.totalTokens ?? input + output + reasoning,
+          limit: u.contextLimit ?? 128_000,
+        };
+      }
+    }
+    return {
+      input: 0,
+      output: 0,
+      reasoning: 0,
+      used: 0,
+      limit: 128_000,
+    };
+  }, [activeThread?.messages]);
+
   const loadThreadDetail = useCallback(
     async (threadId: string) => {
       if (!orgId) return;
@@ -135,12 +194,9 @@ export function useCommandCenterSession() {
             idx === rawMessages.length - 1 &&
             !isThreadCurrentlySending;
 
-          return msg.withPatch({
-            mode: effectiveMode,
-            ...(isTrailingUnansweredPrompt
-              ? { sendError: "Failed to send" }
-              : {}),
-          });
+          return isTrailingUnansweredPrompt
+            ? msg.withPatch({ sendError: "Failed to send" })
+            : msg;
         });
 
         setThreads((prev) => {
@@ -158,7 +214,6 @@ export function useCommandCenterSession() {
           }
           return [
             detail.withPatch({
-              kind: effectiveMode,
               messages: mappedMessages,
             }),
             ...prev,
@@ -180,7 +235,7 @@ export function useCommandCenterSession() {
         setIsLoadingThread(false);
       }
     },
-    [conversationId, effectiveMode, navigate, orgId, setThreads],
+    [conversationId, navigate, orgId, setThreads],
   );
 
   useEffect(() => {
@@ -256,24 +311,10 @@ export function useCommandCenterSession() {
     [setThreads],
   );
 
-  const handleModeChange = useCallback(
-    (nextMode: CommandMode) => {
-      if (nextMode === "orchestrate" && !canUseOrchestration) {
-        setNoticeBanner(
-          "AI orchestration requires a paid subscription plan. On the Free plan you can ask general Eduvia questions using low-tier models.",
-        );
-        return;
-      }
-      setNoticeBanner(null);
-      setMode(nextMode);
-    },
-    [canUseOrchestration],
-  );
-
   const handleToggleContext = useCallback((ctx: ContextAttachment) => {
     setSelectedContexts((prev) =>
-      prev.some((c) => c.id === ctx.id)
-        ? prev.filter((c) => c.id !== ctx.id)
+      prev.some((c) => c.id === ctx.id && c.category === ctx.category)
+        ? prev.filter((c) => !(c.id === ctx.id && c.category === ctx.category))
         : [...prev, ctx],
     );
   }, []);
@@ -281,10 +322,20 @@ export function useCommandCenterSession() {
   const sendPrompt = useCallback(
     async (
       promptText: string,
-      options?: { retryMessageId?: string; retryClientMsgId?: string },
+      options?: {
+        effort?: AiEffortLevel;
+        contexts?: ContextAttachment[];
+        attachments?: AiAttachmentDto[];
+        retryMessageId?: string;
+        retryClientMsgId?: string;
+      },
     ) => {
       const trimmed = promptText.trim();
       if (!trimmed || !orgId || isSending) return;
+
+      const turnEffort = options?.effort ?? effort;
+      const turnContexts = options?.contexts ?? selectedContexts;
+      const turnAttachments = options?.attachments ?? [];
 
       setIsSending(true);
       setNoticeBanner(null);
@@ -309,8 +360,7 @@ export function useCommandCenterSession() {
           sendingThreadIdRef.current = created.id;
           const newThread = created.withPatch({
             title: created.title || title,
-            kind: effectiveMode,
-            contexts: selectedContexts,
+            contexts: turnContexts,
             isRunning: true,
           });
           skipNextUrlLoadRef.current = created.id;
@@ -327,7 +377,6 @@ export function useCommandCenterSession() {
           id: assistantMsgId,
           conversationId: targetThreadId,
           role: "assistant",
-          mode: effectiveMode,
           content: "",
           createdAt: nowIso,
           statusLabel: isRetry
@@ -359,10 +408,10 @@ export function useCommandCenterSession() {
                           id: activeUserMsgId,
                           conversationId: targetThreadId!,
                           role: "user",
-                          mode: effectiveMode,
                           content: trimmed,
                           createdAt: nowIso,
-                          contexts: selectedContexts,
+                          contexts: turnContexts,
+                          attachments: turnAttachments,
                         }),
                         assistantPlaceholder,
                       ],
@@ -400,11 +449,15 @@ export function useCommandCenterSession() {
           targetThreadId,
           {
             message: trimmed,
+            effort: turnEffort,
             uiContext,
+            ...(turnContexts.length > 0 ? { contexts: turnContexts } : {}),
+            ...(turnAttachments.length > 0
+              ? { attachments: turnAttachments }
+              : {}),
             metadata: {
               surface: "command_center",
-              mode: effectiveMode,
-              contexts: selectedContexts.map((c) => c.label),
+              effort: turnEffort,
             },
             ...(options?.retryMessageId
               ? { retryMessageId: options.retryMessageId }
@@ -637,34 +690,7 @@ export function useCommandCenterSession() {
                 })
                 .filter((c): c is AiCitation => c !== null);
 
-              const rawUsage =
-                evt.data.usage && typeof evt.data.usage === "object"
-                  ? (evt.data.usage as Record<string, unknown>)
-                  : undefined;
-              const usage: AiTurnUsage | undefined = rawUsage
-                ? {
-                    inputTokens:
-                      typeof rawUsage.input_tokens === "number"
-                        ? rawUsage.input_tokens
-                        : typeof rawUsage.prompt_tokens === "number"
-                          ? rawUsage.prompt_tokens
-                          : undefined,
-                    outputTokens:
-                      typeof rawUsage.output_tokens === "number"
-                        ? rawUsage.output_tokens
-                        : typeof rawUsage.completion_tokens === "number"
-                          ? rawUsage.completion_tokens
-                          : undefined,
-                    reasoningTokens:
-                      typeof rawUsage.reasoning_tokens === "number"
-                        ? rawUsage.reasoning_tokens
-                        : undefined,
-                    totalTokens:
-                      typeof rawUsage.total_tokens === "number"
-                        ? rawUsage.total_tokens
-                        : undefined,
-                  }
-                : undefined;
+              const usage = parseTurnUsage(evt.data.usage);
 
               updateAssistantMessage({
                 statusLabel: undefined,
@@ -784,7 +810,7 @@ export function useCommandCenterSession() {
     },
     [
       createConversationMutation,
-      effectiveMode,
+      effort,
       isSending,
       navigate,
       orgId,
@@ -833,6 +859,8 @@ export function useCommandCenterSession() {
   const handleRetryMessage = useCallback(
     (_threadId: string, failedMsg: AiMessage) => {
       void sendPrompt(failedMsg.content, {
+        contexts: failedMsg.contexts,
+        attachments: failedMsg.attachments,
         retryClientMsgId: failedMsg.id,
         ...(failedMsg.id && !failedMsg.id.startsWith("user-")
           ? { retryMessageId: failedMsg.id }
@@ -929,6 +957,7 @@ export function useCommandCenterSession() {
                 ),
               );
             } else if (evt.event === "done") {
+              const usage = parseTurnUsage(evt.data.usage);
               setThreads((prev) =>
                 prev.map((t) =>
                   t.id === threadId
@@ -939,6 +968,7 @@ export function useCommandCenterSession() {
                             ? m.withPatch({
                                 statusLabel: undefined,
                                 isStreaming: false,
+                                ...(usage ? { usage } : {}),
                                 interrupts: m.interrupts.map((item) =>
                                   item.interruptId === interruptId
                                     ? {
@@ -1020,8 +1050,10 @@ export function useCommandCenterSession() {
     threads,
     activeThread,
     isLoadingThread,
-    mode: effectiveMode,
+    effort,
+    setEffort,
     selectedContexts,
+    contextUsage,
     isSending,
     noticeBanner,
     setNoticeBanner,
@@ -1029,7 +1061,6 @@ export function useCommandCenterSession() {
     handleNewSession,
     handleDeleteThread,
     handleTogglePin,
-    handleModeChange,
     handleToggleContext,
     sendPrompt,
     handleStopGeneration,

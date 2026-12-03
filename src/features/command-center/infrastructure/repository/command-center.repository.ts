@@ -1,4 +1,5 @@
 import type {
+  AiAttachmentDto,
   CreateAiConversationRequestDto,
   RejectAiProposalRequestDto,
   ResumeTeacherAiTurnRequestDto,
@@ -19,6 +20,7 @@ import {
   type AiProposalListResult,
   type AiStreamEvent,
   type AiTurnUsage,
+  type ContextAttachment,
   type ICommandCenterRepository,
   type ToolStepProgress,
 } from "@/shared/domain";
@@ -252,6 +254,22 @@ export class CommandCenterRepository implements ICommandCenterRepository {
       metadata?.toolExecutionsSummary ?? metadata?.tool_executions_summary,
     );
 
+    const contexts = Array.isArray(metadata?.contexts)
+      ? (metadata.contexts as ContextAttachment[]).filter(
+          (c) =>
+            c &&
+            typeof c === "object" &&
+            typeof c.id === "string" &&
+            typeof c.label === "string" &&
+            typeof c.category === "string",
+        )
+      : [];
+    const attachments = Array.isArray(metadata?.attachments)
+      ? (metadata.attachments as AiAttachmentDto[]).filter(
+          (a) => a && typeof a === "object" && typeof a.name === "string",
+        )
+      : [];
+
     return new AiMessage({
       id: String(data.id ?? ""),
       conversationId: String(data.conversationId ?? ""),
@@ -262,6 +280,8 @@ export class CommandCenterRepository implements ICommandCenterRepository {
           ? data.inputMode
           : undefined,
       metadata,
+      contexts,
+      attachments,
       citations,
       usage,
       toolSteps,
@@ -336,15 +356,28 @@ export class CommandCenterRepository implements ICommandCenterRepository {
         : typeof rec.totalTokens === "number"
           ? rec.totalTokens
           : undefined;
+    const contextLimit =
+      typeof rec.context_limit === "number"
+        ? rec.context_limit
+        : typeof rec.contextLimit === "number"
+          ? rec.contextLimit
+          : undefined;
     if (
       inputTokens === undefined &&
       outputTokens === undefined &&
       reasoningTokens === undefined &&
-      totalTokens === undefined
+      totalTokens === undefined &&
+      contextLimit === undefined
     ) {
       return undefined;
     }
-    return { inputTokens, outputTokens, reasoningTokens, totalTokens };
+    return {
+      inputTokens,
+      outputTokens,
+      reasoningTokens,
+      totalTokens,
+      contextLimit,
+    };
   }
 
   private toToolSteps(raw: unknown): ToolStepProgress[] {

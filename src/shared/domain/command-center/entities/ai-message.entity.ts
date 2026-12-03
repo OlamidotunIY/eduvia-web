@@ -1,12 +1,15 @@
+import type {
+  AiAttachmentDto,
+  AiContextAttachmentDto,
+  SendTeacherAiMessageRequestDto,
+} from "@/shared/api/generated";
 import type { AiActionProposal } from "./ai-action-proposal.entity";
 
 export type CommandMode = "discuss" | "orchestrate";
 
-export interface ContextAttachment {
-  id: string;
-  label: string;
-  category: "classroom" | "curriculum" | "lesson" | "assessment" | "students";
-}
+export type ContextAttachment = AiContextAttachmentDto;
+
+export type AiEffortLevel = NonNullable<SendTeacherAiMessageRequestDto["effort"]>;
 
 export interface OrchestrationStep {
   id: string;
@@ -64,6 +67,7 @@ export interface AiTurnUsage {
   outputTokens?: number;
   reasoningTokens?: number;
   totalTokens?: number;
+  contextLimit?: number;
 }
 
 export interface AiDeepLinkAction {
@@ -97,6 +101,7 @@ export interface AiMessageProps {
   metadata?: AiMessageMetadata | null;
   createdAt: string;
   contexts?: ContextAttachment[];
+  attachments?: AiAttachmentDto[];
   orchestration?: OrchestrationPlan;
   spokenNote?: string;
   statusLabel?: string;
@@ -120,6 +125,7 @@ export class AiMessage {
   readonly metadata?: AiMessageMetadata | null;
   readonly createdAt: string;
   readonly contexts: ContextAttachment[];
+  readonly attachments: AiAttachmentDto[];
   readonly orchestration?: OrchestrationPlan;
   readonly spokenNote?: string;
   readonly statusLabel?: string;
@@ -142,6 +148,7 @@ export class AiMessage {
     this.metadata = props.metadata ?? null;
     this.createdAt = props.createdAt;
     this.contexts = props.contexts ?? [];
+    this.attachments = props.attachments ?? [];
     this.orchestration = props.orchestration;
     this.spokenNote = props.spokenNote;
     this.statusLabel = props.statusLabel;
@@ -213,6 +220,7 @@ export class AiMessage {
       metadata: this.metadata,
       createdAt: this.createdAt,
       contexts: this.contexts,
+      attachments: this.attachments,
       orchestration: this.orchestration,
       spokenNote: this.spokenNote,
       statusLabel: this.statusLabel,
