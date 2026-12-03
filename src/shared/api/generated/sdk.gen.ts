@@ -461,12 +461,16 @@ import type {
   TeacherAiListKnowledgeDocumentsResponses,
   TeacherAiRejectActionProposalData,
   TeacherAiRejectActionProposalResponses,
+  TeacherAiResumeConversationTurnData,
+  TeacherAiResumeConversationTurnResponses,
   TeacherAiSendMessageData,
   TeacherAiSendMessageResponses,
   TeacherAiSendVoiceMessageData,
   TeacherAiSendVoiceMessageResponses,
   TeacherAiStreamMessageData,
   TeacherAiStreamMessageResponses,
+  TeacherAiStreamResumeConversationTurnData,
+  TeacherAiStreamResumeConversationTurnResponses,
   TeacherAiUpsertDelegationPolicyData,
   TeacherAiUpsertDelegationPolicyResponses,
   TeacherAiUpsertPreferencesData,
@@ -4391,6 +4395,53 @@ export const teacherAiStreamMessage = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/organizations/{organizationId}/ai/conversations/{conversationId}/messages/stream",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const teacherAiResumeConversationTurn = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<TeacherAiResumeConversationTurnData, ThrowOnError>,
+): RequestResult<
+  TeacherAiResumeConversationTurnResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    TeacherAiResumeConversationTurnResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/organizations/{organizationId}/ai/conversations/{conversationId}/resume",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const teacherAiStreamResumeConversationTurn = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<TeacherAiStreamResumeConversationTurnData, ThrowOnError>,
+): RequestResult<
+  TeacherAiStreamResumeConversationTurnResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    TeacherAiStreamResumeConversationTurnResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/organizations/{organizationId}/ai/conversations/{conversationId}/resume/stream",
     ...options,
     headers: {
       "Content-Type": "application/json",

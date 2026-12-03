@@ -1522,10 +1522,37 @@ export type UiContextSnapshotDto = {
   };
 };
 
+export type AiContextAttachmentDto = {
+  id: string;
+  label: string;
+  category:
+    | "classroom"
+    | "lesson"
+    | "curriculum"
+    | "assessment"
+    | "question"
+    | "subject"
+    | "report"
+    | "student";
+  metadata?: {
+    [key: string]: unknown;
+  };
+};
+
+export type AiAttachmentDto = {
+  name: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  textContent?: string;
+};
+
 export type SendTeacherAiMessageRequestDto = {
   message: string;
   inputMode?: "text" | "voice";
+  effort?: "low" | "medium" | "high";
   uiContext?: UiContextSnapshotDto;
+  contexts?: Array<AiContextAttachmentDto>;
+  attachments?: Array<AiAttachmentDto>;
   metadata?: {
     [key: string]: unknown;
   };
@@ -1546,6 +1573,17 @@ export type SendTeacherVoiceTurnRequestDto = {
     [key: string]: unknown;
   };
   retryMessageId?: string;
+};
+
+export type ResumeTeacherAiTurnRequestDto = {
+  decision: "approve" | "edit" | "reject";
+  editedArguments?: {
+    [key: string]: unknown;
+  };
+  feedback?: string;
+  metadata?: {
+    [key: string]: unknown;
+  };
 };
 
 export type UpsertTeacherAiPreferenceRequestDto = {
@@ -5539,6 +5577,39 @@ export type TeacherAiStreamMessageData = {
 };
 
 export type TeacherAiStreamMessageResponses = {
+  201: unknown;
+};
+
+export type TeacherAiResumeConversationTurnData = {
+  body: ResumeTeacherAiTurnRequestDto;
+  path: {
+    organizationId: string;
+    conversationId: string;
+  };
+  query?: never;
+  url: "/organizations/{organizationId}/ai/conversations/{conversationId}/resume";
+};
+
+export type TeacherAiResumeConversationTurnResponses = {
+  201: {
+    [key: string]: unknown;
+  };
+};
+
+export type TeacherAiResumeConversationTurnResponse =
+  TeacherAiResumeConversationTurnResponses[keyof TeacherAiResumeConversationTurnResponses];
+
+export type TeacherAiStreamResumeConversationTurnData = {
+  body: ResumeTeacherAiTurnRequestDto;
+  path: {
+    organizationId: string;
+    conversationId: string;
+  };
+  query?: never;
+  url: "/organizations/{organizationId}/ai/conversations/{conversationId}/resume/stream";
+};
+
+export type TeacherAiStreamResumeConversationTurnResponses = {
   201: unknown;
 };
 
