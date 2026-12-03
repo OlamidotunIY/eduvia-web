@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Layers, RefreshCw, Search, Sparkles } from "lucide-react";
-import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
+import {
+  type PlatformSubjectTaxonomyItem,
+  usePlatformSubjectsTaxonomyQuery,
+} from "@/features/curriculum";
 import type { PlatformSubject } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -38,35 +41,45 @@ export function PlatformSubjectsCatalog({
     defaultValues: { query: "" },
   });
 
-  const topicCountBySubjectId = useMemo(() => {
-    const counts = new Map<string, number>();
+  const taxonomyBySubjectId = useMemo(() => {
+    const byId = new Map<string, PlatformSubjectTaxonomyItem>();
     for (const item of taxonomyQuery.data ?? []) {
-      counts.set(item.id, item.topics?.length ?? 0);
+      byId.set(item.id, item);
     }
-    return counts;
+    return byId;
   }, [taxonomyQuery.data]);
 
   const categoriesCount = useMemo(
-    () => new Set(subjects.map((subject) => subject.category)).size,
-    [subjects],
+    () =>
+      new Set(
+        subjects.map(
+          (subject) => taxonomyBySubjectId.get(subject.id)?.category ?? "General",
+        ),
+      ).size,
+    [subjects, taxonomyBySubjectId],
   );
 
   const featuredCount = useMemo(
-    () => subjects.filter((subject) => subject.featured).length,
-    [subjects],
+    () =>
+      subjects.filter((subject) =>
+        Boolean(taxonomyBySubjectId.get(subject.id)?.featured),
+      ).length,
+    [subjects, taxonomyBySubjectId],
   );
 
   const filteredSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return subjects;
-    return subjects.filter(
-      (subject) =>
+    return subjects.filter((subject) => {
+      const category = taxonomyBySubjectId.get(subject.id)?.category ?? "";
+      return (
         subject.name.toLowerCase().includes(q) ||
         subject.shortCode.toLowerCase().includes(q) ||
-        subject.category.toLowerCase().includes(q) ||
-        (subject.description?.toLowerCase().includes(q) ?? false),
-    );
-  }, [subjects, searchQuery]);
+        category.toLowerCase().includes(q) ||
+        (subject.description?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [subjects, searchQuery, taxonomyBySubjectId]);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-6 pb-12">
@@ -185,44 +198,51 @@ export function PlatformSubjectsCatalog({
                 </TableCell>
               </TableRow>
             ) : (
-              filteredSubjects.map((subject) => (
-                <TableRow key={subject.id}>
-                  <TableCell className="px-4 py-3 whitespace-normal">
-                    <div className="font-medium text-foreground">
-                      {subject.name}
-                    </div>
-                    {subject.description ? (
-                      <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground">
-                        {subject.description}
+              filteredSubjects.map((subject) => {
+                const taxonomy = taxonomyBySubjectId.get(subject.id);
+                const category = taxonomy?.category ?? "General";
+                const isFeatured = Boolean(taxonomy?.featured);
+                const topicsCount = taxonomy?.topics?.length ?? 0;
+
+                return (
+                  <TableRow key={subject.id}>
+                    <TableCell className="px-4 py-3 whitespace-normal">
+                      <div className="font-medium text-foreground">
+                        {subject.name}
                       </div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                    {subject.shortCode}
-                  </TableCell>
-                  <TableCell className="px-4 py-3">
-                    <Badge variant="secondary" className="font-normal">
-                      {subject.category}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                    {topicCountBySubjectId.get(subject.id) ?? 0}
-                  </TableCell>
-                  <TableCell className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                      >
-                        Active
-                      </Badge>
-                      {subject.featured ? (
-                        <Badge variant="secondary">Featured</Badge>
+                      {subject.description ? (
+                        <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground">
+                          {subject.description}
+                        </div>
                       ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+                    </TableCell>
+                    <TableCell className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      {subject.shortCode}
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
+                      <Badge variant="secondary" className="font-normal">
+                        {category}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-xs text-muted-foreground">
+                      {topicsCount}
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                        >
+                          Active
+                        </Badge>
+                        {isFeatured ? (
+                          <Badge variant="secondary">Featured</Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

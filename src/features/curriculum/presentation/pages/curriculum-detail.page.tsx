@@ -165,6 +165,14 @@ function findFirstLeafOrTopic(nodes: CurriculumTreeNode[]): {
 
 export function CurriculumDetailPage() {
   const { curriculumId } = useParams();
+  return <CurriculumDetailContent key={curriculumId} curriculumId={curriculumId} />;
+}
+
+function CurriculumDetailContent({
+  curriculumId,
+}: {
+  curriculumId: string | undefined;
+}) {
   const currentUser = sessionStore((state) => state.currentUser);
   const isPlatformAdmin = currentUser?.user.userType === "admin";
   const organizationId = currentUser?.activeOrganization?.id;
@@ -175,11 +183,6 @@ export function CurriculumDetailPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [copiedCode, setCopiedCode] = useState(false);
-
-  useEffect(() => {
-    setSelectedNodeId(null);
-    setExpandedIds(new Set());
-  }, [curriculumId]);
 
   const overviewQuery = useCurriculumOverviewQuery(
     isPlatformAdmin ? undefined : organizationId,

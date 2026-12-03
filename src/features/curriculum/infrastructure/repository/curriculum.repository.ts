@@ -6,6 +6,7 @@ import {
   type ICurriculumRepository,
   type OrganizationCurriculumOverview,
 } from "@/shared/domain";
+import type { CurriculumSearchResultDto } from "@/shared/api/generated";
 import { curriculumApi } from "../rest/curriculum.api";
 
 export class CurriculumRepository implements ICurriculumRepository {
@@ -144,8 +145,14 @@ export class CurriculumRepository implements ICurriculumRepository {
     query: string,
     curriculumId?: string,
   ): Promise<CurriculumSearchResult[]> {
-    const raw = (await curriculumApi.search(organizationId, query, curriculumId)) as any;
-    return Array.isArray(raw) ? raw.map((item: any) => this.toSearchResult(item)) : [];
+    const raw = (await curriculumApi.search(
+      organizationId,
+      query,
+      curriculumId,
+    )) as CurriculumSearchResultDto[];
+    return Array.isArray(raw)
+      ? raw.map((item) => this.toSearchResult(item))
+      : [];
   }
 
   async searchPlatform(
@@ -156,7 +163,7 @@ export class CurriculumRepository implements ICurriculumRepository {
     return Array.isArray(raw) ? raw.map((item) => this.toSearchResult(item)) : [];
   }
 
-  private toSearchResult(item: any): CurriculumSearchResult {
+  private toSearchResult(item: CurriculumSearchResultDto): CurriculumSearchResult {
     return {
       id: String(item.id),
       curriculumId: String(item.curriculumId),
