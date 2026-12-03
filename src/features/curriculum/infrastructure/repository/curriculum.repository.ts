@@ -58,6 +58,21 @@ export class CurriculumRepository implements ICurriculumRepository {
     };
   }
 
+  async listPlatformCurricula(
+    countryCode?: string,
+    isActive?: boolean,
+  ): Promise<CurriculumProfileSummary[]> {
+    const raw = await curriculumApi.listPlatformCurricula(countryCode, isActive);
+    return Array.isArray(raw) ? raw.map((c) => this.toCurriculumProfile(c)) : [];
+  }
+
+  async getPlatformCurriculum(
+    curriculumId: string,
+  ): Promise<CurriculumProfileSummary> {
+    const raw = await curriculumApi.getPlatformCurriculum(curriculumId);
+    return this.toCurriculumProfile(raw);
+  }
+
   async getTree(
     organizationId: string,
     curriculumId: string,
@@ -97,14 +112,52 @@ export class CurriculumRepository implements ICurriculumRepository {
     };
   }
 
+  async getPlatformTree(curriculumId: string): Promise<CurriculumTreeResponse> {
+    const [rawTree, profile] = await Promise.all([
+      curriculumApi.getPlatformTree(curriculumId),
+      curriculumApi.getPlatformCurriculum(curriculumId).catch(() => null),
+    ]);
+    const tree: CurriculumTreeNode[] = Array.isArray(rawTree)
+      ? rawTree.map((n) => this.toTreeNode(n))
+      : [];
+
+    return {
+      curriculum: {
+        id: String(profile?.id ?? curriculumId),
+        name: String(profile?.name ?? "Curriculum"),
+        shortCode: String(profile?.shortCode ?? ""),
+        countryCode: String(profile?.countryCode ?? ""),
+        jurisdictionCode: String(
+          profile?.jurisdictionCode ?? profile?.countryCode ?? "",
+        ),
+        authority: String(profile?.authority ?? ""),
+        description: profile?.description ? String(profile.description) : null,
+        sourceUrl: profile?.sourceUrl ? String(profile.sourceUrl) : null,
+      },
+      totalNodes: this.countTreeNodes(tree),
+      tree,
+    };
+  }
+
   async search(
     organizationId: string,
     query: string,
     curriculumId?: string,
   ): Promise<CurriculumSearchResult[]> {
     const raw = (await curriculumApi.search(organizationId, query, curriculumId)) as any;
-    if (!Array.isArray(raw)) return [];
-    return raw.map((item: any) => ({
+    return Array.isArray(raw) ? raw.map((item: any) => this.toSearchResult(item)) : [];
+  }
+
+  async searchPlatform(
+    query: string,
+    curriculumId?: string,
+  ): Promise<CurriculumSearchResult[]> {
+    const raw = await curriculumApi.searchPlatform(query, curriculumId);
+    return Array.isArray(raw) ? raw.map((item) => this.toSearchResult(item)) : [];
+  }
+
+  private toSearchResult(item: any): CurriculumSearchResult {
+    return {
       id: String(item.id),
       curriculumId: String(item.curriculumId),
       parentNodeId: item.parentNodeId ? String(item.parentNodeId) : null,
@@ -117,7 +170,7 @@ export class CurriculumRepository implements ICurriculumRepository {
       path: String(item.path ?? ""),
       isLeaf: Boolean(item.isLeaf),
       isActive: item.isActive !== false,
-    }));
+    };
   }
 
   private toTreeNode(raw: any): CurriculumTreeNode {
