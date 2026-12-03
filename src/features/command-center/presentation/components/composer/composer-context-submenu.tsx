@@ -111,16 +111,18 @@ function ClassroomContextSub(props: CategoryProps) {
   );
 }
 
+function createDefaultLessonRange(): { fromDate: string; toDate: string } {
+  const now = Date.now();
+  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  return {
+    fromDate: new Date(now - thirtyDaysMs).toISOString(),
+    toDate: new Date(now + thirtyDaysMs).toISOString(),
+  };
+}
+
 function LessonContextSub(props: CategoryProps) {
   const [open, setOpen] = useState(false);
-  const lessonRange = useMemo(() => {
-    const now = Date.now();
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-    return {
-      fromDate: new Date(now - thirtyDaysMs).toISOString(),
-      toDate: new Date(now + thirtyDaysMs).toISOString(),
-    };
-  }, []);
+  const [lessonRange] = useState(createDefaultLessonRange);
   const classroomsQuery = useClassroomsQuery(open ? props.orgId : undefined);
   const lessonsQuery = useOrganizationCalendarLessonsQuery(
     open ? props.orgId : undefined,
