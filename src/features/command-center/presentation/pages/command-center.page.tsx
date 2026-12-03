@@ -99,6 +99,14 @@ export function CommandCenterPage() {
           onResumeOrchestration={() => undefined}
           onSpeakReply={session.handleSpeakReply}
           onRetryMessage={session.handleRetryMessage}
+          onResumeInterrupt={(threadId, messageId, interruptId, decision) =>
+            void session.handleResumeInterrupt(
+              threadId,
+              messageId,
+              interruptId,
+              decision,
+            )
+          }
         />
 
         <CommandCenterComposer

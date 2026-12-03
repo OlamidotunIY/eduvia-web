@@ -1,14 +1,23 @@
-import { AiMarkdown } from "@/shared/composites/ai";
+import * as React from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { Markdown } from "@/shared/composites/ai";
 import {
   ChatAiResponseFooter,
   ChatDeliveryFooter,
   ChatStatusMarker,
+  MessageAction,
 } from "@/shared/composites/chat";
 import type { AiMessage } from "@/shared/domain";
-import { useSmoothedStream } from "@/shared/hooks";
 import { Bubble, BubbleContent } from "@/shared/ui/bubble";
-import { Message as ShadcnMessage, MessageContent } from "@/shared/ui/message";
+import {
+  Message as ShadcnMessage,
+  MessageContent,
+  MessageFooter,
+} from "@/shared/ui/message";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { AssistantToolTrace } from "./assistant-tool-trace";
+import { HitlConfirmationCard } from "./hitl-confirmation-card";
+import { MessageSources } from "./message-sources";
 import { OrchestrationPipeline } from "./orchestration-pipeline";
 
 interface MessageTurnProps {
@@ -17,6 +26,12 @@ interface MessageTurnProps {
   onResumeOrchestration: (threadId: string) => void;
   onSpeakReply: (threadId: string, text: string) => void;
   onRetryMessage?: (threadId: string, message: AiMessage) => void;
+  onResumeInterrupt?: (
+    threadId: string,
+    messageId: string,
+    interruptId: string,
+    decision: "approve" | "reject",
+  ) => void;
 }
 
 function formatToolChip(name: string): string {
@@ -29,20 +44,24 @@ export function MessageTurn({
   onResumeOrchestration,
   onSpeakReply,
   onRetryMessage,
+  onResumeInterrupt,
 }: MessageTurnProps) {
-  const smoothedContent = useSmoothedStream(
-    message.content,
-    message.isStreaming,
-  );
+  const [copiedUser, setCopiedUser] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!copiedUser) return;
+    const timeout = window.setTimeout(() => setCopiedUser(false), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [copiedUser]);
 
   if (message.isUser()) {
     return (
       <ShadcnMessage align="end" className="animate-in fade-in-50 duration-200">
-        <MessageContent>
-          <Bubble align="end">
+        <MessageContent className="gap-2">
+          <Bubble align="end" variant="muted">
             <BubbleContent>{message.content}</BubbleContent>
           </Bubble>
-          {message.sendError && (
+          {message.sendError ? (
             <ChatDeliveryFooter
               errorLabel={message.sendError}
               onRetry={
@@ -51,6 +70,24 @@ export function MessageTurn({
                   : undefined
               }
             />
+          ) : (
+            <TooltipProvider delay={200}>
+              <MessageFooter>
+                <MessageAction
+                  label={copiedUser ? "Copied" : "Copy"}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(message.content);
+                    setCopiedUser(true);
+                  }}
+                >
+                  {copiedUser ? (
+                    <CheckIcon className="size-3.5" />
+                  ) : (
+                    <CopyIcon className="size-3.5" />
+                  )}
+                </MessageAction>
+              </MessageFooter>
+            </TooltipProvider>
           )}
         </MessageContent>
       </ShadcnMessage>
@@ -63,65 +100,81 @@ export function MessageTurn({
       : "";
 
   const isStatusVisible = Boolean(
-    message.statusLabel || (message.isStreaming && !message.content),
+    message.statusLabel ||
+      (message.isStreaming &&
+        !message.content &&
+        !message.hasToolSteps() &&
+        message.interrupts.length === 0),
   );
 
   if (
     !isStatusVisible &&
-    !smoothedContent &&
+    !message.content &&
     !message.orchestration &&
-    !message.hasToolSteps()
+    !message.hasToolSteps() &&
+    !message.reasoning &&
+    message.interrupts.length === 0
   ) {
     return null;
   }
 
   return (
-    <div className="animate-in fade-in-50 duration-200 space-y-2">
-      {isStatusVisible && (
-        <ChatStatusMarker>
-          {message.statusLabel ?? "Thinking…"}
-          {activeToolsSummary}
-        </ChatStatusMarker>
-      )}
+    <ShadcnMessage className="animate-in fade-in-50 duration-200">
+      <MessageContent className="gap-3">
+        {isStatusVisible && (
+          <ChatStatusMarker>
+            {message.statusLabel ?? "Thinking…"}
+            {activeToolsSummary}
+          </ChatStatusMarker>
+        )}
 
-      <AssistantToolTrace
-        toolSteps={message.toolSteps}
-        isStreaming={message.isStreaming}
-      />
+        <AssistantToolTrace
+          toolSteps={message.toolSteps}
+          reasoning={message.reasoning}
+          isStreaming={message.isStreaming}
+          isAnswering={message.content.length > 0}
+        />
 
-      {(smoothedContent || message.orchestration) && (
-        <ShadcnMessage>
-          <MessageContent className="gap-1.5">
-            {smoothedContent && (
-              <Bubble variant="muted" className="max-w-full sm:max-w-[92%]">
-                <BubbleContent className="max-w-full px-4 py-3">
-                  <AiMarkdown content={smoothedContent} />
-                </BubbleContent>
-              </Bubble>
-            )}
+        {message.interrupts.map((interrupt) => (
+          <HitlConfirmationCard
+            key={interrupt.interruptId}
+            interrupt={interrupt}
+            onDecision={(interruptId, decision) =>
+              onResumeInterrupt?.(threadId, message.id, interruptId, decision)
+            }
+          />
+        ))}
 
-            {message.orchestration && (
-              <OrchestrationPipeline
-                plan={message.orchestration}
-                threadId={threadId}
-                onResumeOrchestration={onResumeOrchestration}
-              />
-            )}
+        {message.content && (
+          <Markdown isStreaming={message.isStreaming}>
+            {message.content}
+          </Markdown>
+        )}
 
-            {message.content && !message.isStreaming && (
-              <ChatAiResponseFooter
-                content={message.content}
-                onSpeak={() =>
-                  onSpeakReply(
-                    threadId,
-                    message.spokenNote ?? message.content.slice(0, 150),
-                  )
-                }
-              />
-            )}
-          </MessageContent>
-        </ShadcnMessage>
-      )}
-    </div>
+        {message.orchestration && (
+          <OrchestrationPipeline
+            plan={message.orchestration}
+            threadId={threadId}
+            onResumeOrchestration={onResumeOrchestration}
+          />
+        )}
+
+        {!message.isStreaming && message.hasCitations() && (
+          <MessageSources citations={message.citations} />
+        )}
+
+        {message.content && !message.isStreaming && (
+          <ChatAiResponseFooter
+            content={message.content}
+            onSpeak={() =>
+              onSpeakReply(
+                threadId,
+                message.spokenNote ?? message.content.slice(0, 150),
+              )
+            }
+          />
+        )}
+      </MessageContent>
+    </ShadcnMessage>
   );
 }

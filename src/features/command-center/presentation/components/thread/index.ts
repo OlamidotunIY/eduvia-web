@@ -1,5 +1,7 @@
 export * from "./assistant-tool-trace";
 export * from "./command-center-thread";
+export * from "./hitl-confirmation-card";
+export * from "./message-sources";
 export * from "./message-turn";
 export * from "./orchestration-pipeline";
 export * from "./quick-prompts";

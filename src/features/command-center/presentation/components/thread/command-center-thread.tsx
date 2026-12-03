@@ -17,6 +17,12 @@ interface CommandCenterThreadProps {
   onResumeOrchestration: (threadId: string) => void;
   onSpeakReply: (threadId: string, spokenText: string) => void;
   onRetryMessage?: (threadId: string, message: AiMessage) => void;
+  onResumeInterrupt?: (
+    threadId: string,
+    messageId: string,
+    interruptId: string,
+    decision: "approve" | "reject",
+  ) => void;
 }
 
 export function CommandCenterThreadView({
@@ -28,6 +34,7 @@ export function CommandCenterThreadView({
   onResumeOrchestration,
   onSpeakReply,
   onRetryMessage,
+  onResumeInterrupt,
 }: CommandCenterThreadProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
@@ -83,6 +90,7 @@ export function CommandCenterThreadView({
                   onResumeOrchestration={onResumeOrchestration}
                   onSpeakReply={onSpeakReply}
                   onRetryMessage={onRetryMessage}
+                  onResumeInterrupt={onResumeInterrupt}
                 />
               ))}
             </MessageGroup>
