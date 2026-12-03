@@ -6,7 +6,9 @@ import type {
   AiDeepLinkAction,
   AiMessage,
 } from "@/shared/domain";
-import { AiMarkdown } from "../ai-markdown";
+import { Bubble, BubbleContent } from "@/shared/ui/bubble";
+import { Message, MessageContent } from "@/shared/ui/message";
+import { Markdown } from "../markdown";
 import { DrawerProposalCard } from "./drawer-proposal-card";
 
 interface DrawerMessageListProps {
@@ -51,25 +53,26 @@ export function DrawerMessageList({
       {messages.map((msg) => {
         const actions = msg.uiActions;
         const isUser = msg.isUser();
+        if (isUser) {
+          return (
+            <Message key={msg.id} align="end">
+              <MessageContent>
+                <Bubble align="end" variant="muted">
+                  <BubbleContent>{msg.content}</BubbleContent>
+                </Bubble>
+              </MessageContent>
+            </Message>
+          );
+        }
+
         return (
-          <div
-            key={msg.id}
-            className={`flex flex-col gap-1.5 ${
-              isUser ? "items-end" : "items-start"
-            }`}
-          >
-            <div
-              className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                isUser
-                  ? "bg-primary text-primary-foreground whitespace-pre-wrap"
-                  : "border bg-card text-foreground"
-              }`}
-            >
-              {isUser ? msg.content : <AiMarkdown content={msg.content} />}
+          <Message key={msg.id}>
+            <MessageContent className="gap-2">
+              <Markdown>{msg.content}</Markdown>
               {msg.audioBase64 && (
                 <button
                   type="button"
-                  className="mt-2 flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer"
+                  className="flex w-fit items-center gap-1 text-xs text-primary hover:underline cursor-pointer"
                   onClick={() => {
                     const audio = new Audio(
                       `data:${msg.audioMimeType};base64,${msg.audioBase64}`,
@@ -80,29 +83,31 @@ export function DrawerMessageList({
                   <Volume2 className="size-3.5" /> Play voice reply
                 </button>
               )}
-            </div>
 
-            {actions.map((action, idx) => (
-              <button
-                key={`${msg.id}-act-${idx}`}
-                type="button"
-                className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-left text-xs transition-colors hover:border-primary cursor-pointer"
-                onClick={() => {
-                  if (action.route) navigate(action.route);
-                }}
-              >
-                <span className="font-medium">{action.label}</span>
-                <ArrowUpRight className="size-3.5 text-primary" />
-              </button>
-            ))}
-          </div>
+              {actions.map((action, idx) => (
+                <button
+                  key={`${msg.id}-act-${idx}`}
+                  type="button"
+                  className="flex w-fit items-center gap-2 rounded-lg border bg-card px-3 py-2 text-left text-xs transition-colors hover:border-primary cursor-pointer"
+                  onClick={() => {
+                    if (action.route) navigate(action.route);
+                  }}
+                >
+                  <span className="font-medium">{action.label}</span>
+                  <ArrowUpRight className="size-3.5 text-primary" />
+                </button>
+              ))}
+            </MessageContent>
+          </Message>
         );
       })}
 
       {smoothedStreamingText && (
-        <div className="max-w-[88%] rounded-xl border bg-card px-3.5 py-2.5 text-sm leading-relaxed">
-          <AiMarkdown content={smoothedStreamingText} />
-        </div>
+        <Message>
+          <MessageContent>
+            <Markdown isStreaming>{smoothedStreamingText}</Markdown>
+          </MessageContent>
+        </Message>
       )}
 
       {streamActions.map((action, idx) => (

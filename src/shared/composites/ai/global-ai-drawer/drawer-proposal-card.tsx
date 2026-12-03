@@ -1,8 +1,16 @@
-import { Check, Clock, X } from "lucide-react";
+import { Check, Clock, ShieldAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AiActionProposal } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/shared/ui/item";
 
 interface DrawerProposalCardProps {
   proposal: AiActionProposal;
@@ -24,19 +32,35 @@ export function DrawerProposalCard({
   }, [proposal]);
 
   return (
-    <div className="space-y-2 rounded-xl border bg-card p-3 text-xs shadow-xs">
-      <div className="flex items-center justify-between gap-2">
-        <Badge variant="outline">{proposal.riskBadgeLabel()}</Badge>
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <Clock className="size-3" />
-          {proposal.countdownLabel(nowMs)}
-        </span>
-      </div>
-      <p className="text-sm font-medium text-foreground">
-        {proposal.humanSummary}
-      </p>
+    <Item variant="outline" size="sm">
+      <ItemMedia variant="icon">
+        <ShieldAlert />
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle>
+          <Badge variant="outline" className="text-[10px]">
+            {proposal.riskBadgeLabel()}
+          </Badge>
+          <span className="ml-auto flex items-center gap-1 text-xs font-normal text-muted-foreground">
+            <Clock className="size-3" />
+            {proposal.countdownLabel(nowMs)}
+          </span>
+        </ItemTitle>
+        <ItemDescription className="line-clamp-none text-foreground">
+          {proposal.humanSummary}
+        </ItemDescription>
+      </ItemContent>
       {proposal.isPending() && (
-        <div className="flex items-center gap-2 pt-1">
+        <ItemActions className="w-full pt-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="flex-1"
+            onClick={() => onReject(proposal.id)}
+          >
+            <X className="mr-1 size-3.5" /> Deny
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -45,17 +69,8 @@ export function DrawerProposalCard({
           >
             <Check className="mr-1 size-3.5" /> Approve
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="flex-1"
-            onClick={() => onReject(proposal.id)}
-          >
-            <X className="mr-1 size-3.5" /> Reject
-          </Button>
-        </div>
+        </ItemActions>
       )}
-    </div>
+    </Item>
   );
 }
