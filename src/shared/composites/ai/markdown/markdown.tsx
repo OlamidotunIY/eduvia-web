@@ -11,8 +11,36 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
+  CodeBlockLine,
   CodeBlockTitle,
 } from "@/shared/ui/code-block";
+import { useHighlightedCode } from "@/shared/hooks/use-highlighted-code";
+
+function FencedCodeBlock({
+  code: value,
+  language,
+}: {
+  code: string;
+  language: string;
+}) {
+  const lines = useHighlightedCode(value, language);
+
+  return (
+    <CodeBlock className="my-3">
+      <CodeBlockHeader>
+        <CodeBlockTitle>{language || "text"}</CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeBlockCopyButton value={value} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent lineNumbers>
+        {lines.map((line, index) => (
+          <CodeBlockLine key={index}>{line}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
+  );
+}
 
 const streamdownPlugins = {
   code,
@@ -84,17 +112,7 @@ const markdownComponents: Components = {
     const isBlock = Boolean(match) || raw.includes("\n");
 
     if (isBlock && language !== "mermaid") {
-      return (
-        <CodeBlock className="my-3">
-          <CodeBlockHeader>
-            <CodeBlockTitle>{language || "text"}</CodeBlockTitle>
-            <CodeBlockActions>
-              <CodeBlockCopyButton value={raw} />
-            </CodeBlockActions>
-          </CodeBlockHeader>
-          <CodeBlockContent lineNumbers>{raw}</CodeBlockContent>
-        </CodeBlock>
-      );
+      return <FencedCodeBlock code={raw} language={language || "text"} />;
     }
 
     return (
