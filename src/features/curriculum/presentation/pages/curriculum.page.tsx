@@ -12,7 +12,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/shared/ui/empty";
-import { useCurriculumOverviewQuery } from "../../application";
+import { useCurriculumOverviewQuery, usePlatformCurriculaQuery } from "../../application";
 import { CurriculaTable } from "../components/curricula-table";
 import { CurriculumMainHeader } from "../components/curriculum-main-header";
 import { CurriculumMetrics } from "../components/curriculum-metrics";
@@ -22,13 +22,24 @@ export function CurriculumPage() {
   const navigate = useNavigate();
   const { element: headerSlot } = useMainHeaderSlot();
   const currentUser = sessionStore((state) => state.currentUser);
+  const isPlatformAdmin = currentUser?.user.userType === "admin";
   const organizationId = currentUser?.activeOrganization?.id;
   const permissions = currentUser?.activeOrganization?.permissions ?? [];
-  const canRead = permissions.includes("curriculum:read");
+  const canRead = isPlatformAdmin || permissions.includes("curriculum:read");
   const [searchOpen, setSearchOpen] = useState(false);
-  const overviewQuery = useCurriculumOverviewQuery(organizationId);
+  const overviewQuery = useCurriculumOverviewQuery(
+    isPlatformAdmin ? undefined : organizationId,
+  );
+  const platformCurriculaQuery = usePlatformCurriculaQuery(isPlatformAdmin);
+  const activeQuery = isPlatformAdmin ? platformCurriculaQuery : overviewQuery;
 
-  const curricula = overviewQuery.data?.curricula ?? [];
+  const curricula = useMemo(
+    () =>
+      isPlatformAdmin
+        ? (platformCurriculaQuery.data ?? [])
+        : (overviewQuery.data?.curricula ?? []),
+    [isPlatformAdmin, overviewQuery.data?.curricula, platformCurriculaQuery.data],
+  );
   const activeCurricula = useMemo(
     () => curricula.filter((curriculum) => curriculum.isActive).length,
     [curricula],
@@ -62,7 +73,7 @@ export function CurriculumPage() {
     navigate(curriculumDetailRoute(result.curriculumId));
   };
 
-  if (!organizationId) {
+  if (!isPlatformAdmin && !organizationId) {
     return (
       <Empty className="py-20">
         <EmptyMedia variant="icon">
@@ -103,9 +114,11 @@ export function CurriculumPage() {
         <div>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">Curriculum</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Standards selected from your organization’s active subjects, learner grades, and jurisdictions.
+            {isPlatformAdmin
+              ? "Platform-wide curriculum standards and official frameworks across all jurisdictions."
+              : "Standards selected from your organization’s active subjects, learner grades, and jurisdictions."}
           </p>
-          {overviewQuery.data && (
+          {!isPlatformAdmin && overviewQuery.data && (
             <p className="mt-2 text-xs text-muted-foreground">
               {overviewQuery.data.learnerGrades.length > 0
                 ? `Learner grades: ${overviewQuery.data.learnerGrades.join(", ")}`
@@ -118,14 +131,14 @@ export function CurriculumPage() {
           totalCurricula={curricula.length}
           activeCurricula={activeCurricula}
           countriesRepresented={countriesRepresented}
-          isLoading={overviewQuery.isLoading}
+          isLoading={activeQuery.isLoading}
         />
 
         <CurriculaTable
           curricula={curricula}
-          isLoading={overviewQuery.isLoading}
-          isRefreshing={overviewQuery.isRefetching}
-          onRefresh={() => overviewQuery.refetch()}
+          isLoading={activeQuery.isLoading}
+          isRefreshing={activeQuery.isRefetching}
+          onRefresh={() => activeQuery.refetch()}
           onViewCurriculum={openCurriculum}
         />
       </div>
@@ -134,6 +147,7 @@ export function CurriculumPage() {
         open={searchOpen}
         onOpenChange={setSearchOpen}
         organizationId={organizationId}
+        isPlatformAdmin={isPlatformAdmin}
         onSelectResult={selectSearchResult}
       />
     </>

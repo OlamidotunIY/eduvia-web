@@ -9,6 +9,7 @@ import {
   usePlatformSubjectsQuery,
   useUpdateSubjectMutation,
 } from "../../application";
+import { PlatformSubjectsCatalog } from "../components/platform-subjects-catalog";
 import { SubjectDialog } from "../components/subject-dialog";
 import { SubjectsTable } from "../components/subjects-table";
 
@@ -17,13 +18,14 @@ export function SubjectsPage() {
   const [editingSubject, setEditingSubject] =
     useState<OrganizationSubjectRecord | null>(null);
   const currentUser = sessionStore((state) => state.currentUser);
+  const isPlatformAdmin = currentUser?.user.userType === "admin";
   const organizationId = currentUser?.activeOrganization?.id;
   const permissions = currentUser?.activeOrganization?.permissions ?? [];
   const canRead = permissions.includes("subjects:read");
   const canCreate = permissions.includes("subjects:create");
   const canUpdate = permissions.includes("subjects:update");
   const subjects = useOrganizationSubjectsQuery(organizationId);
-  const platformSubjects = usePlatformSubjectsQuery(canRead);
+  const platformSubjects = usePlatformSubjectsQuery(canRead || isPlatformAdmin);
   const createSubject = useCreateSubjectMutation(organizationId);
   const updateSubject = useUpdateSubjectMutation(organizationId);
 
@@ -45,6 +47,22 @@ export function SubjectsPage() {
       ) : undefined,
     [canCreate],
   );
+
+  if (isPlatformAdmin && !organizationId) {
+    return (
+      <PlatformSubjectsCatalog
+        subjects={platformSubjects.data ?? []}
+        isLoading={platformSubjects.isPending}
+        isRefreshing={platformSubjects.isFetching && !platformSubjects.isPending}
+        error={
+          platformSubjects.error instanceof Error
+            ? platformSubjects.error
+            : null
+        }
+        onRefresh={() => void platformSubjects.refetch()}
+      />
+    );
+  }
 
   if (!organizationId) {
     return <EmptyOrganizationState />;

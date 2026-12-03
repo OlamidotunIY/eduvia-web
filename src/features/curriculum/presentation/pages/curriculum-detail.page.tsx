@@ -38,6 +38,8 @@ import type { CurriculumProfileSummary, CurriculumTreeNode } from "@/shared/doma
 import {
   useCurriculumOverviewQuery,
   useCurriculumTreeQuery,
+  usePlatformCurriculumDetailQuery,
+  usePlatformCurriculumTreeQuery,
 } from "../../application";
 
 function findNodeById(
@@ -119,21 +121,15 @@ function findGradeForNode(
   allNodes: CurriculumTreeNode[],
 ): string {
   if (!node) return "—";
-  if (node.gradeLevel) return node.gradeLevel;
-  if (node.nodeType === "keystage" || node.nodeType === "grade") return node.name;
-  const parent = findParentNode(allNodes, node.id);
-  if (parent) {
-    if (parent.nodeType === "keystage" || parent.nodeType === "grade") return parent.name;
-    if (parent.gradeLevel) return parent.gradeLevel;
-    const grandParent = findParentNode(allNodes, parent.id);
-    if (grandParent) {
-      if (grandParent.nodeType === "keystage" || grandParent.nodeType === "grade") {
-        return grandParent.name;
-      }
-      if (grandParent.gradeLevel) return grandParent.gradeLevel;
+  const trail = getNodeBreadcrumbs(allNodes, node.id);
+  for (let index = trail.length - 1; index >= 0; index--) {
+    const current = trail[index];
+    if (current.gradeLevel) return current.gradeLevel;
+    if (current.nodeType === "keystage" || current.nodeType === "grade") {
+      return current.name;
     }
   }
-  return "—";
+  return node.gradeLevel || "—";
 }
 
 function nodeOrDescendantMatches(
@@ -170,6 +166,7 @@ function findFirstLeafOrTopic(nodes: CurriculumTreeNode[]): {
 export function CurriculumDetailPage() {
   const { curriculumId } = useParams();
   const currentUser = sessionStore((state) => state.currentUser);
+  const isPlatformAdmin = currentUser?.user.userType === "admin";
   const organizationId = currentUser?.activeOrganization?.id;
 
   // State
@@ -178,18 +175,49 @@ export function CurriculumDetailPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [copiedCode, setCopiedCode] = useState(false);
-  // Organization-scoped, read-only curriculum queries.
-  const overviewQuery = useCurriculumOverviewQuery(organizationId);
-  const treeQuery = useCurriculumTreeQuery(organizationId, curriculumId);
+
+  useEffect(() => {
+    setSelectedNodeId(null);
+    setExpandedIds(new Set());
+  }, [curriculumId]);
+
+  const overviewQuery = useCurriculumOverviewQuery(
+    isPlatformAdmin ? undefined : organizationId,
+  );
+  const orgTreeQuery = useCurriculumTreeQuery(
+    isPlatformAdmin ? undefined : organizationId,
+    curriculumId,
+  );
+  const platformDetailQuery = usePlatformCurriculumDetailQuery(
+    curriculumId,
+    isPlatformAdmin,
+  );
+  const platformTreeQuery = usePlatformCurriculumTreeQuery(
+    curriculumId,
+    isPlatformAdmin,
+  );
+  const treeQuery = isPlatformAdmin ? platformTreeQuery : orgTreeQuery;
 
   // Resolve curriculum metadata
   const curriculum: CurriculumProfileSummary | null = useMemo(() => {
+    if (isPlatformAdmin) {
+      return platformDetailQuery.data ?? null;
+    }
     if (overviewQuery.data?.curricula) {
       const found = overviewQuery.data.curricula.find((c) => c.id === curriculumId);
       if (found) return found;
     }
     return null;
-  }, [overviewQuery.data, curriculumId]);
+  }, [
+    isPlatformAdmin,
+    platformDetailQuery.data,
+    overviewQuery.data,
+    curriculumId,
+  ]);
+
+  const isProfileLoading = isPlatformAdmin
+    ? platformDetailQuery.isLoading
+    : overviewQuery.isLoading;
 
   const treeNodes = treeQuery.data?.tree ?? [];
 
@@ -295,7 +323,15 @@ export function CurriculumDetailPage() {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  if (!curriculum && overviewQuery.isLoading) {
+  const handleSelectAndRevealNode = (nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    const trail = getNodeBreadcrumbs(treeNodes, nodeId);
+    if (trail.length > 0) {
+      setExpandedIds((prev) => new Set([...prev, ...trail.map((item) => item.id)]));
+    }
+  };
+
+  if (!curriculum && isProfileLoading) {
     return (
       <div className="space-y-6 pb-12">
         <Skeleton className="h-6 w-32" />
@@ -567,7 +603,7 @@ export function CurriculumDetailPage() {
                           className="capitalize text-xs font-normal"
                         >
                           {selectedNode.nodeType === "keystage"
-                            ? "Grade"
+                            ? "Key Stage"
                             : selectedNode.nodeType.replace("_", " ")}
                         </Badge>
                         <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
@@ -664,6 +700,46 @@ export function CurriculumDetailPage() {
                       "Develops learners' ability to solve problems, represent concepts systematically, and apply curriculum standards to real-world scenarios."}
                   </p>
                 </div>
+
+                {/* Child contents / specific expectations */}
+                {selectedNode.children && selectedNode.children.length > 0 && (
+                  <div className="mt-6 border-t border-border/70 pt-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-foreground">
+                        {selectedNode.nodeType === "topic"
+                          ? "Specific Expectations"
+                          : "Contents"}{" "}
+                        ({selectedNode.children.length})
+                      </div>
+                    </div>
+                    <div className="mt-3 max-h-[300px] space-y-2 overflow-y-auto pr-1">
+                      {selectedNode.children.map((child) => (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => handleSelectAndRevealNode(child.id)}
+                          className="w-full rounded-lg border border-border/70 bg-muted/20 p-3 text-left transition-colors hover:border-emerald-500/40 hover:bg-muted/40"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold text-foreground">
+                              {child.name}
+                            </span>
+                            {child.code && (
+                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                {child.code}
+                              </span>
+                            )}
+                          </div>
+                          {child.description && (
+                            <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                              {child.description}
+                            </p>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-8 border-t border-border/70 pt-4 text-xs text-muted-foreground">
@@ -716,9 +792,17 @@ function TreeNodeItem({
   const hasChildren = Boolean(node.children && node.children.length > 0);
   const childCount = countDescendants(node);
 
-  const isFolder = ["subject", "keystage", "grade", "strand"].includes(
-    node.nodeType.toLowerCase(),
-  );
+  const isFolder =
+    hasChildren ||
+    [
+      "subject",
+      "keystage",
+      "grade",
+      "discipline",
+      "course",
+      "strand",
+      "topic",
+    ].includes(node.nodeType.toLowerCase());
 
   return (
     <div className="select-none">
@@ -777,7 +861,9 @@ function TreeNodeItem({
 
           {/* Node type badge */}
           <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[10px] font-normal capitalize text-muted-foreground">
-            {node.nodeType === "keystage" ? "Grade" : node.nodeType.replace("_", " ")}
+            {node.nodeType === "keystage"
+              ? "Key Stage"
+              : node.nodeType.replace("_", " ")}
           </span>
         </div>
 

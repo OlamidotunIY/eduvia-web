@@ -13,13 +13,17 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { useCurriculumSearchQuery } from "../../application";
+import {
+  useCurriculumSearchQuery,
+  usePlatformCurriculumSearchQuery,
+} from "../../application";
 import type { CurriculumSearchResult } from "@/shared/domain";
 
 interface CurriculumSearchDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  organizationId: string;
+  organizationId?: string;
+  isPlatformAdmin?: boolean;
   activeCurriculumId?: string;
   onSelectResult: (result: CurriculumSearchResult) => void;
 }
@@ -28,16 +32,23 @@ export function CurriculumSearchDialog({
   open,
   onOpenChange,
   organizationId,
+  isPlatformAdmin = false,
   activeCurriculumId,
   onSelectResult,
 }: CurriculumSearchDialogProps) {
   const [query, setQuery] = useState("");
 
-  const searchResults = useCurriculumSearchQuery(
-    organizationId,
+  const orgSearch = useCurriculumSearchQuery(
+    isPlatformAdmin ? undefined : organizationId,
     query,
     activeCurriculumId,
   );
+  const platformSearch = usePlatformCurriculumSearchQuery(
+    query,
+    activeCurriculumId,
+    isPlatformAdmin,
+  );
+  const searchResults = isPlatformAdmin ? platformSearch : orgSearch;
 
   const handleSelect = (item: CurriculumSearchResult) => {
     onSelectResult(item);
