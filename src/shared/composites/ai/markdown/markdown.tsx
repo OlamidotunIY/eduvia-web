@@ -1,7 +1,25 @@
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import type { ComponentPropsWithoutRef } from "react";
+import { Streamdown, type Components } from "streamdown";
+import { cjk } from "@streamdown/cjk";
+import { code } from "@streamdown/code";
+import { math } from "@streamdown/math";
+import { mermaid } from "@streamdown/mermaid";
 import { cn } from "cn";
-import { CodeBlock } from "./code-block";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/shared/ui/code-block";
+
+const streamdownPlugins = {
+  code,
+  mermaid,
+  math,
+  cjk,
+};
 
 const markdownComponents: Components = {
   h1: ({ children }) => (
@@ -29,10 +47,6 @@ const markdownComponents: Components = {
       {children}
     </p>
   ),
-  strong: ({ children }) => (
-    <strong className="font-semibold text-foreground">{children}</strong>
-  ),
-  em: ({ children }) => <em className="italic text-foreground/90">{children}</em>,
   ul: ({ children }) => (
     <ul className="my-2 ml-5 list-disc space-y-1 text-sm sm:text-[14.5px] leading-relaxed text-foreground/95">
       {children}
@@ -43,13 +57,11 @@ const markdownComponents: Components = {
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="pl-0.5">{children}</li>,
   blockquote: ({ children }) => (
     <blockquote className="my-2.5 border-l-2 border-primary/50 pl-3 text-sm italic text-muted-foreground">
       {children}
     </blockquote>
   ),
-  hr: () => <hr className="my-3 border-border/60" />,
   a: ({ href, children }) => (
     <a
       href={href}
@@ -60,41 +72,31 @@ const markdownComponents: Components = {
       {children}
     </a>
   ),
-  table: ({ children }) => (
-    <div className="my-3 overflow-x-auto rounded-xl border border-border/70 bg-card/40">
-      <table className="w-full border-collapse text-left text-xs sm:text-sm">
-        {children}
-      </table>
-    </div>
-  ),
-  thead: ({ children }) => (
-    <thead className="border-b border-border/70 bg-muted/50 text-xs font-semibold text-foreground">
-      {children}
-    </thead>
-  ),
-  tbody: ({ children }) => (
-    <tbody className="divide-y divide-border/50">{children}</tbody>
-  ),
-  tr: ({ children }) => (
-    <tr className="transition-colors hover:bg-muted/30">{children}</tr>
-  ),
-  th: ({ children }) => (
-    <th className="px-3.5 py-2.5 font-semibold text-foreground whitespace-nowrap">
-      {children}
-    </th>
-  ),
-  td: ({ children }) => (
-    <td className="px-3.5 py-2.5 align-top text-foreground/90 leading-relaxed">
-      {children}
-    </td>
-  ),
-  code: ({ className, children, ...props }) => {
-    const match = /language-(\w+)/.exec(className || "");
-    const raw = String(children).replace(/\n$/, "");
+  pre: ({ children }) => <>{children}</>,
+  code: ({
+    className,
+    children,
+    ...props
+  }: ComponentPropsWithoutRef<"code">) => {
+    const match = /language-([\w-]+)/.exec(className || "");
+    const language = match?.[1]?.toLowerCase();
+    const raw = String(children ?? "").replace(/\n$/, "");
     const isBlock = Boolean(match) || raw.includes("\n");
-    if (isBlock) {
-      return <CodeBlock code={raw} language={match?.[1]} />;
+
+    if (isBlock && language !== "mermaid") {
+      return (
+        <CodeBlock className="my-3">
+          <CodeBlockHeader>
+            <CodeBlockTitle>{language || "text"}</CodeBlockTitle>
+            <CodeBlockActions>
+              <CodeBlockCopyButton value={raw} />
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent lineNumbers>{raw}</CodeBlockContent>
+        </CodeBlock>
+      );
     }
+
     return (
       <code
         className={cn(
@@ -107,20 +109,28 @@ const markdownComponents: Components = {
       </code>
     );
   },
-  pre: ({ children }) => <>{children}</>,
 };
 
-interface AiMarkdownProps {
-  content: string;
+export interface MarkdownProps {
+  children: string;
+  isStreaming?: boolean;
   className?: string;
 }
 
-export function AiMarkdown({ content, className }: AiMarkdownProps) {
+export function Markdown({
+  children,
+  isStreaming = false,
+  className,
+}: MarkdownProps) {
   return (
     <div className={cn("min-w-0 break-words", className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {content}
-      </ReactMarkdown>
+      <Streamdown
+        isAnimating={isStreaming}
+        plugins={streamdownPlugins}
+        components={markdownComponents}
+      >
+        {children}
+      </Streamdown>
     </div>
   );
 }
