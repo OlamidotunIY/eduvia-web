@@ -1,4 +1,5 @@
 export * from './academy-card';
+export * from './academy-cover';
 export * from './ai-promo-banner';
 export * from './category-showcase-section';
 export * from './faq-section';

@@ -40,11 +40,15 @@ export function TeachingOperationsCard({
   avgReportSubmissionTrend,
   completionBreakdown,
 }: TeachingOperationsCardProps) {
-  const breakdown = completionBreakdown || {
-    completedPercentage: 0,
-    inProgressPercentage: 0,
-    notStartedPercentage: 0,
-  };
+  const breakdown = useMemo(
+    () =>
+      completionBreakdown || {
+        completedPercentage: 0,
+        inProgressPercentage: 0,
+        notStartedPercentage: 0,
+      },
+    [completionBreakdown],
+  );
 
   const totalPercentage =
     (breakdown.completedPercentage ?? 0) +

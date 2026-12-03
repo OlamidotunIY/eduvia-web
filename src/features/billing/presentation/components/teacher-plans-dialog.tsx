@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { Check, Loader2, Sparkles, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { apiClient } from '@/shared/api';
 import { cn } from '@/shared/lib/utils';
 import { sessionStore, useTeacherPlansDialog } from '@/shared/store';
@@ -27,41 +28,44 @@ export function TeacherPlansDialog() {
   const { isOpen, close } = useTeacherPlansDialog();
   const orgId = sessionStore((s) => s.currentUser?.activeOrganization?.id);
 
-  const [tiers, setTiers] = useState<PlanTierCatalogItem[]>([]);
-  const [currentTier, setCurrentTier] = useState<string>('free');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen || !orgId) return;
-    setLoading(true);
-    setError(null);
-    setStatusMessage(null);
+  const {
+    data: catalogData,
+    isLoading: loading,
+    error: queryError,
+  } = useQuery({
+    queryKey: ['billing', 'tier-catalog', orgId],
+    enabled: isOpen && Boolean(orgId),
+    queryFn: async () => {
+      const [tiersRes, quotaRes] = await Promise.all([
+        apiClient.get<{ tiers: PlanTierCatalogItem[] }>(
+          `/orgs/${orgId}/billing/plans`,
+        ),
+        apiClient
+          .get<{ planTier: string }>(`/orgs/${orgId}/billing/ai-quota`)
+          .catch(() => null),
+      ]);
+      return {
+        tiers: tiersRes.data.tiers ?? [],
+        currentTier: quotaRes?.data.planTier || 'free',
+      };
+    },
+  });
 
-    void Promise.all([
-      apiClient
-        .get<{ tiers: PlanTierCatalogItem[] }>(`/orgs/${orgId}/billing/plans`)
-        .then((r) => r.data.tiers ?? []),
-      apiClient
-        .get<{ planTier: string }>(`/orgs/${orgId}/billing/ai-quota`)
-        .then((r) => r.data.planTier)
-        .catch(() => 'free'),
-    ])
-      .then(([catalogTiers, activeTier]) => {
-        setTiers(catalogTiers);
-        setCurrentTier(activeTier || 'free');
-      })
-      .catch((err) => {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Could not load subscription plans from the server.',
-        );
-      })
-      .finally(() => setLoading(false));
-  }, [isOpen, orgId]);
+  const tiers = catalogData?.tiers ?? [];
+  const currentTier = catalogData?.currentTier ?? 'free';
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Could not load subscription plans from the server.'
+    : null;
+
+  const handleClose = () => {
+    setStatusMessage(null);
+    close();
+  };
 
   const maxDiscount = tiers.reduce(
     (max, t) => Math.max(max, t.yearlyDiscountPercent ?? 0),
@@ -69,7 +73,7 @@ export function TeacherPlansDialog() {
   );
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent
         showCloseButton={false}
         className="w-full max-w-full h-full max-h-full sm:w-[94vw] md:w-[92vw] lg:w-[90vw] sm:max-w-5xl lg:max-w-6xl sm:h-[88dvh] sm:max-h-[88dvh] top-0 left-0 translate-x-0 translate-y-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 p-0 gap-0 overflow-hidden flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-border/80 bg-background shadow-2xl"
@@ -126,7 +130,7 @@ export function TeacherPlansDialog() {
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={close}
+            onClick={handleClose}
             className="absolute top-4 right-4 size-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <X className="size-4.5" />

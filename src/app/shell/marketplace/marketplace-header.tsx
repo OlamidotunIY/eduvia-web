@@ -15,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Link,
   useLocation,
@@ -77,10 +77,10 @@ export function MarketplaceHeader() {
     tab: "login",
   });
 
-  useEffect(() => {
-    if (isAuthenticated) return;
+  const urlAuthModalState = useMemo(() => {
+    if (isAuthenticated) return null;
     const authParam = searchParams.get("auth");
-    if (authParam !== "login" && authParam !== "signup") return;
+    if (authParam !== "login" && authParam !== "signup") return null;
 
     const modeParam = searchParams.get("mode");
     const roleParam = searchParams.get("role");
@@ -88,13 +88,16 @@ export function MarketplaceHeader() {
     const isCreateOrg = modeParam === "create_org";
     const isStudent = modeParam === "student";
 
-    setAuthModalState({
+    return {
       open: true,
-      tab: authParam === "signup" ? "signup" : "login",
+      tab: (authParam === "signup" ? "signup" : "login") as "login" | "signup",
       returnTo: returnToParam,
-      preferredRole:
-        roleParam === "teacher" || roleParam === "parent" ? roleParam : null,
-      flowMode: isCreateOrg ? "create_org" : "default",
+      preferredRole: (
+        roleParam === "teacher" || roleParam === "parent" ? roleParam : null
+      ) as "teacher" | "parent" | null,
+      flowMode: (isCreateOrg ? "create_org" : "default") as
+        | "default"
+        | "create_org",
       title: isCreateOrg
         ? "Create your tutoring academy"
         : isStudent
@@ -105,8 +108,12 @@ export function MarketplaceHeader() {
         : isStudent
           ? "Sign in using the student credentials provided by your parent or academy."
           : undefined,
-    });
+    };
   }, [isAuthenticated, searchParams]);
+
+  const activeAuthModalState = authModalState.open
+    ? authModalState
+    : (urlAuthModalState ?? authModalState);
 
   const unreadQuery = useUnreadNotificationCountQuery(isAuthenticated);
   const unreadCount = isAuthenticated ? (unreadQuery.data ?? 0) : 0;
@@ -643,7 +650,7 @@ export function MarketplaceHeader() {
       </header>
 
       <AuthModal
-        open={authModalState.open}
+        open={activeAuthModalState.open}
         onOpenChange={(open) => {
           setAuthModalState((prev) => ({ ...prev, open }));
           if (!open && searchParams.has("auth")) {
@@ -655,12 +662,12 @@ export function MarketplaceHeader() {
             setSearchParams(next, { replace: true });
           }
         }}
-        defaultTab={authModalState.tab}
-        returnTo={authModalState.returnTo}
-        preferredRole={authModalState.preferredRole}
-        flowMode={authModalState.flowMode}
-        title={authModalState.title}
-        description={authModalState.description}
+        defaultTab={activeAuthModalState.tab}
+        returnTo={activeAuthModalState.returnTo}
+        preferredRole={activeAuthModalState.preferredRole}
+        flowMode={activeAuthModalState.flowMode}
+        title={activeAuthModalState.title}
+        description={activeAuthModalState.description}
       />
     </>
   );
