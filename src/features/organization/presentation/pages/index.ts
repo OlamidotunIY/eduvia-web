@@ -1,5 +1,4 @@
 export * from './create-organization.page';
-export * from './marketplace.page';
 export * from './organization-choice.page';
 export * from './team-members.page';
 export * from './roles-permissions.page';
