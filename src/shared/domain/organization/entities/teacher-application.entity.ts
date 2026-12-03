@@ -1,4 +1,11 @@
-import type { MyTeacherApplicationDto } from '@/shared/api/generated';
+import type {
+  ApplicationSubjectDto,
+  ApplicationUserSummaryDto,
+  ApproveApplicationDto,
+  MarketplaceSetupStatusDto,
+  TeacherApplicationDto,
+  TeacherApplicationSettingsDto,
+} from '@/shared/api/generated';
 
 export type TeacherApplicationStatus =
   | 'pending_review'
@@ -6,116 +13,71 @@ export type TeacherApplicationStatus =
   | 'rejected'
   | 'auto_rejected';
 
-export interface ApplicationUserSummary {
-  id: string;
-  firstName: string | null;
-  lastName: string | null;
-  fullName: string | null;
-  email: string | null;
-  image: string | null;
-  avatarUrl: string | null;
-}
+export type BuiltInOrganizationRole = NonNullable<
+  ApproveApplicationDto['role']
+>;
 
-export interface ApplicationSubjectItem {
-  id: string;
-  name: string;
-}
+export type TeacherApplicationProps = TeacherApplicationDto;
 
-export interface TeacherApplicationRecord {
-  id: string;
-  orgId: string;
-  applicantUserId: string;
-  applicant: ApplicationUserSummary | null;
-  appliedSubjects: string[];
-  appliedSubjectDetails: ApplicationSubjectItem[];
-  status: TeacherApplicationStatus;
-  rejectionReason: string | null;
-  reviewedBy: string | null;
-  reviewer: ApplicationUserSummary | null;
-  reviewedAt: string | null;
-  coverLetter: string | null;
-  qualifications: string | null;
-  assignedRole: string | null;
-  assignedRoleId: string | null;
-  assignedRoleName: string | null;
-  approvedSubjects: string[] | null;
-  approvedSubjectDetails: ApplicationSubjectItem[] | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface MarketplaceSetupStatus {
-  hasName: boolean;
-  hasDescription: boolean;
-  hasCoverImage: boolean;
-  activePlansCount: number;
-  activeSubjectsCount: number;
-  hiringSubjectsCount: number;
-  readyForStudentEnrollment: boolean;
-  readyForTeacherHiring: boolean;
-}
-
-export interface TeacherApplicationSettings {
-  organizationId: string;
-  acceptingTeachers: boolean;
-  marketplaceListed: boolean;
-  acceptingTeachersFor: string[];
-  setupStatus: MarketplaceSetupStatus;
-}
-
-export interface ApplyToOrganizationInput {
-  appliedSubjects: string[];
-  coverLetter?: string | null;
-  qualifications?: string | null;
-}
-
-export interface ApproveTeacherApplicationInput {
-  approvedSubjects?: string[];
-  role?: string;
-  roleId?: string;
-}
-
-export interface RejectTeacherApplicationInput {
-  reason?: string | null;
-}
-
-export class MyTeacherApplication {
+export class TeacherApplicationRecord {
   readonly id: string;
   readonly orgId: string;
-  readonly orgName: string;
-  readonly orgSlug: string;
-  readonly orgLogoUrl: string | null;
-  readonly orgCountry: string | null;
+  readonly applicantUserId: string;
+  readonly applicant: ApplicationUserSummaryDto | null;
   readonly appliedSubjects: string[];
-  readonly appliedSubjectDetails: ApplicationSubjectItem[];
+  readonly appliedSubjectDetails: ApplicationSubjectDto[];
   readonly status: TeacherApplicationStatus;
   readonly rejectionReason: string | null;
+  readonly reviewedBy: string | null;
+  readonly reviewer: ApplicationUserSummaryDto | null;
+  readonly reviewedAt: string | null;
   readonly coverLetter: string | null;
   readonly qualifications: string | null;
-  readonly reviewedAt: string | null;
+  readonly assignedRole: string | null;
+  readonly assignedRoleId: string | null;
+  readonly assignedRoleName: string | null;
+  readonly approvedSubjects: string[] | null;
+  readonly approvedSubjectDetails: ApplicationSubjectDto[] | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 
-  constructor(dto: MyTeacherApplicationDto) {
-    this.id = dto.id;
-    this.orgId = dto.orgId;
-    this.orgName = dto.orgName;
-    this.orgSlug = dto.orgSlug;
-    this.orgLogoUrl = dto.orgLogoUrl ?? null;
-    this.orgCountry = dto.orgCountry ?? null;
-    this.appliedSubjects = dto.appliedSubjects;
-    this.appliedSubjectDetails = dto.appliedSubjectDetails;
-    this.status = (dto.status as TeacherApplicationStatus) ?? 'pending_review';
-    this.rejectionReason = dto.rejectionReason ?? null;
-    this.coverLetter = dto.coverLetter ?? null;
-    this.qualifications = dto.qualifications ?? null;
-    this.reviewedAt = dto.reviewedAt ?? null;
-    this.createdAt = dto.createdAt;
-    this.updatedAt = dto.updatedAt;
+  constructor(props: TeacherApplicationProps) {
+    this.id = props.id;
+    this.orgId = props.orgId;
+    this.applicantUserId = props.applicantUserId;
+    this.applicant = props.applicant ?? null;
+    this.appliedSubjects = props.appliedSubjects ?? [];
+    this.appliedSubjectDetails = props.appliedSubjectDetails ?? [];
+    this.status = TeacherApplicationRecord.normalizeStatus(props.status);
+    this.rejectionReason = props.rejectionReason ?? null;
+    this.reviewedBy = props.reviewedBy ?? null;
+    this.reviewer = props.reviewer ?? null;
+    this.reviewedAt = props.reviewedAt ?? null;
+    this.coverLetter = props.coverLetter ?? null;
+    this.qualifications = props.qualifications ?? null;
+    this.assignedRole = props.assignedRole ?? null;
+    this.assignedRoleId = props.assignedRoleId ?? null;
+    this.assignedRoleName = props.assignedRoleName ?? null;
+    this.approvedSubjects = props.approvedSubjects ?? null;
+    this.approvedSubjectDetails = props.approvedSubjectDetails ?? null;
+    this.createdAt = props.createdAt;
+    this.updatedAt = props.updatedAt;
   }
 
-  static fromDto(dto: MyTeacherApplicationDto): MyTeacherApplication {
-    return new MyTeacherApplication(dto);
+  static fromDto(dto: TeacherApplicationDto): TeacherApplicationRecord {
+    return new TeacherApplicationRecord(dto);
+  }
+
+  private static normalizeStatus(status: string): TeacherApplicationStatus {
+    switch (status) {
+      case 'approved':
+      case 'rejected':
+      case 'auto_rejected':
+      case 'pending_review':
+        return status;
+      default:
+        return 'pending_review';
+    }
   }
 
   isPending(): boolean {
@@ -128,5 +90,56 @@ export class MyTeacherApplication {
 
   isRejected(): boolean {
     return this.status === 'rejected' || this.status === 'auto_rejected';
+  }
+
+  get activeSubjects(): ApplicationSubjectDto[] {
+    if (this.isApproved() && this.approvedSubjectDetails?.length) {
+      return this.approvedSubjectDetails;
+    }
+    return this.appliedSubjectDetails;
+  }
+
+  get applicantDisplayName(): string {
+    return (
+      this.applicant?.fullName?.trim() ||
+      [this.applicant?.firstName, this.applicant?.lastName]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      this.applicant?.email ||
+      this.applicantUserId
+    );
+  }
+}
+
+export type TeacherApplicationSettingsProps = TeacherApplicationSettingsDto;
+
+export class TeacherApplicationSettings {
+  readonly organizationId: string;
+  readonly acceptingTeachers: boolean;
+  readonly marketplaceListed: boolean;
+  readonly acceptingTeachersFor: string[];
+  readonly setupStatus: MarketplaceSetupStatusDto;
+
+  constructor(props: TeacherApplicationSettingsProps) {
+    this.organizationId = props.organizationId;
+    this.acceptingTeachers = props.acceptingTeachers;
+    this.marketplaceListed = props.marketplaceListed;
+    this.acceptingTeachersFor = props.acceptingTeachersFor ?? [];
+    this.setupStatus = props.setupStatus;
+  }
+
+  static fromDto(
+    dto: TeacherApplicationSettingsDto,
+  ): TeacherApplicationSettings {
+    return new TeacherApplicationSettings(dto);
+  }
+
+  get isReadyForEnrollment(): boolean {
+    return this.setupStatus.readyForStudentEnrollment;
+  }
+
+  get isReadyForHiring(): boolean {
+    return this.setupStatus.readyForTeacherHiring;
   }
 }

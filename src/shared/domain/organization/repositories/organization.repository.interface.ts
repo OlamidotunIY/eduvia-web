@@ -1,98 +1,83 @@
 import type {
-  MarketplaceOrganization,
-  MarketplaceOrganizationDetail,
-  MarketplaceSubjectItem,
-} from '../entities/marketplace-organization.entity';
-import type { OrganizationRoleDefinition } from '../entities/organization-role.entity';
-import type { OrganizationPermissionDefinition } from '../entities/organization-permission.entity';
-import type { OrgAnalyticsEntity } from '../entities/org-analytics.entity';
-import type {
-  ApplyToOrganizationInput,
-  ApproveTeacherApplicationInput,
-  MyTeacherApplication,
-  RejectTeacherApplicationInput,
-  TeacherApplicationRecord,
-  TeacherApplicationSettings,
-  TeacherApplicationStatus,
-} from '../entities/teacher-application.entity';
-import type {
+  ApproveApplicationDto,
+  ChangeMemberRoleDto,
   CreateOrganizationDto,
   CreateOrganizationRoleDto,
+  RejectApplicationDto,
+  SendInvitationDto,
   UpdateOrganizationDto,
   UpdateOrganizationRoleDto,
-  SendInvitationDto,
-  ChangeMemberRoleDto,
+  UpdateTeacherApplicationSettingsDto,
 } from '@/shared/api/generated';
+import type { OrgAnalyticsData } from '../entities/org-analytics.entity';
 import type { OrganizationMemberRecord } from '../entities/organization-member.entity';
+import type { OrganizationPermissionItem } from '../entities/organization-permission.entity';
+import type { OrganizationPublicProfile } from '../entities/organization-public-profile.entity';
+import type { OrganizationRoleDefinition } from '../entities/organization-role.entity';
+import type {
+  TeacherApplicationRecord,
+  TeacherApplicationSettings,
+} from '../entities/teacher-application.entity';
 
-export interface OrganizationPublicProfileRecord {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  logoUrl: string | null;
-  coverImageUrl?: string | null;
-  marketplaceFaqs?: Array<{ question: string; answer: string }>;
-  websiteUrl: string | null;
-  contactEmail: string;
-  country: string;
-  timezone: string;
-  status: string;
-  marketplaceListed: boolean;
-  acceptingTeachers: boolean;
-}
-
-export interface UpdateOrganizationProfilePayload extends UpdateOrganizationDto {
-  coverImageUrl?: string | null;
-  marketplaceFaqs?: Array<{ question: string; answer: string }>;
-}
-
-export interface UpdateMarketplaceApplicationSettingsPayload {
-  acceptingTeachers?: boolean;
-  marketplaceListed?: boolean;
-  acceptingTeachersFor?: string[];
-}
-
-export abstract class IOrganizationRepository {
-  abstract create(input: CreateOrganizationDto): Promise<void>;
-  abstract getBySlug(slug: string): Promise<OrganizationPublicProfileRecord | null>;
-  abstract updateProfile(
+export interface IOrganizationRepository {
+  createOrganization(
+    payload: CreateOrganizationDto,
+  ): Promise<{ organizationId: string }>;
+  switchOrganization(organizationId: string): Promise<void>;
+  getPublicProfile(organizationId: string): Promise<OrganizationPublicProfile>;
+  updateOrganizationProfile(
     organizationId: string,
-    input: UpdateOrganizationProfilePayload,
-  ): Promise<void>;
-  abstract listMarketplace(): Promise<MarketplaceOrganization[]>;
-  abstract getMarketplaceOrganizationDetail(slugOrId: string): Promise<MarketplaceOrganizationDetail>;
-  abstract listMyApplications(): Promise<MyTeacherApplication[]>;
-  abstract listMarketplaceOrganizationSubjects(organizationId: string): Promise<MarketplaceSubjectItem[]>;
-  abstract apply(organizationId: string, input?: ApplyToOrganizationInput): Promise<void>;
-  abstract listApplications(
+    payload: UpdateOrganizationDto,
+  ): Promise<OrganizationPublicProfile>;
+  getTeacherApplicationSettings(
     organizationId: string,
-    status?: TeacherApplicationStatus,
-  ): Promise<TeacherApplicationRecord[]>;
-  abstract getApplicationSettings(organizationId: string): Promise<TeacherApplicationSettings>;
-  abstract updateApplicationSettings(
-    organizationId: string,
-    input: UpdateMarketplaceApplicationSettingsPayload,
   ): Promise<TeacherApplicationSettings>;
-  abstract approveApplication(
+  updateTeacherApplicationSettings(
+    organizationId: string,
+    payload: UpdateTeacherApplicationSettingsDto,
+  ): Promise<TeacherApplicationSettings>;
+  listApplications(
+    organizationId: string,
+    status?: string,
+  ): Promise<TeacherApplicationRecord[]>;
+  approveApplication(
     organizationId: string,
     applicationId: string,
-    input?: ApproveTeacherApplicationInput,
-  ): Promise<unknown>;
-  abstract rejectApplication(
+    payload: ApproveApplicationDto,
+  ): Promise<TeacherApplicationRecord>;
+  rejectApplication(
     organizationId: string,
     applicationId: string,
-    input?: RejectTeacherApplicationInput,
+    payload: RejectApplicationDto,
+  ): Promise<TeacherApplicationRecord>;
+  listMembers(organizationId: string): Promise<OrganizationMemberRecord[]>;
+  inviteMember(
+    organizationId: string,
+    payload: SendInvitationDto,
   ): Promise<unknown>;
-  abstract selectActive(organizationId: string): Promise<void>;
-  abstract listRoles(organizationId: string): Promise<OrganizationRoleDefinition[]>;
-  abstract listPermissions(organizationId: string): Promise<OrganizationPermissionDefinition[]>;
-  abstract provisionRoles(organizationId: string): Promise<void>;
-  abstract createRole(organizationId: string, input: CreateOrganizationRoleDto): Promise<void>;
-  abstract updateRole(organizationId: string, roleId: string, input: UpdateOrganizationRoleDto): Promise<void>;
-  abstract listMembers(organizationId: string): Promise<OrganizationMemberRecord[]>;
-  abstract inviteMember(organizationId: string, input: SendInvitationDto): Promise<unknown>;
-  abstract changeMemberRole(organizationId: string, userId: string, input: ChangeMemberRoleDto): Promise<unknown>;
-  abstract suspendMember(organizationId: string, userId: string): Promise<unknown>;
-  abstract getAnalytics(organizationId: string, date?: string): Promise<OrgAnalyticsEntity>;
+  changeMemberRole(
+    organizationId: string,
+    memberId: string,
+    payload: ChangeMemberRoleDto,
+  ): Promise<unknown>;
+  suspendMember(organizationId: string, memberId: string): Promise<unknown>;
+  activateMember(organizationId: string, memberId: string): Promise<unknown>;
+  listPermissions(
+    organizationId: string,
+  ): Promise<OrganizationPermissionItem[]>;
+  listRoles(organizationId: string): Promise<OrganizationRoleDefinition[]>;
+  createRole(
+    organizationId: string,
+    payload: CreateOrganizationRoleDto,
+  ): Promise<OrganizationRoleDefinition>;
+  updateRole(
+    organizationId: string,
+    roleId: string,
+    payload: UpdateOrganizationRoleDto,
+  ): Promise<OrganizationRoleDefinition>;
+  deleteRole(organizationId: string, roleId: string): Promise<void>;
+  getAnalytics(
+    organizationId: string,
+    snapshotDate?: string,
+  ): Promise<OrgAnalyticsData>;
 }

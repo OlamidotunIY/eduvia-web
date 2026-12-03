@@ -1,5 +1,7 @@
 export * from "./auth";
+export * from "./billing";
 export * from "./organization";
+export * from "./marketplace";
 export * from "./classroom";
 export * from "./subject";
 export * from "./assessment";
