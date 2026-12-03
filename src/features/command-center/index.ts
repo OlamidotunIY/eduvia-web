@@ -1,1 +1,2 @@
-export { CommandCenterPage } from "./presentation/pages/command-center.page";
+export * from "./application";
+export * from "./presentation";
