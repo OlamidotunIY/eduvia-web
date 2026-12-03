@@ -1,6 +1,7 @@
 import type {
   CreateAiConversationRequestDto,
   RejectAiProposalRequestDto,
+  ResumeTeacherAiTurnRequestDto,
   SendTeacherAiMessageRequestDto,
   SendTeacherVoiceTurnRequestDto,
   UpsertAiDelegationPolicyRequestDto,
@@ -11,12 +12,15 @@ import {
   AiDelegationPolicy,
   AiEntitlements,
   AiMessage,
+  type AiCitation,
   type AiConversationListResult,
   type AiDelegationMode,
   type AiMessageMetadata,
   type AiProposalListResult,
   type AiStreamEvent,
+  type AiTurnUsage,
   type ICommandCenterRepository,
+  type ToolStepProgress,
 } from "@/shared/domain";
 import type { OrgAiQuotaSummary } from "@/shared/store";
 import { commandCenterApi } from "../rest/command-center.api";
@@ -92,6 +96,22 @@ export class CommandCenterRepository implements ICommandCenterRepository {
     signal?: AbortSignal,
   ): Promise<void> {
     await commandCenterApi.streamMessage(
+      orgId,
+      conversationId,
+      input,
+      onEvent,
+      signal,
+    );
+  }
+
+  async streamResumeTurn(
+    orgId: string,
+    conversationId: string,
+    input: ResumeTeacherAiTurnRequestDto,
+    onEvent: (event: AiStreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await commandCenterApi.streamResumeTurn(
       orgId,
       conversationId,
       input,
@@ -226,6 +246,12 @@ export class CommandCenterRepository implements ICommandCenterRepository {
       rawRole === "tool"
         ? rawRole
         : "assistant";
+    const citations = this.toCitations(metadata?.citations);
+    const usage = this.toUsage(metadata?.usage);
+    const toolSteps = this.toToolSteps(
+      metadata?.toolExecutionsSummary ?? metadata?.tool_executions_summary,
+    );
+
     return new AiMessage({
       id: String(data.id ?? ""),
       conversationId: String(data.conversationId ?? ""),
@@ -236,8 +262,124 @@ export class CommandCenterRepository implements ICommandCenterRepository {
           ? data.inputMode
           : undefined,
       metadata,
+      citations,
+      usage,
+      toolSteps,
       createdAt: String(data.createdAt ?? new Date().toISOString()),
     });
+  }
+
+  private toCitations(raw: unknown): AiCitation[] {
+    if (!Array.isArray(raw)) return [];
+    const results: AiCitation[] = [];
+    for (const item of raw) {
+      const rec = this.toRecord(item);
+      const url =
+        typeof rec.url === "string"
+          ? rec.url
+          : typeof rec.source_uri === "string"
+            ? rec.source_uri
+            : undefined;
+      const title =
+        typeof rec.title === "string" && rec.title.trim()
+          ? rec.title.trim()
+          : url ?? "";
+      if (!title) continue;
+      results.push({
+        url,
+        title,
+        description:
+          typeof rec.description === "string"
+            ? rec.description
+            : typeof rec.excerpt === "string"
+              ? rec.excerpt
+              : undefined,
+        sourceType:
+          typeof rec.source_type === "string"
+            ? rec.source_type
+            : typeof rec.sourceType === "string"
+              ? rec.sourceType
+              : undefined,
+      });
+    }
+    return results;
+  }
+
+  private toUsage(raw: unknown): AiTurnUsage | undefined {
+    if (!raw || typeof raw !== "object") return undefined;
+    const rec = this.toRecord(raw);
+    const inputTokens =
+      typeof rec.input_tokens === "number"
+        ? rec.input_tokens
+        : typeof rec.inputTokens === "number"
+          ? rec.inputTokens
+          : typeof rec.prompt_tokens === "number"
+            ? rec.prompt_tokens
+            : undefined;
+    const outputTokens =
+      typeof rec.output_tokens === "number"
+        ? rec.output_tokens
+        : typeof rec.outputTokens === "number"
+          ? rec.outputTokens
+          : typeof rec.completion_tokens === "number"
+            ? rec.completion_tokens
+            : undefined;
+    const reasoningTokens =
+      typeof rec.reasoning_tokens === "number"
+        ? rec.reasoning_tokens
+        : typeof rec.reasoningTokens === "number"
+          ? rec.reasoningTokens
+          : undefined;
+    const totalTokens =
+      typeof rec.total_tokens === "number"
+        ? rec.total_tokens
+        : typeof rec.totalTokens === "number"
+          ? rec.totalTokens
+          : undefined;
+    if (
+      inputTokens === undefined &&
+      outputTokens === undefined &&
+      reasoningTokens === undefined &&
+      totalTokens === undefined
+    ) {
+      return undefined;
+    }
+    return { inputTokens, outputTokens, reasoningTokens, totalTokens };
+  }
+
+  private toToolSteps(raw: unknown): ToolStepProgress[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item, idx): ToolStepProgress | null => {
+        const rec = this.toRecord(item);
+        const toolName =
+          typeof rec.tool_name === "string"
+            ? rec.tool_name
+            : typeof rec.toolName === "string"
+              ? rec.toolName
+              : null;
+        if (!toolName) return null;
+        const rawStatus = String(rec.status ?? "succeeded");
+        const status: ToolStepProgress["status"] =
+          rawStatus === "running"
+            ? "running"
+            : rawStatus === "proposed"
+              ? "proposed"
+              : rawStatus === "duplicate_skipped" || rawStatus === "skipped"
+                ? "skipped"
+                : rawStatus === "error" ||
+                    rawStatus === "denied" ||
+                    rawStatus === "failed"
+                  ? "failed"
+                  : "succeeded";
+        return {
+          id: String(rec.execution_id ?? rec.executionId ?? `${toolName}-${idx}`),
+          toolName,
+          status,
+          summary: typeof rec.summary === "string" ? rec.summary : undefined,
+        };
+      })
+      .filter((s): s is ToolStepProgress => s !== null);
   }
 
   private toConversation(raw: unknown): AiConversation {

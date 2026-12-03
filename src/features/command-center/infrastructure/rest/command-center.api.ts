@@ -2,6 +2,7 @@ import { apiClient } from "@/shared/api";
 import type {
   CreateAiConversationRequestDto,
   RejectAiProposalRequestDto,
+  ResumeTeacherAiTurnRequestDto,
   SendTeacherAiMessageRequestDto,
   SendTeacherVoiceTurnRequestDto,
   UpsertAiDelegationPolicyRequestDto,
@@ -14,6 +15,81 @@ export class AiQuotaError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AiQuotaError";
+  }
+}
+
+async function consumeSsePost(
+  path: string,
+  body: unknown,
+  onEvent: (event: AiStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const token = authStore.getState().accessToken;
+  const url = new URL(path, API_BASE_URL);
+
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (response.status === 402 || response.status === 429) {
+    const text = await response.text().catch(() => "");
+    throw new AiQuotaError(
+      text || "Your organization has reached its AI usage quota.",
+    );
+  }
+
+  if (!response.ok || !response.body) {
+    const text = await response.text().catch(() => "");
+    throw new Error(text || `AI stream failed (${response.status})`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? "";
+
+    for (const frame of frames) {
+      if (!frame.trim()) continue;
+      let eventName: AiStreamEvent["event"] = "delta";
+      const dataLines: string[] = [];
+
+      for (const line of frame.split(/\r?\n/)) {
+        if (line.startsWith("event:")) {
+          const parsed = line.slice(6).trim();
+          if (parsed) eventName = parsed as AiStreamEvent["event"];
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+
+      const rawData = dataLines.join("\n");
+      if (!rawData) continue;
+      try {
+        onEvent({
+          event: eventName,
+          data: JSON.parse(rawData) as Record<string, unknown>,
+        });
+      } catch {
+        onEvent({
+          event: eventName,
+          data: { text: rawData },
+        });
+      }
+    }
   }
 }
 
@@ -80,84 +156,33 @@ export const commandCenterApi = {
       )
       .then((r) => r.data),
 
-  async streamMessage(
+  streamMessage: (
     orgId: string,
     conversationId: string,
     body: SendTeacherAiMessageRequestDto,
     onEvent: (event: AiStreamEvent) => void,
     signal?: AbortSignal,
-  ): Promise<void> {
-    const token = authStore.getState().accessToken;
-    const url = new URL(
+  ) =>
+    consumeSsePost(
       `/organizations/${orgId}/ai/conversations/${conversationId}/messages/stream`,
-      API_BASE_URL,
-    );
-
-    const response = await fetch(url.toString(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
+      body,
+      onEvent,
       signal,
-    });
+    ),
 
-    if (response.status === 402 || response.status === 429) {
-      const text = await response.text().catch(() => "");
-      throw new AiQuotaError(
-        text || "Your organization has reached its AI usage quota.",
-      );
-    }
-
-    if (!response.ok || !response.body) {
-      const text = await response.text().catch(() => "");
-      throw new Error(text || `AI stream failed (${response.status})`);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() ?? "";
-
-      for (const frame of frames) {
-        if (!frame.trim()) continue;
-        let eventName: AiStreamEvent["event"] = "delta";
-        const dataLines: string[] = [];
-
-        for (const line of frame.split(/\r?\n/)) {
-          if (line.startsWith("event:")) {
-            const parsed = line.slice(6).trim();
-            if (parsed) eventName = parsed as AiStreamEvent["event"];
-          } else if (line.startsWith("data:")) {
-            dataLines.push(line.slice(5).trim());
-          }
-        }
-
-        const rawData = dataLines.join("\n");
-        if (!rawData) continue;
-        try {
-          onEvent({
-            event: eventName,
-            data: JSON.parse(rawData) as Record<string, unknown>,
-          });
-        } catch {
-          onEvent({
-            event: eventName,
-            data: { text: rawData },
-          });
-        }
-      }
-    }
-  },
+  streamResumeTurn: (
+    orgId: string,
+    conversationId: string,
+    body: ResumeTeacherAiTurnRequestDto,
+    onEvent: (event: AiStreamEvent) => void,
+    signal?: AbortSignal,
+  ) =>
+    consumeSsePost(
+      `/organizations/${orgId}/ai/conversations/${conversationId}/resume/stream`,
+      body,
+      onEvent,
+      signal,
+    ),
 
   listProposals: (orgId: string, status?: string, conversationId?: string) =>
     apiClient

@@ -1,6 +1,7 @@
 import type {
   CreateAiConversationRequestDto,
   RejectAiProposalRequestDto,
+  ResumeTeacherAiTurnRequestDto,
   SendTeacherAiMessageRequestDto,
   SendTeacherVoiceTurnRequestDto,
   UpsertAiDelegationPolicyRequestDto,
@@ -17,8 +18,10 @@ export interface AiStreamEvent {
   event:
     | "user_message"
     | "status"
+    | "reasoning"
     | "delta"
     | "tool"
+    | "interrupt"
     | "proposal"
     | "ui_action"
     | "done"
@@ -64,6 +67,13 @@ export interface ICommandCenterRepository {
     orgId: string,
     conversationId: string,
     input: SendTeacherAiMessageRequestDto,
+    onEvent: (event: AiStreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  streamResumeTurn(
+    orgId: string,
+    conversationId: string,
+    input: ResumeTeacherAiTurnRequestDto,
     onEvent: (event: AiStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void>;

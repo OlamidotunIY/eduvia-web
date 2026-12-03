@@ -38,6 +38,32 @@ export interface ToolStepProgress {
   toolName: string;
   status: "running" | "succeeded" | "failed" | "proposed" | "skipped";
   summary?: string;
+  output?: string;
+  errorText?: string;
+}
+
+export interface AiCitation {
+  url?: string;
+  title: string;
+  description?: string;
+  sourceType?: string;
+}
+
+export interface AiInterruptItem {
+  interruptId: string;
+  toolName: string;
+  arguments: Record<string, unknown>;
+  humanSummary: string;
+  riskLevel?: string | null;
+  allowedDecisions: Array<"approve" | "edit" | "reject">;
+  decisionStatus: "pending" | "submitting" | "approved" | "rejected";
+}
+
+export interface AiTurnUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
 }
 
 export interface AiDeepLinkAction {
@@ -52,7 +78,9 @@ export interface AiDeepLinkAction {
 export interface AiMessageMetadata {
   uiActions?: AiDeepLinkAction[];
   proposals?: AiActionProposal[];
+  citations?: AiCitation[];
   toolsUsed?: string[];
+  usage?: AiTurnUsage;
   audioBase64?: string;
   audioMimeType?: string;
   transcript?: string;
@@ -72,8 +100,12 @@ export interface AiMessageProps {
   orchestration?: OrchestrationPlan;
   spokenNote?: string;
   statusLabel?: string;
+  reasoning?: string;
   activeTools?: string[];
   toolSteps?: ToolStepProgress[];
+  interrupts?: AiInterruptItem[];
+  citations?: AiCitation[];
+  usage?: AiTurnUsage;
   isStreaming?: boolean;
   sendError?: string;
 }
@@ -91,8 +123,12 @@ export class AiMessage {
   readonly orchestration?: OrchestrationPlan;
   readonly spokenNote?: string;
   readonly statusLabel?: string;
+  readonly reasoning?: string;
   readonly activeTools: string[];
   readonly toolSteps: ToolStepProgress[];
+  readonly interrupts: AiInterruptItem[];
+  readonly citations: AiCitation[];
+  readonly usage?: AiTurnUsage;
   readonly isStreaming: boolean;
   readonly sendError?: string;
 
@@ -109,8 +145,12 @@ export class AiMessage {
     this.orchestration = props.orchestration;
     this.spokenNote = props.spokenNote;
     this.statusLabel = props.statusLabel;
+    this.reasoning = props.reasoning;
     this.activeTools = props.activeTools ?? [];
     this.toolSteps = props.toolSteps ?? [];
+    this.interrupts = props.interrupts ?? [];
+    this.citations = props.citations ?? props.metadata?.citations ?? [];
+    this.usage = props.usage ?? props.metadata?.usage;
     this.isStreaming = Boolean(props.isStreaming);
     this.sendError = props.sendError;
   }
@@ -125,6 +165,22 @@ export class AiMessage {
 
   hasToolSteps(): boolean {
     return this.toolSteps.length > 0;
+  }
+
+  hasCitations(): boolean {
+    return this.citations.length > 0;
+  }
+
+  get pendingInterrupts(): AiInterruptItem[] {
+    return this.interrupts.filter(
+      (i) => i.decisionStatus === "pending" || i.decisionStatus === "submitting",
+    );
+  }
+
+  get resolvedInterrupts(): AiInterruptItem[] {
+    return this.interrupts.filter(
+      (i) => i.decisionStatus === "approved" || i.decisionStatus === "rejected",
+    );
   }
 
   get uiActions(): AiDeepLinkAction[] {
@@ -160,8 +216,12 @@ export class AiMessage {
       orchestration: this.orchestration,
       spokenNote: this.spokenNote,
       statusLabel: this.statusLabel,
+      reasoning: this.reasoning,
       activeTools: this.activeTools,
       toolSteps: this.toolSteps,
+      interrupts: this.interrupts,
+      citations: this.citations,
+      usage: this.usage,
       isStreaming: this.isStreaming,
       sendError: this.sendError,
       ...patch,

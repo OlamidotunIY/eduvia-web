@@ -4,6 +4,9 @@ import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import {
   AiConversation,
   AiMessage,
+  type AiCitation,
+  type AiInterruptItem,
+  type AiTurnUsage,
   type CommandMode,
   type ContextAttachment,
   type ToolStepProgress,
@@ -369,8 +372,10 @@ export function useCommandCenterSession() {
         );
 
         let accumulated = "";
+        let accumulatedReasoning = "";
         let currentTools: string[] = [];
         let currentToolSteps: ToolStepProgress[] = [];
+        let currentInterrupts: AiInterruptItem[] = [];
 
         const updateAssistantMessage = (
           patch: Partial<ConstructorParameters<typeof AiMessage>[0]>,
@@ -427,6 +432,57 @@ export function useCommandCenterSession() {
                       : t,
                   ),
                 );
+              }
+            } else if (evt.event === "reasoning") {
+              const chunk =
+                typeof evt.data.text === "string"
+                  ? evt.data.text
+                  : typeof evt.data.delta === "string"
+                    ? evt.data.delta
+                    : "";
+              if (chunk) {
+                accumulatedReasoning += chunk;
+                updateAssistantMessage({ reasoning: accumulatedReasoning });
+              }
+            } else if (evt.event === "interrupt") {
+              const interruptId = String(
+                evt.data.interrupt_id ?? evt.data.interruptId ?? `int-${Date.now()}`,
+              );
+              const toolName = String(
+                evt.data.tool_name ?? evt.data.toolName ?? "action",
+              );
+              const humanSummary = String(
+                evt.data.human_summary ??
+                  evt.data.humanSummary ??
+                  `Approve ${toolName}`,
+              );
+              const args =
+                evt.data.arguments && typeof evt.data.arguments === "object"
+                  ? (evt.data.arguments as Record<string, unknown>)
+                  : {};
+              const riskLevel =
+                typeof evt.data.risk_level === "string"
+                  ? evt.data.risk_level
+                  : typeof evt.data.riskLevel === "string"
+                    ? evt.data.riskLevel
+                    : null;
+              if (!currentInterrupts.some((i) => i.interruptId === interruptId)) {
+                currentInterrupts = [
+                  ...currentInterrupts,
+                  {
+                    interruptId,
+                    toolName,
+                    arguments: args,
+                    humanSummary,
+                    riskLevel,
+                    allowedDecisions: ["approve", "reject"],
+                    decisionStatus: "pending",
+                  },
+                ];
+                updateAssistantMessage({
+                  interrupts: currentInterrupts,
+                  statusLabel: undefined,
+                });
               }
             } else if (evt.event === "status") {
               const nextStatus =
@@ -552,10 +608,70 @@ export function useCommandCenterSession() {
                 accumulated.slice(0, 80),
               );
             } else if (evt.event === "done") {
+              const rawCitations = Array.isArray(evt.data.citations)
+                ? (evt.data.citations as Record<string, unknown>[])
+                : [];
+              const citations: AiCitation[] = rawCitations
+                .map((c): AiCitation | null => {
+                  const url =
+                    typeof c.url === "string"
+                      ? c.url
+                      : typeof c.source_uri === "string"
+                        ? c.source_uri
+                        : undefined;
+                  const title =
+                    typeof c.title === "string" && c.title.trim()
+                      ? c.title.trim()
+                      : url ?? "";
+                  if (!title) return null;
+                  return {
+                    url,
+                    title,
+                    description:
+                      typeof c.description === "string"
+                        ? c.description
+                        : typeof c.excerpt === "string"
+                          ? c.excerpt
+                          : undefined,
+                  };
+                })
+                .filter((c): c is AiCitation => c !== null);
+
+              const rawUsage =
+                evt.data.usage && typeof evt.data.usage === "object"
+                  ? (evt.data.usage as Record<string, unknown>)
+                  : undefined;
+              const usage: AiTurnUsage | undefined = rawUsage
+                ? {
+                    inputTokens:
+                      typeof rawUsage.input_tokens === "number"
+                        ? rawUsage.input_tokens
+                        : typeof rawUsage.prompt_tokens === "number"
+                          ? rawUsage.prompt_tokens
+                          : undefined,
+                    outputTokens:
+                      typeof rawUsage.output_tokens === "number"
+                        ? rawUsage.output_tokens
+                        : typeof rawUsage.completion_tokens === "number"
+                          ? rawUsage.completion_tokens
+                          : undefined,
+                    reasoningTokens:
+                      typeof rawUsage.reasoning_tokens === "number"
+                        ? rawUsage.reasoning_tokens
+                        : undefined,
+                    totalTokens:
+                      typeof rawUsage.total_tokens === "number"
+                        ? rawUsage.total_tokens
+                        : undefined,
+                  }
+                : undefined;
+
               updateAssistantMessage({
                 statusLabel: undefined,
                 activeTools: [],
                 isStreaming: false,
+                ...(citations.length > 0 ? { citations } : {}),
+                ...(usage ? { usage } : {}),
               });
             } else if (evt.event === "error") {
               const msg =
@@ -726,6 +842,172 @@ export function useCommandCenterSession() {
     [sendPrompt],
   );
 
+  const handleResumeInterrupt = useCallback(
+    async (
+      threadId: string,
+      messageId: string,
+      interruptId: string,
+      decision: "approve" | "reject",
+    ) => {
+      if (!orgId || isSending) return;
+
+      setIsSending(true);
+      setNoticeBanner(null);
+      abortControllerRef.current?.abort();
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+      sendingThreadIdRef.current = threadId;
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === threadId
+            ? t.withPatch({
+                isRunning: true,
+                messages: t.messages.map((m) =>
+                  m.id === messageId
+                    ? m.withPatch({
+                        isStreaming: true,
+                        statusLabel:
+                          decision === "approve"
+                            ? "Running approved action…"
+                            : "Cancelling action…",
+                        interrupts: m.interrupts.map((item) =>
+                          item.interruptId === interruptId
+                            ? { ...item, decisionStatus: "submitting" as const }
+                            : item,
+                        ),
+                      })
+                    : m,
+                ),
+              })
+            : t,
+        ),
+      );
+
+      let resumedContent = "";
+      try {
+        await commandCenterRepository.streamResumeTurn(
+          orgId,
+          threadId,
+          { decision },
+          (evt) => {
+            if (evt.event === "delta") {
+              const delta =
+                typeof evt.data.delta === "string"
+                  ? evt.data.delta
+                  : typeof evt.data.text === "string"
+                    ? evt.data.text
+                    : "";
+              if (!delta) return;
+              resumedContent += delta;
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        preview: resumedContent.slice(0, 80),
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({
+                                content: resumedContent,
+                                statusLabel: undefined,
+                                interrupts: m.interrupts.map((item) =>
+                                  item.interruptId === interruptId
+                                    ? {
+                                        ...item,
+                                        decisionStatus:
+                                          decision === "approve"
+                                            ? ("approved" as const)
+                                            : ("rejected" as const),
+                                      }
+                                    : item,
+                                ),
+                              })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            } else if (evt.event === "done") {
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        isRunning: false,
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({
+                                statusLabel: undefined,
+                                isStreaming: false,
+                                interrupts: m.interrupts.map((item) =>
+                                  item.interruptId === interruptId
+                                    ? {
+                                        ...item,
+                                        decisionStatus:
+                                          decision === "approve"
+                                            ? ("approved" as const)
+                                            : ("rejected" as const),
+                                      }
+                                    : item,
+                                ),
+                              })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            } else if (evt.event === "error") {
+              const msg =
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : "Failed to resume action.";
+              setNoticeBanner(msg);
+            }
+          },
+          abortController.signal,
+        );
+      } catch (error) {
+        if ((error as { name?: string })?.name !== "AbortError") {
+          setNoticeBanner(
+            error instanceof Error
+              ? error.message
+              : "Failed to resume action.",
+          );
+        }
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === threadId
+              ? t.withPatch({
+                  isRunning: false,
+                  messages: t.messages.map((m) =>
+                    m.id === messageId
+                      ? m.withPatch({
+                          statusLabel: undefined,
+                          isStreaming: false,
+                          interrupts: m.interrupts.map((item) =>
+                            item.interruptId === interruptId
+                              ? { ...item, decisionStatus: "pending" as const }
+                              : item,
+                          ),
+                        })
+                      : m,
+                  ),
+                })
+              : t,
+          ),
+        );
+      } finally {
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
+        sendingThreadIdRef.current = null;
+        setIsSending(false);
+      }
+    },
+    [isSending, orgId, setThreads],
+  );
+
   return {
     orgId,
     userRole,
@@ -753,5 +1035,6 @@ export function useCommandCenterSession() {
     handleStopGeneration,
     handleSpeakReply,
     handleRetryMessage,
+    handleResumeInterrupt,
   };
 }
