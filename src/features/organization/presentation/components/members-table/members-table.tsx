@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useForm } from "@tanstack/react-form";
 import { UsersRound } from "lucide-react";
 import { DataTable } from "@/shared/composites/data-table";
 import {
@@ -40,8 +41,12 @@ export function MembersTable({
   currentUserId,
   emptyAction,
 }: MembersTableProps) {
-  const [status, setStatus] = useState("all");
-  const [role, setRole] = useState("all");
+  const filterForm = useForm({
+    defaultValues: {
+      status: "all",
+      role: "all",
+    },
+  });
 
   const columns = useMemo(
     () =>
@@ -61,78 +66,95 @@ export function MembersTable({
     ],
   );
 
-  const filteredMembers = useMemo(() => {
-    return members.filter((member) => {
-      if (status !== "all" && member.status !== status) {
-        return false;
-      }
-      if (role !== "all") {
-        const formatted = formatRoleName(member.role).toLowerCase();
-        if (formatted !== formatRoleName(role).toLowerCase()) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [members, status, role]);
-
-  const isFiltered = status !== "all" || role !== "all";
-
-  const filterSlot = (
-    <div className="flex items-center gap-2 shrink-0">
-      <Select
-        value={status}
-        onValueChange={(value) => setStatus(value ?? "all")}
-      >
-        <SelectTrigger size="sm" className="h-8 shrink-0 min-w-32 rounded-lg text-xs">
-          <SelectValue>
-            {status === "all"
-              ? "All statuses"
-              : status.charAt(0).toUpperCase() + status.slice(1)}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent className="bg-popover border-border">
-          <SelectItem value="all">All statuses</SelectItem>
-          <SelectItem value="active">Active</SelectItem>
-          <SelectItem value="suspended">Suspended</SelectItem>
-          <SelectItem value="inactive">Inactive</SelectItem>
-        </SelectContent>
-      </Select>
-
-      <Select value={role} onValueChange={(value) => setRole(value ?? "all")}>
-        <SelectTrigger size="sm" className="h-8 shrink-0 min-w-32 rounded-lg text-xs">
-          <SelectValue>
-            {role === "all" ? "All roles" : formatRoleName(role)}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent className="bg-popover border-border">
-          <SelectItem value="all">All roles</SelectItem>
-          <SelectItem value="OrgOwner">Owner</SelectItem>
-          <SelectItem value="OrgAdmin">Admin</SelectItem>
-          <SelectItem value="LeadTeacher">Lead teacher</SelectItem>
-          <SelectItem value="Teacher">Teacher</SelectItem>
-          <SelectItem value="TeachingAssistant">Teaching assistant</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-  );
-
   return (
-    <DataTable
-      columns={columns}
-      data={filteredMembers}
-      isLoading={isLoading}
-      isReloading={isReloading}
-      onReload={onReload}
-      filterSlot={filterSlot}
-      isFiltered={isFiltered}
-      searchKey="member"
-      searchPlaceholder="Search members by name or email..."
-      columnLabels={memberColumnLabels}
-      emptyIcon={UsersRound}
-      emptyHeading="No members found"
-      emptyDescription="Invite members to your organization to get started."
-      emptyAction={emptyAction}
-    />
+    <filterForm.Subscribe selector={(state) => state.values}>
+      {({ status, role }) => {
+        const filteredMembers = members.filter((member) => {
+          if (status !== "all" && member.status !== status) {
+            return false;
+          }
+          if (role !== "all") {
+            const formatted = formatRoleName(member.role).toLowerCase();
+            if (formatted !== formatRoleName(role).toLowerCase()) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        const isFiltered = status !== "all" || role !== "all";
+
+        const filterSlot = (
+          <div className="flex items-center gap-2 shrink-0">
+            <filterForm.Field name="status">
+              {(field) => (
+                <Select
+                  value={field.state.value}
+                  onValueChange={(value) => field.handleChange(value ?? "all")}
+                >
+                  <SelectTrigger size="sm" className="h-8 shrink-0 min-w-32 rounded-lg text-xs">
+                    <SelectValue>
+                      {field.state.value === "all"
+                        ? "All statuses"
+                        : field.state.value.charAt(0).toUpperCase() + field.state.value.slice(1)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border-border">
+                    <SelectItem value="all">All statuses</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </filterForm.Field>
+
+            <filterForm.Field name="role">
+              {(field) => (
+                <Select
+                  value={field.state.value}
+                  onValueChange={(value) => field.handleChange(value ?? "all")}
+                >
+                  <SelectTrigger size="sm" className="h-8 shrink-0 min-w-32 rounded-lg text-xs">
+                    <SelectValue>
+                      {field.state.value === "all"
+                        ? "All roles"
+                        : formatRoleName(field.state.value)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border-border">
+                    <SelectItem value="all">All roles</SelectItem>
+                    <SelectItem value="OrgOwner">Owner</SelectItem>
+                    <SelectItem value="OrgAdmin">Admin</SelectItem>
+                    <SelectItem value="LeadTeacher">Lead teacher</SelectItem>
+                    <SelectItem value="Teacher">Teacher</SelectItem>
+                    <SelectItem value="TeachingAssistant">Teaching assistant</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </filterForm.Field>
+          </div>
+        );
+
+        return (
+          <DataTable
+            columns={columns}
+            data={filteredMembers}
+            isLoading={isLoading}
+            isReloading={isReloading}
+            onReload={onReload}
+            filterSlot={filterSlot}
+            isFiltered={isFiltered}
+            searchKey="member"
+            searchPlaceholder="Search members by name or email..."
+            columnLabels={memberColumnLabels}
+            emptyIcon={UsersRound}
+            emptyHeading="No members found"
+            emptyDescription="Invite members to your organization to get started."
+            emptyAction={emptyAction}
+          />
+        );
+      }}
+    </filterForm.Subscribe>
   );
 }

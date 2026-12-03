@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useForm } from "@tanstack/react-form";
 import { ShieldCheck } from "lucide-react";
 import { DataTable } from "@/shared/composites/data-table";
 import {
@@ -30,7 +31,11 @@ export function RolesTable({
   onSelectRole,
   canManage = true,
 }: RolesTableProps) {
-  const [typeFilter, setTypeFilter] = useState<"all" | "system" | "custom">("all");
+  const filterForm = useForm({
+    defaultValues: {
+      typeFilter: "all" as "all" | "system" | "custom",
+    },
+  });
 
   const columns = useMemo(
     () =>
@@ -41,61 +46,71 @@ export function RolesTable({
     [onSelectRole, canManage],
   );
 
-  const filteredRoles = useMemo(() => {
-    return roles.filter((role) => {
-      if (typeFilter === "system" && !role.isSystem) return false;
-      if (typeFilter === "custom" && role.isSystem) return false;
-      return true;
-    });
-  }, [roles, typeFilter]);
-
-  const isFiltered = typeFilter !== "all";
-
-  const filterSlot = (
-    <div className="flex items-center gap-2 shrink-0">
-      <Select
-        value={typeFilter}
-        onValueChange={(val) => setTypeFilter((val as "all" | "system" | "custom") ?? "all")}
-      >
-        <SelectTrigger size="sm" className="h-8 shrink-0 min-w-36 rounded-lg text-xs">
-          <SelectValue>
-            {typeFilter === "all"
-              ? "All role types"
-              : typeFilter === "system"
-                ? "System roles"
-                : "Custom roles"}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent className="bg-popover border-border">
-          <SelectItem value="all">All role types</SelectItem>
-          <SelectItem value="system">System roles</SelectItem>
-          <SelectItem value="custom">Custom roles</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-  );
-
   return (
-    <DataTable
-      columns={columns}
-      data={filteredRoles}
-      isLoading={isLoading}
-      isReloading={isReloading}
-      onReload={onReload}
-      filterSlot={filterSlot}
-      isFiltered={isFiltered}
-      searchKey="name"
-      searchPlaceholder="Search roles by name or description..."
-      onRowClick={onSelectRole}
-      getRowClassName={(role) =>
-        role.id === selectedRoleId
-          ? "bg-emerald-500/5 ring-1 ring-emerald-500/30"
-          : undefined
-      }
-      columnLabels={roleColumnLabels}
-      emptyIcon={ShieldCheck}
-      emptyHeading="No roles found"
-      emptyDescription="No organization roles match the selected filter."
-    />
+    <filterForm.Subscribe selector={(state) => state.values}>
+      {({ typeFilter }) => {
+        const filteredRoles = roles.filter((role) => {
+          if (typeFilter === "system" && !role.isSystem) return false;
+          if (typeFilter === "custom" && role.isSystem) return false;
+          return true;
+        });
+
+        const isFiltered = typeFilter !== "all";
+
+        const filterSlot = (
+          <div className="flex items-center gap-2 shrink-0">
+            <filterForm.Field name="typeFilter">
+              {(field) => (
+                <Select
+                  value={field.state.value}
+                  onValueChange={(val) =>
+                    field.handleChange((val as "all" | "system" | "custom") ?? "all")
+                  }
+                >
+                  <SelectTrigger size="sm" className="h-8 shrink-0 min-w-36 rounded-lg text-xs">
+                    <SelectValue>
+                      {field.state.value === "all"
+                        ? "All role types"
+                        : field.state.value === "system"
+                          ? "System roles"
+                          : "Custom roles"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border-border">
+                    <SelectItem value="all">All role types</SelectItem>
+                    <SelectItem value="system">System roles</SelectItem>
+                    <SelectItem value="custom">Custom roles</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </filterForm.Field>
+          </div>
+        );
+
+        return (
+          <DataTable
+            columns={columns}
+            data={filteredRoles}
+            isLoading={isLoading}
+            isReloading={isReloading}
+            onReload={onReload}
+            filterSlot={filterSlot}
+            isFiltered={isFiltered}
+            searchKey="name"
+            searchPlaceholder="Search roles by name or description..."
+            onRowClick={onSelectRole}
+            getRowClassName={(role) =>
+              role.id === selectedRoleId
+                ? "bg-emerald-500/5 ring-1 ring-emerald-500/30"
+                : undefined
+            }
+            columnLabels={roleColumnLabels}
+            emptyIcon={ShieldCheck}
+            emptyHeading="No roles found"
+            emptyDescription="No organization roles match the selected filter."
+          />
+        );
+      }}
+    </filterForm.Subscribe>
   );
 }

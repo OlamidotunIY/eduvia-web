@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Line } from 'react-chartjs-2';
-import type { ChartOptions, ChartData } from 'chart.js';
+import type { Chart as ChartJS, ChartData, ChartOptions } from 'chart.js';
 import type { WeeklyLessonComparisonDto } from '@/shared/api/generated';
 import './chart-setup';
 
@@ -16,7 +16,7 @@ const DEFAULT_WEEKS: WeeklyLessonComparisonDto[] = [
 ];
 
 export function LessonsCompletedChart({ data }: LessonsCompletedChartProps) {
-  const chartRef = useRef<any>(null);
+  const chartRef = useRef<ChartJS<'line'> | null>(null);
 
   const safeData = data && data.length > 0 ? data : DEFAULT_WEEKS;
   const hasCompletedLessons = safeData.some(

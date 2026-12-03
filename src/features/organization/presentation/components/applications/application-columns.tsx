@@ -1,6 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Check, Eye, MoreHorizontal, X } from 'lucide-react';
-import type { ApplicationUserSummary, TeacherApplicationRecord } from '@/shared/domain';
+import type { ApplicationUserSummaryDto } from '@/shared/api/generated';
+import type { TeacherApplicationRecord } from '@/shared/domain';
 import type { DataTableFeatures } from '@/shared/composites/data-table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
@@ -27,7 +28,7 @@ export const applicationColumnLabels: Record<string, string> = {
 };
 
 export function getApplicationUserDisplay(
-  user: ApplicationUserSummary | null | undefined,
+  user: ApplicationUserSummaryDto | null | undefined,
   fallbackId?: string | null,
 ): { name: string; email: string | null; image: string | null } {
   if (!user) {
@@ -46,8 +47,8 @@ export function getApplicationUserDisplay(
 
   return {
     name: combined,
-    email: user.email,
-    image: user.image ?? user.avatarUrl,
+    email: user.email ?? null,
+    image: user.image ?? user.avatarUrl ?? null,
   };
 }
 
