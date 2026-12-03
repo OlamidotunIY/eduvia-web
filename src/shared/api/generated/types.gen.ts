@@ -910,6 +910,21 @@ export type ApplyMasteryOverrideDto = {
   score: number;
 };
 
+export type CurriculumSummaryDto = {
+  id: string;
+  name: string;
+  shortCode: string;
+  countryCode: string;
+  jurisdictionCode: string;
+  description?: string | null;
+  authority: string;
+  isActive: boolean;
+  version?: string | null;
+  sourceUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type CreateCurriculumProfileDto = {
   name: string;
   shortCode: string;
@@ -922,12 +937,60 @@ export type CreateCurriculumProfileDto = {
   isActive?: boolean;
 };
 
+export type CurriculumProfileDetailDto = {
+  id: string;
+  name: string;
+  shortCode: string;
+  countryCode: string;
+  jurisdictionCode: string;
+  description?: string | null;
+  authority: string;
+  isActive: boolean;
+  version?: string | null;
+  sourceUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type UpdateCurriculumProfileDto = {
   name?: string;
   description?: string | null;
   authority?: string;
   version?: string | null;
   sourceUrl?: string | null;
+};
+
+export type CurriculumTreeNodeDto = {
+  id: string;
+  curriculumId: string;
+  parentNodeId?: string | null;
+  nodeType: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  gradeLevel?: string | null;
+  depth: number;
+  path: string;
+  isLeaf: boolean;
+  isActive: boolean;
+  children: Array<CurriculumTreeNodeDto>;
+};
+
+export type CurriculumNodeDto = {
+  id: string;
+  curriculumId: string;
+  parentNodeId?: string | null;
+  nodeType: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  gradeLevel?: string | null;
+  depth: number;
+  path: string;
+  isLeaf: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type CreateCurriculumNodeDto = {
@@ -945,6 +1008,47 @@ export type CreateCurriculumNodeDto = {
   description?: string | null;
   gradeLevel?: string | null;
   isActive?: boolean;
+};
+
+export type CurriculumSearchResultDto = {
+  id: string;
+  curriculumId: string;
+  parentNodeId?: string | null;
+  nodeType: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  gradeLevel?: string | null;
+  depth: number;
+  path: string;
+  isLeaf: boolean;
+  isActive: boolean;
+};
+
+export type CurriculumNodeChildSummaryDto = {
+  id: string;
+  name: string;
+  code?: string | null;
+  nodeType: string;
+  isLeaf: boolean;
+};
+
+export type CurriculumNodeDetailDto = {
+  id: string;
+  curriculumId: string;
+  parentNodeId?: string | null;
+  nodeType: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  gradeLevel?: string | null;
+  depth: number;
+  path: string;
+  isLeaf: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  children: Array<CurriculumNodeChildSummaryDto>;
 };
 
 export type UpdateCurriculumNodeDto = {
@@ -3702,9 +3806,7 @@ export type CurriculumListCurriculaData = {
 };
 
 export type CurriculumListCurriculaResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: Array<CurriculumSummaryDto>;
 };
 
 export type CurriculumListCurriculaResponse =
@@ -3736,9 +3838,7 @@ export type CurriculumGetCurriculumData = {
 };
 
 export type CurriculumGetCurriculumResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: CurriculumProfileDetailDto;
 };
 
 export type CurriculumGetCurriculumResponse =
@@ -3808,9 +3908,7 @@ export type CurriculumGetCurriculumTreeData = {
 };
 
 export type CurriculumGetCurriculumTreeResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: Array<CurriculumTreeNodeDto>;
 };
 
 export type CurriculumGetCurriculumTreeResponse =
@@ -3828,9 +3926,7 @@ export type CurriculumListNodesData = {
 };
 
 export type CurriculumListNodesResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: Array<CurriculumNodeDto>;
 };
 
 export type CurriculumListNodesResponse =
@@ -3865,9 +3961,7 @@ export type CurriculumNodeSearchNodesData = {
 };
 
 export type CurriculumNodeSearchNodesResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: Array<CurriculumSearchResultDto>;
 };
 
 export type CurriculumNodeSearchNodesResponse =
@@ -3883,9 +3977,7 @@ export type CurriculumNodeGetNodeData = {
 };
 
 export type CurriculumNodeGetNodeResponses = {
-  200: {
-    [key: string]: unknown;
-  };
+  200: CurriculumNodeDetailDto;
 };
 
 export type CurriculumNodeGetNodeResponse =

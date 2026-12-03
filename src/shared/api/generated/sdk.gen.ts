@@ -2479,6 +2479,7 @@ export const curriculumListCurricula = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula",
     ...options,
   });
@@ -2494,6 +2495,7 @@ export const curriculumCreateCurriculum = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula",
     ...options,
     headers: {
@@ -2511,6 +2513,7 @@ export const curriculumGetCurriculum = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}",
     ...options,
   });
@@ -2526,6 +2529,7 @@ export const curriculumUpdateCurriculum = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}",
     ...options,
     headers: {
@@ -2549,6 +2553,7 @@ export const curriculumActivateCurriculum = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}/activate",
     ...options,
   });
@@ -2568,6 +2573,7 @@ export const curriculumDeactivateCurriculum = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}/deactivate",
     ...options,
   });
@@ -2583,6 +2589,7 @@ export const curriculumGetCurriculumTree = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}/tree",
     ...options,
   });
@@ -2596,6 +2603,7 @@ export const curriculumListNodes = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}/nodes",
     ...options,
   });
@@ -2609,6 +2617,7 @@ export const curriculumCreateNode = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curricula/{id}/nodes",
     ...options,
     headers: {
@@ -2626,6 +2635,7 @@ export const curriculumNodeSearchNodes = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curriculum-nodes/search",
     ...options,
   });
@@ -2639,6 +2649,7 @@ export const curriculumNodeGetNode = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curriculum-nodes/{nodeId}",
     ...options,
   });
@@ -2652,6 +2663,7 @@ export const curriculumNodeUpdateNode = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curriculum-nodes/{nodeId}",
     ...options,
     headers: {
@@ -2675,6 +2687,7 @@ export const curriculumNodeDeactivateNode = <
     ThrowOnError
   >({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/curriculum-nodes/{nodeId}/deactivate",
     ...options,
   });
