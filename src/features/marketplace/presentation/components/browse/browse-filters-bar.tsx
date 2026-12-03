@@ -82,11 +82,10 @@ export function BrowseFiltersBar({
     form.setFieldValue("sortBy", filters.sortBy);
   }, [filters, form]);
 
-  const updateFilter = <K extends keyof MarketplaceBrowseFilters>(
+  const emitFilterChange = <K extends keyof MarketplaceBrowseFilters>(
     key: K,
     value: MarketplaceBrowseFilters[K],
   ) => {
-    form.setFieldValue(key, value);
     onFiltersChange({
       ...filters,
       [key]: value,
@@ -105,9 +104,11 @@ export function BrowseFiltersBar({
             {(field) => (
               <Select
                 value={field.state.value}
-                onValueChange={(value) =>
-                  updateFilter("maxMonthlyBudget", value ?? "all")
-                }
+                onValueChange={(value) => {
+                  const next = value ?? "all";
+                  field.handleChange(next);
+                  emitFilterChange("maxMonthlyBudget", next);
+                }}
               >
                 <SelectTrigger className="h-9 min-w-[130px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                   <SelectValue>
@@ -130,12 +131,12 @@ export function BrowseFiltersBar({
             {(field) => (
               <Select
                 value={field.state.value}
-                onValueChange={(value) =>
-                  updateFilter(
-                    "billingInterval",
-                    (value as MarketplaceBillingIntervalFilter) ?? "all",
-                  )
-                }
+                onValueChange={(value) => {
+                  const next =
+                    (value as MarketplaceBillingIntervalFilter) ?? "all";
+                  field.handleChange(next);
+                  emitFilterChange("billingInterval", next);
+                }}
               >
                 <SelectTrigger className="h-9 min-w-[140px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                   <SelectValue>
@@ -156,9 +157,11 @@ export function BrowseFiltersBar({
             {(field) => (
               <Select
                 value={field.state.value}
-                onValueChange={(value) =>
-                  updateFilter("selectedCountry", value ?? "all")
-                }
+                onValueChange={(value) => {
+                  const next = value ?? "all";
+                  field.handleChange(next);
+                  emitFilterChange("selectedCountry", next);
+                }}
               >
                 <SelectTrigger className="h-9 min-w-[125px] rounded-md border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-ring">
                   <SelectValue>
@@ -186,9 +189,10 @@ export function BrowseFiltersBar({
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground/90 cursor-pointer">
                 <Switch
                   checked={field.state.value}
-                  onCheckedChange={(checked) =>
-                    updateFilter("tuitionOnly", checked)
-                  }
+                  onCheckedChange={(checked) => {
+                    field.handleChange(checked);
+                    emitFilterChange("tuitionOnly", checked);
+                  }}
                   aria-label="Tuition plans available"
                 />
                 <span>Tuition plans</span>
@@ -201,9 +205,10 @@ export function BrowseFiltersBar({
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground/90 cursor-pointer">
                 <Switch
                   checked={field.state.value}
-                  onCheckedChange={(checked) =>
-                    updateFilter("hiringOnly", checked)
-                  }
+                  onCheckedChange={(checked) => {
+                    field.handleChange(checked);
+                    emitFilterChange("hiringOnly", checked);
+                  }}
                   aria-label="Hiring teachers"
                 />
                 <span>Hiring teachers</span>
@@ -255,7 +260,9 @@ export function BrowseFiltersBar({
                 value={field.state.value}
                 onValueChange={(value) => {
                   if (value) {
-                    updateFilter("sortBy", value as MarketplaceSortKey);
+                    const next = value as MarketplaceSortKey;
+                    field.handleChange(next);
+                    emitFilterChange("sortBy", next);
                   }
                 }}
               >

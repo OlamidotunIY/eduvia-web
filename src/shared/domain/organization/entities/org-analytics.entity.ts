@@ -73,6 +73,28 @@ export class OrgAnalyticsData {
     return new OrgAnalyticsData(dto);
   }
 
+  get formattedSnapshotDate(): string {
+    if (!this.snapshotDate) return '';
+    try {
+      const date = new Date(this.snapshotDate);
+      return new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(date);
+    } catch {
+      return this.snapshotDate;
+    }
+  }
+
+  get formattedSubmissionTime(): string {
+    return `${this.avgReportSubmissionTimeHours.toFixed(1)} hrs`;
+  }
+
+  get formattedCompletionRate(): string {
+    return `${this.avgLessonCompletionRate.toFixed(1)}%`;
+  }
+
   get hasEngagementData(): boolean {
     return (
       this.totalActiveStudents > 0 ||

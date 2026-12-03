@@ -14,7 +14,6 @@ import { authStore, sessionStore } from "@/shared/store";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -222,11 +221,12 @@ export function MarketplaceBrowsePage() {
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               {activeCategoryName || activeSubjectObj ? (
-                <BreadcrumbLink
-                  render={<Link to={APP_ROUTES.MARKETPLACE_SUBJECTS} />}
+                <Link
+                  to={APP_ROUTES.MARKETPLACE_SUBJECTS}
+                  className="transition-colors hover:text-foreground"
                 >
                   Subjects
-                </BreadcrumbLink>
+                </Link>
               ) : (
                 <BreadcrumbPage className="text-foreground">
                   Subjects
@@ -238,17 +238,14 @@ export function MarketplaceBrowsePage() {
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   {activeSubjectObj ? (
-                    <BreadcrumbLink
-                      render={
-                        <Link
-                          to={subjectBrowseRoute(
-                            toCategorySlug(activeCategoryName),
-                          )}
-                        />
-                      }
+                    <Link
+                      to={subjectBrowseRoute(
+                        toCategorySlug(activeCategoryName),
+                      )}
+                      className="transition-colors hover:text-foreground"
                     >
                       {activeCategoryName}
-                    </BreadcrumbLink>
+                    </Link>
                   ) : (
                     <BreadcrumbPage className="text-foreground">
                       {activeCategoryName}

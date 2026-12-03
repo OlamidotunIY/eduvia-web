@@ -20,8 +20,6 @@ export class MarketplaceOrganization {
   readonly websiteUrl: string | null;
   readonly country: string;
   readonly timezone: string;
-  readonly status: string;
-  readonly marketplaceListed: boolean;
   readonly acceptingTeachers: boolean;
   readonly acceptingTeachersFor: string[];
   readonly subjects: MarketplaceSubjectDto[];
@@ -40,8 +38,6 @@ export class MarketplaceOrganization {
     this.websiteUrl = props.websiteUrl ?? null;
     this.country = props.country;
     this.timezone = props.timezone;
-    this.status = props.status;
-    this.marketplaceListed = props.marketplaceListed;
     this.acceptingTeachers = props.acceptingTeachers;
     this.acceptingTeachersFor = props.acceptingTeachersFor ?? [];
     this.subjects = props.subjects ?? [];
@@ -182,8 +178,6 @@ export class MarketplaceOrganizationDetail {
       websiteUrl: this.websiteUrl,
       country: this.country,
       timezone: this.timezone,
-      status: this.status,
-      marketplaceListed: this.marketplaceListed,
       acceptingTeachers: this.acceptingTeachers,
       acceptingTeachersFor: this.acceptingTeachersFor,
       subjects: this.subjects,

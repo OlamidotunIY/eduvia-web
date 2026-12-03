@@ -72,6 +72,10 @@ export class OrganizationMemberRecord {
     );
   }
 
+  getDisplayName(): string {
+    return this.displayName;
+  }
+
   get displayEmail(): string {
     return this.email || 'No email available';
   }
