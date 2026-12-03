@@ -75,12 +75,7 @@ export function useCommandCenterSession() {
   const archiveConversationMutation = useArchiveAiConversationMutation(orgId);
 
   const canUseOrchestration = entitlementsQuery.data?.canUseOrchestration ?? false;
-
-  useEffect(() => {
-    if (entitlementsQuery.data && !entitlementsQuery.data.canUseOrchestration) {
-      setMode("discuss");
-    }
-  }, [entitlementsQuery.data]);
+  const effectiveMode: CommandMode = canUseOrchestration ? mode : "discuss";
 
   useEffect(() => {
     const items = conversationsQuery.data?.items;
@@ -138,7 +133,7 @@ export function useCommandCenterSession() {
             !isThreadCurrentlySending;
 
           return msg.withPatch({
-            mode,
+            mode: effectiveMode,
             ...(isTrailingUnansweredPrompt
               ? { sendError: "Failed to send" }
               : {}),
@@ -160,7 +155,7 @@ export function useCommandCenterSession() {
           }
           return [
             detail.withPatch({
-              kind: mode,
+              kind: effectiveMode,
               messages: mappedMessages,
             }),
             ...prev,
@@ -182,7 +177,7 @@ export function useCommandCenterSession() {
         setIsLoadingThread(false);
       }
     },
-    [conversationId, mode, navigate, orgId, setThreads],
+    [conversationId, effectiveMode, navigate, orgId, setThreads],
   );
 
   useEffect(() => {
@@ -311,7 +306,7 @@ export function useCommandCenterSession() {
           sendingThreadIdRef.current = created.id;
           const newThread = created.withPatch({
             title: created.title || title,
-            kind: mode,
+            kind: effectiveMode,
             contexts: selectedContexts,
             isRunning: true,
           });
@@ -329,7 +324,7 @@ export function useCommandCenterSession() {
           id: assistantMsgId,
           conversationId: targetThreadId,
           role: "assistant",
-          mode,
+          mode: effectiveMode,
           content: "",
           createdAt: nowIso,
           statusLabel: isRetry
@@ -361,7 +356,7 @@ export function useCommandCenterSession() {
                           id: activeUserMsgId,
                           conversationId: targetThreadId!,
                           role: "user",
-                          mode,
+                          mode: effectiveMode,
                           content: trimmed,
                           createdAt: nowIso,
                           contexts: selectedContexts,
@@ -403,7 +398,7 @@ export function useCommandCenterSession() {
             uiContext,
             metadata: {
               surface: "command_center",
-              mode,
+              mode: effectiveMode,
               contexts: selectedContexts.map((c) => c.label),
             },
             ...(options?.retryMessageId
@@ -673,8 +668,8 @@ export function useCommandCenterSession() {
     },
     [
       createConversationMutation,
+      effectiveMode,
       isSending,
-      mode,
       navigate,
       orgId,
       selectedContexts,
@@ -743,7 +738,7 @@ export function useCommandCenterSession() {
     threads,
     activeThread,
     isLoadingThread,
-    mode,
+    mode: effectiveMode,
     selectedContexts,
     isSending,
     noticeBanner,

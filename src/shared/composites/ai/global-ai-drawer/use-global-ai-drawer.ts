@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useAiConversationsQuery,
   useAiDelegationPoliciesQuery,
@@ -34,7 +34,9 @@ export function useGlobalAiDrawer() {
   const userType = sessionStore((s) => s.currentUser?.user.userType);
   const uiContext = useUiContext();
 
-  const [conversations, setConversations] = useState<AiConversation[]>([]);
+  const [createdConversations, setCreatedConversations] = useState<
+    AiConversation[]
+  >([]);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [proposals, setProposals] = useState<AiActionProposal[]>([]);
   const [showPolicies, setShowPolicies] = useState(false);
@@ -74,14 +76,19 @@ export function useGlobalAiDrawer() {
     entitlementsQuery.data?.canUseOrchestration ?? true;
   const policies = policiesQuery.data ?? [];
 
+  const conversations = useMemo(() => {
+    const serverItems = conversationsQuery.data?.items ?? [];
+    const seen = new Set(serverItems.map((c) => c.id));
+    const extras = createdConversations.filter((c) => !seen.has(c.id));
+    return [...extras, ...serverItems];
+  }, [conversationsQuery.data?.items, createdConversations]);
+
   useEffect(() => {
-    const items = conversationsQuery.data?.items;
-    if (!items) return;
-    setConversations(items);
-    if (!activeConversationId && items[0]?.id) {
-      setActiveConversationId(items[0].id);
+    const firstId = conversationsQuery.data?.items?.[0]?.id;
+    if (!activeConversationId && firstId) {
+      setActiveConversationId(firstId);
     }
-  }, [activeConversationId, conversationsQuery.data, setActiveConversationId]);
+  }, [activeConversationId, conversationsQuery.data?.items, setActiveConversationId]);
 
   const loadConversationDetail = useCallback(async () => {
     if (!orgId || !activeConversationId) return;
@@ -119,7 +126,7 @@ export function useGlobalAiDrawer() {
     if (!orgId) throw new Error("Select an active organization first.");
     if (activeConversationId) return activeConversationId;
     const created = await createConversationMutation.mutateAsync({});
-    setConversations((prev) => [created, ...prev]);
+    setCreatedConversations((prev) => [created, ...prev]);
     setActiveConversationId(created.id);
     return created.id;
   }, [
@@ -132,7 +139,7 @@ export function useGlobalAiDrawer() {
   const handleNewConversation = useCallback(async () => {
     if (!orgId) return;
     const created = await createConversationMutation.mutateAsync({});
-    setConversations((prev) => [created, ...prev]);
+    setCreatedConversations((prev) => [created, ...prev]);
     setActiveConversationId(created.id);
     setMessages([]);
     setProposals([]);
