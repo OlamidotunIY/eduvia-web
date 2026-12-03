@@ -4,7 +4,7 @@ import type {
   ApplyToOrganizationInput,
   MarketplaceOrganization,
 } from '@/shared/domain';
-import { useMarketplaceOrganizationSubjectsQuery } from '../../application';
+import { useMarketplaceOrganizationSubjectsQuery } from '@/features/marketplace';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';

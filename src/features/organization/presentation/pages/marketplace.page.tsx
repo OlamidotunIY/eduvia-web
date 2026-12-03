@@ -8,7 +8,7 @@ import { APP_ROUTES } from '@/shared/constant/routes.constants';
 import {
   useApplyToOrganizationMutation,
   useMarketplaceOrganizationsQuery,
-} from '../../application';
+} from '@/features/marketplace';
 import { MarketplaceApplyDialog } from '../components';
 
 export function MarketplacePage() {
