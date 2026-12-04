@@ -5,7 +5,7 @@ import {
   classroomRoute,
   lessonBoardRoute,
 } from "@/shared/constant/routes.constants";
-import type { ClassroomStudent, Lesson } from "@/shared/domain";
+import type { ClassroomLesson, ClassroomStudent } from "@/shared/domain";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -37,7 +37,7 @@ function getInitials(name: string): string {
 }
 
 interface LessonContextRailProps {
-  lesson: Lesson;
+  lesson: ClassroomLesson;
   boardMode?: string | null;
   boardLocked?: boolean;
   teacherName: string;
