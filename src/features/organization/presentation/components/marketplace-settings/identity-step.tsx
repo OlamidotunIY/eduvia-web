@@ -62,14 +62,15 @@ export function IdentityStep({
       }
 
       const nameOk = (profile?.name ?? activeOrgName ?? '').trim().length >= 2;
+      const countriesOk = (profile?.supportedCountries?.length ?? 0) > 0;
       const descOk = (profile?.description ?? '').trim().length >= 20;
       const coverOk = Boolean(profile?.coverImageUrl);
 
-      if (!nameOk || !descOk || !coverOk) {
+      if (!nameOk || !countriesOk || !descOk || !coverOk) {
         if (savedCount === 0) {
           onStatusChange(
             null,
-            'Complete Organization Name, Description (min 20 characters), and Marketplace Showcase Image before continuing.',
+            'Complete Organization Name, Supported Countries, Description (min 20 characters), and Marketplace Showcase Image before continuing.',
           );
           return;
         }

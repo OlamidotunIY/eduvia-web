@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOrgSubscriptionPlansQuery } from '@/features/billing';
 import { useOrganizationSubjectsQuery } from '@/features/subject';
@@ -93,9 +93,18 @@ export function TuitionEnrollmentStep({
         <Button
           type="button"
           size="sm"
+          disabled={!(hasActivePlan && marketplaceListed)}
+          title={
+            hasActivePlan && marketplaceListed
+              ? undefined
+              : 'Configure at least 1 active tuition plan and publish your Marketplace listing to unlock Faculty Recruitment'
+          }
           className="h-9 text-xs gap-1.5"
           onClick={onNextStep}
         >
+          {!(hasActivePlan && marketplaceListed) ? (
+            <Lock className="size-3.5" />
+          ) : null}
           <span>Continue to Faculty Recruitment</span>
           <ArrowRight className="size-3.5" />
         </Button>

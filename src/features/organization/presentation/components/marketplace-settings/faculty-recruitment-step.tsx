@@ -103,11 +103,11 @@ export function FacultyRecruitmentStep({
         <Button
           type="button"
           variant="outline"
-          render={<Link to="?step=identity" />}
+          render={<Link to="?step=tuition" />}
           className="gap-2"
         >
           <ArrowLeft className="size-4" />
-          <span>Back to Identity</span>
+          <span>Back to Tuition &amp; Enrollment</span>
         </Button>
 
         {canManageMarketplace ? (

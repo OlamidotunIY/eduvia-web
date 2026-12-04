@@ -74,32 +74,62 @@ export function OrganizationMarketplaceSettingsPanel() {
     settings?.marketplaceListed ?? profile?.marketplaceListed ?? false;
   const savedHiringSubjectIds = settings?.acceptingTeachersFor ?? [];
 
+  // Step 1: Identity (4 required fields)
   const hasNameReady = setupStatus
     ? setupStatus.hasName
     : Boolean((profile?.name ?? activeOrg.name ?? '').trim().length >= 2);
+  const hasCountriesReady = Boolean(
+    (profile?.supportedCountries?.length ?? 0) > 0,
+  );
   const hasDescReady = setupStatus
     ? setupStatus.hasDescription
     : Boolean(profile?.description && profile.description.trim().length >= 20);
   const hasImageReady = setupStatus
     ? setupStatus.hasCoverImage
     : Boolean(profile?.coverImageUrl);
-  const identityComplete = hasNameReady && hasDescReady && hasImageReady;
 
+  const identityDoneCount = [
+    hasNameReady,
+    hasCountriesReady,
+    hasDescReady,
+    hasImageReady,
+  ].filter(Boolean).length;
+  const identityComplete = identityDoneCount === 4;
+
+  // Step 2: Payouts & Compliance (1 required field)
   const payoutsVerified = Boolean(
     connectQuery.data?.chargesEnabled && connectQuery.data?.payoutsEnabled,
   );
+  const payoutsDoneCount = payoutsVerified ? 1 : 0;
+  const payoutsComplete = payoutsVerified;
+
+  // Step 3: Tuition & Enrollment (2 required items)
   const hasActivePlan = (plansQuery.data ?? []).some((p) => p.isActive);
   const tuitionDoneCount =
     (hasActivePlan ? 1 : 0) + (marketplaceListed ? 1 : 0);
   const tuitionComplete = hasActivePlan && marketplaceListed;
 
+  // Step 4: Faculty Recruitment (2 required items)
+  const recruitmentDoneCount =
+    (acceptingTeachers ? 1 : 0) + (savedHiringSubjectIds.length > 0 ? 1 : 0);
+  const recruitmentComplete =
+    acceptingTeachers && savedHiringSubjectIds.length > 0;
+
+  // Strict sequential unlocking
+  const payoutsUnlocked = identityComplete;
+  const tuitionUnlocked = identityComplete && payoutsComplete;
+  const recruitmentUnlocked =
+    identityComplete && payoutsComplete && tuitionComplete;
+
   const requestedStep = searchParams.get('step');
-  const activeStep: MarketplaceSettingsStep =
-    requestedStep === 'payouts' ||
-    requestedStep === 'tuition' ||
-    requestedStep === 'recruitment'
-      ? requestedStep
-      : 'identity';
+  let activeStep: MarketplaceSettingsStep = 'identity';
+  if (requestedStep === 'recruitment' && recruitmentUnlocked) {
+    activeStep = 'recruitment';
+  } else if (requestedStep === 'tuition' && tuitionUnlocked) {
+    activeStep = 'tuition';
+  } else if (requestedStep === 'payouts' && payoutsUnlocked) {
+    activeStep = 'payouts';
+  }
 
   const canEditCurrentStep =
     activeStep === 'identity' ? canUpdateProfile : canManageMarketplace;
@@ -114,10 +144,13 @@ export function OrganizationMarketplaceSettingsPanel() {
       <MarketplaceStepBreadcrumbs
         activeStep={activeStep}
         identityComplete={identityComplete}
-        payoutsComplete={payoutsVerified}
+        identityProgress={`${identityDoneCount} of 4`}
+        payoutsComplete={payoutsComplete}
+        payoutsProgress={`${payoutsDoneCount} of 1`}
         tuitionComplete={tuitionComplete}
         tuitionProgress={`${tuitionDoneCount} of 2`}
-        recruitmentComplete={acceptingTeachers}
+        recruitmentComplete={recruitmentComplete}
+        recruitmentProgress={`${recruitmentDoneCount} of 2`}
       />
 
       {!canEditCurrentStep ? (
@@ -157,6 +190,7 @@ export function OrganizationMarketplaceSettingsPanel() {
       ) : activeStep === 'payouts' ? (
         <PayoutsComplianceStep
           organizationId={organizationId}
+          payoutsVerified={payoutsVerified}
           canManageMarketplace={canManageMarketplace}
           onNextStep={() => setSearchParams({ step: 'tuition' })}
         />
