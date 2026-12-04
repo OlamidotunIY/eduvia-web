@@ -23,7 +23,7 @@ import {
   classroomRoute,
   lessonBoardRoute,
 } from "@/shared/constant/routes.constants";
-import type { LessonRecord } from "@/shared/domain";
+import type { Lesson } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -42,7 +42,7 @@ export type LessonConfirmKind =
   | null;
 
 interface LessonHeaderBarProps {
-  lesson: LessonRecord;
+  lesson: Lesson;
   classroomName?: string | null;
   subjectName?: string | null;
   coverTeacherName?: string | null;

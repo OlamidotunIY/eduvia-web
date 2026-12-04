@@ -5,7 +5,7 @@ import {
   classroomRoute,
   lessonBoardRoute,
 } from "@/shared/constant/routes.constants";
-import type { ClassroomStudentRecord, LessonRecord } from "@/shared/domain";
+import type { ClassroomStudent, Lesson } from "@/shared/domain";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -37,12 +37,12 @@ function getInitials(name: string): string {
 }
 
 interface LessonContextRailProps {
-  lesson: LessonRecord;
+  lesson: Lesson;
   boardMode?: string | null;
   boardLocked?: boolean;
   teacherName: string;
   coverTeacherName?: string | null;
-  activeStudents: ClassroomStudentRecord[];
+  activeStudents: ClassroomStudent[];
 }
 
 export function LessonContextRail({

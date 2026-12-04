@@ -1,13 +1,13 @@
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { lessonBoardRoute } from "@/shared/constant/routes.constants";
-import type { BoardLessonPlan } from "@/shared/domain";
+import type { LessonPlan } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 interface LessonPlanSectionProps {
   lessonId: string;
-  plan?: BoardLessonPlan | null;
+  plan?: LessonPlan | null;
   isLoading: boolean;
   isStudent: boolean;
 }
