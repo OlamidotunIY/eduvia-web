@@ -245,19 +245,21 @@ export function AcademicFaqsCard({
             )}
           </form.Field>
 
-          <Button
-            type="submit"
-            size="sm"
-            disabled={updateProfile.isPending}
-            className="gap-1.5"
-          >
-            {updateProfile.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Check className="size-3.5" />
-            )}
-            Save
-          </Button>
+          <div className="flex items-center justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={updateProfile.isPending}
+              className="gap-1.5"
+            >
+              {updateProfile.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              Save
+            </Button>
+          </div>
         </form>
       ) : initialFaqs.length > 0 ? (
         <div className="space-y-3">

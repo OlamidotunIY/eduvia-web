@@ -20,7 +20,7 @@ interface PublicContactEmailCardProps {
 }
 
 const schema = z.object({
-  contactEmail: z
+  publicContactEmail: z
     .string()
     .trim()
     .refine(
@@ -44,13 +44,13 @@ export function PublicContactEmailCard({
   );
 
   const form = useForm({
-    defaultValues: { contactEmail: initialEmail },
+    defaultValues: { publicContactEmail: initialEmail },
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
       onStatusChange(null, null);
       try {
         await updateProfile.mutateAsync({
-          contactEmail: value.contactEmail.trim() || undefined,
+          publicContactEmail: value.publicContactEmail.trim() || null,
         });
         setIsEditing(false);
         onStatusChange('Public contact email saved.', null);
@@ -65,12 +65,12 @@ export function PublicContactEmailCard({
 
   useEffect(() => {
     if (!isEditing) {
-      form.setFieldValue('contactEmail', initialEmail);
+      form.setFieldValue('publicContactEmail', initialEmail);
     }
   }, [initialEmail, isEditing, form]);
 
   const isDirty = useCallback(() => {
-    return form.state.values.contactEmail.trim() !== initialEmail.trim();
+    return form.state.values.publicContactEmail.trim() !== initialEmail.trim();
   }, [form, initialEmail]);
 
   const saveIfDirty = useCallback(async (): Promise<boolean> => {
@@ -83,7 +83,7 @@ export function PublicContactEmailCard({
     }
     try {
       await updateProfile.mutateAsync({
-        contactEmail: parsed.data.contactEmail || undefined,
+        publicContactEmail: parsed.data.publicContactEmail || null,
       });
       setIsEditing(false);
       return true;
@@ -97,12 +97,12 @@ export function PublicContactEmailCard({
   }, [form, isDirty, onStatusChange, updateProfile]);
 
   useEffect(() => {
-    registerField('contactEmail', { isDirty, save: saveIfDirty });
-    return () => registerField('contactEmail', null);
+    registerField('publicContactEmail', { isDirty, save: saveIfDirty });
+    return () => registerField('publicContactEmail', null);
   }, [registerField, isDirty, saveIfDirty]);
 
   const handleCancel = () => {
-    form.setFieldValue('contactEmail', initialEmail);
+    form.setFieldValue('publicContactEmail', initialEmail);
     setIsEditing(false);
   };
 
@@ -124,7 +124,7 @@ export function PublicContactEmailCard({
           }}
           className="space-y-3"
         >
-          <form.Field name="contactEmail">
+          <form.Field name="publicContactEmail">
             {(field) => {
               const isInvalid =
                 field.state.meta.isTouched && !field.state.meta.isValid;
@@ -147,19 +147,21 @@ export function PublicContactEmailCard({
             }}
           </form.Field>
 
-          <Button
-            type="submit"
-            size="sm"
-            disabled={updateProfile.isPending}
-            className="gap-1.5"
-          >
-            {updateProfile.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Check className="size-3.5" />
-            )}
-            Save
-          </Button>
+          <div className="flex items-center justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={updateProfile.isPending}
+              className="gap-1.5"
+            >
+              {updateProfile.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              Save
+            </Button>
+          </div>
         </form>
       ) : initialEmail.trim() ? (
         <p className="text-sm font-medium text-foreground">{initialEmail}</p>

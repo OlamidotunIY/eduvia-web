@@ -133,7 +133,9 @@ export type OrganizationPublicProfileDto = {
   marketplaceFaqs: Array<OrganizationFaqItemDto>;
   websiteUrl?: string | null;
   contactEmail: string;
+  publicContactEmail?: string | null;
   country: string;
+  supportedCountries: Array<string>;
   timezone: string;
   status: string;
   marketplaceListed: boolean;
@@ -151,8 +153,16 @@ export type UpdateOrganizationDto = {
   marketplaceFaqs?: Array<OrganizationFaqItemDto>;
   websiteUrl?: string;
   contactEmail?: string;
+  /**
+   * Organization public contact email shown on marketplace listings
+   */
+  publicContactEmail?: string | null;
   contactPhone?: string;
   country?: string;
+  /**
+   * ISO alpha-2 country codes from which this organization accepts students
+   */
+  supportedCountries?: Array<string>;
   timezone?: string;
 };
 
@@ -654,6 +664,7 @@ export type MarketplaceOrganizationDto = {
   coverImageUrl?: string | null;
   websiteUrl?: string | null;
   country: string;
+  supportedCountries: Array<string>;
   timezone: string;
   acceptingTeachers: boolean;
   acceptingTeachersFor?: Array<string>;
@@ -750,6 +761,7 @@ export type MarketplaceOrganizationDetailDto = {
   marketplaceFaqs: Array<MarketplaceFaqDto>;
   websiteUrl?: string | null;
   country: string;
+  supportedCountries: Array<string>;
   timezone: string;
   status: string;
   marketplaceListed: boolean;
@@ -2707,7 +2719,12 @@ export type MarketplaceListSupportedCountriesResponse =
 export type MarketplaceListOrganizationsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * Optional ISO alpha-2 country code to filter organizations accepting students from that country
+     */
+    country?: string;
+  };
   url: "/marketplace/organizations";
 };
 

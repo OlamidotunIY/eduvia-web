@@ -3,7 +3,7 @@ export * from './cover-image-utils';
 export * from './marketplace-step-breadcrumbs';
 export * from './marketplace-field-card';
 export * from './organization-name-card';
-export * from './country-code-card';
+export * from './supported-countries-card';
 export * from './description-card';
 export * from './showcase-image-card';
 export * from './public-contact-email-card';

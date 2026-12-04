@@ -4,11 +4,11 @@ import type { OrganizationFaqItemDto } from '@/shared/api/generated';
 import type { OrganizationPublicProfile } from '@/shared/domain';
 import { Button } from '@/shared/ui/button';
 import { AcademicFaqsCard } from './academic-faqs-card';
-import { CountryCodeCard } from './country-code-card';
 import { DescriptionCard } from './description-card';
 import { OrganizationNameCard } from './organization-name-card';
 import { PublicContactEmailCard } from './public-contact-email-card';
 import { ShowcaseImageCard } from './showcase-image-card';
+import { SupportedCountriesCard } from './supported-countries-card';
 import type { MarketplaceFieldHandle, RegisterMarketplaceField } from './types';
 import { WebsiteUrlCard } from './website-url-card';
 
@@ -88,7 +88,7 @@ export function IdentityStep({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-8">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-start">
         <div className="space-y-5">
           <OrganizationNameCard
@@ -100,10 +100,10 @@ export function IdentityStep({
             onStatusChange={onStatusChange}
           />
 
-          <CountryCodeCard
+          <SupportedCountriesCard
             organizationId={organizationId}
             slug={slug}
-            initialCountry={profile?.country ?? ''}
+            initialCountries={profile?.supportedCountries ?? []}
             canEdit={canUpdateProfile}
             registerField={registerField}
             onStatusChange={onStatusChange}
@@ -121,7 +121,7 @@ export function IdentityStep({
           <PublicContactEmailCard
             organizationId={organizationId}
             slug={slug}
-            initialEmail={profile?.contactEmail ?? ''}
+            initialEmail={profile?.publicContactEmail ?? ''}
             canEdit={canUpdateProfile}
             registerField={registerField}
             onStatusChange={onStatusChange}
@@ -160,20 +160,22 @@ export function IdentityStep({
         </div>
       </div>
 
-      <div className="flex items-center justify-end pt-2">
-        <Button
-          type="button"
-          onClick={() => void handleSaveAndNext()}
-          disabled={isSavingAll}
-          className="gap-2"
-        >
-          {isSavingAll ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : null}
-          <span>Save &amp; Next</span>
-          <ArrowRight className="size-4" />
-        </Button>
-      </div>
+      {canUpdateProfile ? (
+        <div className="flex items-center justify-end pt-2">
+          <Button
+            type="button"
+            onClick={() => void handleSaveAndNext()}
+            disabled={isSavingAll}
+            className="gap-2"
+          >
+            {isSavingAll ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : null}
+            <span>Save &amp; Next</span>
+            <ArrowRight className="size-4" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

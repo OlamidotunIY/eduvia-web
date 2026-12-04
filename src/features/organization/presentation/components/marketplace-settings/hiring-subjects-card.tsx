@@ -167,19 +167,21 @@ export function HiringSubjectsCard({
             }}
           </form.Field>
 
-          <Button
-            type="submit"
-            size="sm"
-            disabled={updateSettings.isPending}
-            className="gap-1.5"
-          >
-            {updateSettings.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Check className="size-3.5" />
-            )}
-            Save
-          </Button>
+          <div className="flex items-center justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={updateSettings.isPending}
+              className="gap-1.5"
+            >
+              {updateSettings.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              Save
+            </Button>
+          </div>
         </form>
       ) : selectedSubjects.length > 0 ? (
         <div className="flex flex-wrap gap-2">

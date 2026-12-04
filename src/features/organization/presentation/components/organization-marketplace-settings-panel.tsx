@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Loader2 } from 'lucide-react';
+import { AlertCircle, Check, Loader2, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { sessionStore } from '@/shared/store';
@@ -20,12 +20,10 @@ export function OrganizationMarketplaceSettingsPanel() {
   const slug = activeOrg?.slug;
   const permissions = activeOrg?.permissions ?? [];
 
+  const canUpdateProfile = permissions.includes('organization:update');
   const canManageMarketplace =
-    permissions.length === 0 ||
     permissions.includes('organization:marketplace:manage') ||
     permissions.includes('applications:review');
-  const canUpdateProfile =
-    permissions.length === 0 || permissions.includes('organization:update');
 
   const [searchParams, setSearchParams] = useSearchParams();
   const profileQuery = useOrganizationPublicProfileQuery(slug);
@@ -36,8 +34,24 @@ export function OrganizationMarketplaceSettingsPanel() {
 
   if (!activeOrg || !organizationId) {
     return (
-      <div className="rounded-2xl bg-secondary/50 p-6 text-sm text-muted-foreground">
-        Select or create an organization to configure your marketplace settings.
+      <div className="flex flex-1 min-h-full items-center justify-center">
+        <div className="rounded-2xl bg-secondary/50 p-6 text-sm text-muted-foreground">
+          Select or create an organization to configure your marketplace
+          settings.
+        </div>
+      </div>
+    );
+  }
+
+  const isLoading = appSettingsQuery.isLoading || profileQuery.isLoading;
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 min-h-full w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-2.5 text-sm text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <span>Loading marketplace settings…</span>
+        </div>
       </div>
     );
   }
@@ -67,32 +81,31 @@ export function OrganizationMarketplaceSettingsPanel() {
       ? 'recruitment'
       : 'identity';
 
+  const canEditCurrentStep =
+    activeStep === 'identity' ? canUpdateProfile : canManageMarketplace;
+
   const handleStatusChange = (status: string | null, error: string | null) => {
     setStatusMessage(status);
     setErrorMessage(error);
   };
 
-  const isLoading = appSettingsQuery.isLoading || profileQuery.isLoading;
-
   return (
-    <div className="space-y-6 w-full">
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
-            Marketplace Settings
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your organization&apos;s public identity and faculty
-            recruitment preferences.
-          </p>
-        </div>
+    <div className="flex flex-1 flex-col space-y-6 w-full">
+      <MarketplaceStepBreadcrumbs
+        activeStep={activeStep}
+        identityComplete={identityComplete}
+        recruitmentComplete={acceptingTeachers}
+      />
 
-        <MarketplaceStepBreadcrumbs
-          activeStep={activeStep}
-          identityComplete={identityComplete}
-          recruitmentComplete={acceptingTeachers}
-        />
-      </div>
+      {!canEditCurrentStep ? (
+        <div className="rounded-xl bg-secondary/60 px-4 py-3 text-xs font-medium text-muted-foreground flex items-center gap-2">
+          <ShieldAlert className="size-4 shrink-0 text-amber-500" />
+          <span>
+            You have view-only access to this section. Only organization members
+            with the required management permission can edit these settings.
+          </span>
+        </div>
+      ) : null}
 
       {statusMessage ? (
         <div className="rounded-xl bg-emerald-500/12 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
@@ -108,12 +121,7 @@ export function OrganizationMarketplaceSettingsPanel() {
         </div>
       ) : null}
 
-      {isLoading ? (
-        <div className="flex items-center gap-2 py-8 text-xs text-muted-foreground">
-          <Loader2 className="size-4 animate-spin text-primary" />
-          <span>Loading marketplace settings…</span>
-        </div>
-      ) : activeStep === 'identity' ? (
+      {activeStep === 'identity' ? (
         <IdentityStep
           organizationId={organizationId}
           slug={slug}

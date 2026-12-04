@@ -39,15 +39,15 @@ function MainLayoutContent() {
     <SidebarProvider
       open={isSidebarOpen}
       onOpenChange={setSidebarOpen}
-      className="fixed inset-0 h-svh min-h-0! w-full overflow-hidden"
+      className="fixed inset-0 h-screen w-screen min-h-0! overflow-hidden"
     >
       <MainHeaderSlotProvider>
         {!hideChrome ? <MainSidebar /> : null}
         <SidebarInset
           className={
             hideChrome
-              ? "h-svh min-h-0 w-0 min-w-0 overflow-hidden m-0 rounded-none border-0"
-              : "h-svh min-h-0 w-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)]"
+              ? "h-screen min-h-0 w-0 min-w-0 overflow-hidden m-0 rounded-none border-0"
+              : "h-screen min-h-0 w-0 min-w-0 overflow-hidden md:h-[calc(100vh-1rem)]"
           }
         >
           {!hideChrome ? <MainHeader /> : null}
@@ -57,10 +57,19 @@ function MainLayoutContent() {
                 ? "overflow-hidden p-0 m-0"
                 : isCalendarPage
                   ? "overflow-hidden p-4 md:p-6"
-                  : "overflow-auto p-4 md:p-6"
+                  : "overflow-auto"
             }`}
           >
-            <Outlet />
+            {isMessagesPage ||
+            isBoardPage ||
+            isCommandCenterPage ||
+            isCalendarPage ? (
+              <Outlet />
+            ) : (
+              <div className="flex min-h-full w-full flex-col p-4 md:p-6">
+                <Outlet />
+              </div>
+            )}
           </main>
         </SidebarInset>
         {/* Global Settings Dialog Modal */}

@@ -66,7 +66,7 @@ export function FacultyRecruitmentStep({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-8">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-start">
         <div className="space-y-5">
           <RecruitmentStatusCard
@@ -110,19 +110,21 @@ export function FacultyRecruitmentStep({
           <span>Back to Identity</span>
         </Button>
 
-        <Button
-          type="button"
-          onClick={() => void handleSavePending()}
-          disabled={isSavingAll}
-          className="gap-2"
-        >
-          {isSavingAll ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Check className="size-4" />
-          )}
-          <span>Save Changes</span>
-        </Button>
+        {canManageMarketplace ? (
+          <Button
+            type="button"
+            onClick={() => void handleSavePending()}
+            disabled={isSavingAll}
+            className="gap-2"
+          >
+            {isSavingAll ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Check className="size-4" />
+            )}
+            <span>Save Changes</span>
+          </Button>
+        ) : null}
       </div>
     </div>
   );

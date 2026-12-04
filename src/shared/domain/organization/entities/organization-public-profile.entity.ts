@@ -15,7 +15,9 @@ export class OrganizationPublicProfile {
   readonly marketplaceFaqs: OrganizationFaqItemDto[];
   readonly websiteUrl: string | null;
   readonly contactEmail: string;
+  readonly publicContactEmail: string | null;
   readonly country: string;
+  readonly supportedCountries: string[];
   readonly timezone: string;
   readonly status: string;
   readonly marketplaceListed: boolean;
@@ -31,7 +33,9 @@ export class OrganizationPublicProfile {
     this.marketplaceFaqs = props.marketplaceFaqs ?? [];
     this.websiteUrl = props.websiteUrl ?? null;
     this.contactEmail = props.contactEmail;
+    this.publicContactEmail = props.publicContactEmail ?? null;
     this.country = props.country;
+    this.supportedCountries = props.supportedCountries ?? [];
     this.timezone = props.timezone;
     this.status = props.status;
     this.marketplaceListed = props.marketplaceListed;

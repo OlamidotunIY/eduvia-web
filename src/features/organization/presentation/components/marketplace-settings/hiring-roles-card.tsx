@@ -146,10 +146,12 @@ export function HiringRolesCard({
             }}
           </form.Field>
 
-          <Button type="submit" size="sm" className="gap-1.5">
-            <Check className="size-3.5" />
-            Save
-          </Button>
+          <div className="flex items-center justify-end">
+            <Button type="submit" size="sm" className="gap-1.5">
+              <Check className="size-3.5" />
+              Save
+            </Button>
+          </div>
         </form>
       ) : selectedRoles.length > 0 ? (
         <div className="flex flex-wrap gap-2">
