@@ -29,7 +29,7 @@ function formatDate(value?: string | null): string {
 }
 
 export function BillingPanel() {
-  const userEmail = sessionStore((s) => s.currentUser?.email ?? '');
+  const userEmail = sessionStore((s) => s.currentUser?.user?.email ?? '');
   const subscriptionsQuery = useParentSubscriptionsQuery();
   const historyQuery = useParentBillingHistoryQuery();
 
