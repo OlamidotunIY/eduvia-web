@@ -132,6 +132,7 @@ export function AcademicFaqsCard({
   return (
     <MarketplaceFieldCard
       label="Academic FAQs"
+      required
       isEditing={isEditing}
       canEdit={canEdit}
       isSaving={updateProfile.isPending}

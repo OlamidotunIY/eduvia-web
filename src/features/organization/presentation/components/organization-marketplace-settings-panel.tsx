@@ -74,7 +74,7 @@ export function OrganizationMarketplaceSettingsPanel() {
     settings?.marketplaceListed ?? profile?.marketplaceListed ?? false;
   const savedHiringSubjectIds = settings?.acceptingTeachersFor ?? [];
 
-  // Step 1: Identity (4 required fields)
+  // Step 1: Identity (6 required fields)
   const hasNameReady = setupStatus
     ? setupStatus.hasName
     : Boolean((profile?.name ?? activeOrg.name ?? '').trim().length >= 2);
@@ -87,14 +87,18 @@ export function OrganizationMarketplaceSettingsPanel() {
   const hasImageReady = setupStatus
     ? setupStatus.hasCoverImage
     : Boolean(profile?.coverImageUrl);
+  const hasEmailReady = Boolean(profile?.publicContactEmail?.trim());
+  const hasFaqsReady = (profile?.marketplaceFaqs?.length ?? 0) >= 1;
 
   const identityDoneCount = [
     hasNameReady,
     hasCountriesReady,
     hasDescReady,
     hasImageReady,
+    hasEmailReady,
+    hasFaqsReady,
   ].filter(Boolean).length;
-  const identityComplete = identityDoneCount === 4;
+  const identityComplete = identityDoneCount === 6;
 
   // Step 2: Payouts & Compliance (1 required field)
   const payoutsVerified = Boolean(
@@ -144,7 +148,7 @@ export function OrganizationMarketplaceSettingsPanel() {
       <MarketplaceStepBreadcrumbs
         activeStep={activeStep}
         identityComplete={identityComplete}
-        identityProgress={`${identityDoneCount} of 4`}
+        identityProgress={`${identityDoneCount} of 6`}
         payoutsComplete={payoutsComplete}
         payoutsProgress={`${payoutsDoneCount} of 1`}
         tuitionComplete={tuitionComplete}

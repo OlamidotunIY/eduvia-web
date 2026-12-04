@@ -109,6 +109,7 @@ export function PublicContactEmailCard({
   return (
     <MarketplaceFieldCard
       label="Public Contact Email"
+      required
       isEditing={isEditing}
       canEdit={canEdit}
       isSaving={updateProfile.isPending}

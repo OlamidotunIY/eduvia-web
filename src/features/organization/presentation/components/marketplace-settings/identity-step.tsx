@@ -65,12 +65,14 @@ export function IdentityStep({
       const countriesOk = (profile?.supportedCountries?.length ?? 0) > 0;
       const descOk = (profile?.description ?? '').trim().length >= 20;
       const coverOk = Boolean(profile?.coverImageUrl);
+      const emailOk = Boolean(profile?.publicContactEmail?.trim());
+      const faqsOk = (profile?.marketplaceFaqs?.length ?? 0) >= 1;
 
-      if (!nameOk || !countriesOk || !descOk || !coverOk) {
+      if (!nameOk || !countriesOk || !descOk || !coverOk || !emailOk || !faqsOk) {
         if (savedCount === 0) {
           onStatusChange(
             null,
-            'Complete Organization Name, Supported Countries, Description (min 20 characters), and Marketplace Showcase Image before continuing.',
+            'Complete Organization Name, Supported Countries, Description (min 20 characters), Showcase Image, Public Contact Email, and at least 1 Academic FAQ before continuing.',
           );
           return;
         }
