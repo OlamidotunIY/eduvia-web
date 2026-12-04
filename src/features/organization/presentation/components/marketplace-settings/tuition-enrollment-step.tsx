@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Loader2, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOrgSubscriptionPlansQuery } from '@/features/billing';
 import { useOrganizationSubjectsQuery } from '@/features/subject';
@@ -31,9 +31,11 @@ export function TuitionEnrollmentStep({
 
   if (plansQuery.isLoading) {
     return (
-      <div className="flex items-center gap-2 py-10 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin text-primary" />
-        <span>Loading tuition plans…</span>
+      <div className="flex flex-1 min-h-full w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-2.5 text-sm text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <span>Loading tuition plans…</span>
+        </div>
       </div>
     );
   }
@@ -52,7 +54,7 @@ export function TuitionEnrollmentStep({
   }));
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="flex flex-1 flex-col justify-between gap-8 pb-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <div className="space-y-5">
           <DefaultTuitionPlanCard
@@ -81,32 +83,30 @@ export function TuitionEnrollmentStep({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/40">
-        <Link
-          to="?step=payouts"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          render={<Link to="?step=payouts" />}
+          className="gap-2"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           <span>Back to Payouts &amp; Compliance</span>
-        </Link>
+        </Button>
 
         <Button
           type="button"
-          size="sm"
           disabled={!(hasActivePlan && marketplaceListed)}
           title={
             hasActivePlan && marketplaceListed
               ? undefined
-              : 'Configure at least 1 active tuition plan and publish your Marketplace listing to unlock Faculty Recruitment'
+              : 'Configure at least 1 active tuition plan and publish your Marketplace listing to continue'
           }
-          className="h-9 text-xs gap-1.5"
+          className="gap-2"
           onClick={onNextStep}
         >
-          {!(hasActivePlan && marketplaceListed) ? (
-            <Lock className="size-3.5" />
-          ) : null}
           <span>Continue to Faculty Recruitment</span>
-          <ArrowRight className="size-3.5" />
+          <ArrowRight className="size-4" />
         </Button>
       </div>
     </div>

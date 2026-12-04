@@ -66,7 +66,7 @@ export function FacultyRecruitmentStep({
   };
 
   return (
-    <div className="space-y-8 pb-8">
+    <div className="flex flex-1 flex-col justify-between gap-8 pb-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-start">
         <div className="space-y-5">
           <RecruitmentStatusCard
@@ -99,7 +99,7 @@ export function FacultyRecruitmentStep({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
         <Button
           type="button"
           variant="outline"

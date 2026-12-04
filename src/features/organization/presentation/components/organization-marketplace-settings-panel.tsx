@@ -144,7 +144,7 @@ export function OrganizationMarketplaceSettingsPanel() {
   };
 
   return (
-    <div className="flex flex-1 flex-col space-y-6 w-full">
+    <div className="flex flex-1 min-h-full flex-col space-y-6 w-full">
       <MarketplaceStepBreadcrumbs
         activeStep={activeStep}
         identityComplete={identityComplete}

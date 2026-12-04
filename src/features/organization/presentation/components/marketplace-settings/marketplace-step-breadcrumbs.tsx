@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronRight, Lock } from 'lucide-react';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/shared/lib/utils';
@@ -132,7 +132,6 @@ export function MarketplaceStepBreadcrumbs({
                 <span className="text-[11px] font-normal text-muted-foreground/50">
                   ({step.progress})
                 </span>
-                <Lock className="size-3.5 text-muted-foreground/50 shrink-0" />
               </span>
             )}
           </Fragment>

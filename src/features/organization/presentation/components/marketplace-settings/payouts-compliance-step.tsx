@@ -1,7 +1,10 @@
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { OrgConnectOnboardingStep } from '@/features/billing';
+import { useConnectStatusQuery } from '@/features/billing';
 import { Button } from '@/shared/ui/button';
+import { PayoutAccountStatusCard } from './payout-account-status-card';
+import { PayoutVerificationFormCard } from './payout-verification-form-card';
 
 interface PayoutsComplianceStepProps {
   organizationId: string;
@@ -16,37 +19,62 @@ export function PayoutsComplianceStep({
   canManageMarketplace,
   onNextStep,
 }: PayoutsComplianceStepProps) {
-  return (
-    <div className="space-y-6 pb-8">
-      <OrgConnectOnboardingStep
-        organizationId={organizationId}
-        canManage={canManageMarketplace}
-      />
+  const connectQuery = useConnectStatusQuery(organizationId);
+  const [isVerifying, setIsVerifying] = useState(false);
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/40">
-        <Link
-          to="?step=identity"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+  if (connectQuery.isLoading) {
+    return (
+      <div className="flex flex-1 min-h-full w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-2.5 text-sm text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <span>Checking payout verification status…</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col justify-between gap-8 pb-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-start">
+        <PayoutAccountStatusCard
+          organizationId={organizationId}
+          canManage={canManageMarketplace}
+          isVerifying={isVerifying}
+          onStartVerification={() => setIsVerifying(true)}
+        />
+
+        <PayoutVerificationFormCard
+          organizationId={organizationId}
+          isVerified={payoutsVerified}
+          isVerifying={isVerifying}
+          onVerificationExit={() => setIsVerifying(false)}
+        />
+      </div>
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          render={<Link to="?step=identity" />}
+          className="gap-2"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           <span>Back to Identity</span>
-        </Link>
+        </Button>
 
         <Button
           type="button"
-          size="sm"
           disabled={!payoutsVerified}
           title={
             payoutsVerified
               ? undefined
-              : 'Complete Stripe Connect KYC & payout verification to unlock Tuition & Enrollment'
+              : 'Complete payout verification to continue to Tuition & Enrollment'
           }
-          className="h-9 text-xs gap-1.5"
+          className="gap-2"
           onClick={onNextStep}
         >
-          {!payoutsVerified ? <Lock className="size-3.5" /> : null}
           <span>Continue to Tuition &amp; Enrollment</span>
-          <ArrowRight className="size-3.5" />
+          <ArrowRight className="size-4" />
         </Button>
       </div>
     </div>
