@@ -11,6 +11,31 @@ import type {
 } from '@/shared/api/generated';
 import type { OrgSubscriptionPlan } from '../entities/org-subscription-plan.entity';
 
+export interface ParentSubscriptionItem {
+  id: string;
+  orgId: string;
+  planId: string;
+  studentId?: string | null;
+  status: string;
+  priceAmount?: number;
+  currency?: string;
+  billingInterval?: string;
+  currentPeriodEnd?: string | null;
+  planName?: string;
+}
+
+export interface ParentBillingHistoryItem {
+  id: string;
+  invoiceNumber: string;
+  childName?: string;
+  orgName?: string;
+  subjectName?: string;
+  amount: number;
+  currency: string;
+  date: string;
+  status: string;
+}
+
 export interface IBillingRepository {
   getPlatformPlanCatalog(
     organizationId: string,
@@ -35,4 +60,6 @@ export interface IBillingRepository {
     planId: string,
     payload: UpdateSubscriptionPlanDto,
   ): Promise<{ success: boolean }>;
+  listParentSubscriptions(): Promise<ParentSubscriptionItem[]>;
+  listParentBillingHistory(): Promise<ParentBillingHistoryItem[]>;
 }

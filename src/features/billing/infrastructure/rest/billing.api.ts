@@ -1,3 +1,7 @@
+import type {
+  ParentBillingHistoryItem,
+  ParentSubscriptionItem,
+} from '@/shared/domain';
 import { apiClient } from '@/shared/api';
 import type {
   ConnectAccountSessionResponseDto,
@@ -80,5 +84,15 @@ export const billingApi = {
         `/orgs/${organizationId}/subscription-plans/${planId}`,
         payload,
       )
+      .then((r) => r.data),
+
+  listParentSubscriptions: () =>
+    apiClient
+      .get<ParentSubscriptionItem[]>('/subscriptions')
+      .then((r) => r.data),
+
+  listParentBillingHistory: () =>
+    apiClient
+      .get<ParentBillingHistoryItem[]>('/billing/history')
       .then((r) => r.data),
 };

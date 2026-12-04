@@ -10,7 +10,12 @@ import type {
   SubscriptionPlanDto,
   UpdateSubscriptionPlanDto,
 } from '@/shared/api/generated';
-import { OrgSubscriptionPlan, type IBillingRepository } from '@/shared/domain';
+import {
+  OrgSubscriptionPlan,
+  type IBillingRepository,
+  type ParentBillingHistoryItem,
+  type ParentSubscriptionItem,
+} from '@/shared/domain';
 import { billingApi } from '../rest/billing.api';
 
 export class BillingRepository implements IBillingRepository {
@@ -76,6 +81,16 @@ export class BillingRepository implements IBillingRepository {
     payload: UpdateSubscriptionPlanDto,
   ): Promise<{ success: boolean }> {
     return billingApi.updateOrgSubscriptionPlan(organizationId, planId, payload);
+  }
+
+  async listParentSubscriptions(): Promise<ParentSubscriptionItem[]> {
+    const rows = await billingApi.listParentSubscriptions();
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async listParentBillingHistory(): Promise<ParentBillingHistoryItem[]> {
+    const rows = await billingApi.listParentBillingHistory();
+    return Array.isArray(rows) ? rows : [];
   }
 
   private mapSubscriptionPlan(dto: SubscriptionPlanDto): OrgSubscriptionPlan {
