@@ -114,7 +114,10 @@ export function DefaultTuitionPlanCard({
         }
         setIsEditing(false);
       } catch (err) {
-        onStatusChange(null, extractErrorMessage(err));
+        onStatusChange(
+          null,
+          extractErrorMessage(err, 'Failed to save default tuition plan.'),
+        );
       }
     },
   });

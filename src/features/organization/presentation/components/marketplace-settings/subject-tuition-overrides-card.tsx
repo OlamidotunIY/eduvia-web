@@ -90,7 +90,10 @@ export function SubjectTuitionOverridesCard({
         setIsAdding(false);
         onStatusChange('Subject-specific tuition plan added.', null);
       } catch (err) {
-        onStatusChange(null, extractErrorMessage(err));
+        onStatusChange(
+          null,
+          extractErrorMessage(err, 'Failed to save subject tuition plan.'),
+        );
       }
     },
   });
@@ -106,7 +109,10 @@ export function SubjectTuitionOverridesCard({
         null,
       );
     } catch (err) {
-      onStatusChange(null, extractErrorMessage(err));
+      onStatusChange(
+        null,
+        extractErrorMessage(err, 'Failed to update subject tuition plan.'),
+      );
     }
   };
 

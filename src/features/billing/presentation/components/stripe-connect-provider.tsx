@@ -2,18 +2,11 @@ import { loadConnectAndInitialize } from '@stripe/connect-js';
 import { ConnectComponentsProvider } from '@stripe/react-connect-js';
 import { useMemo, type ReactNode } from 'react';
 import { billingRepository } from '../../infrastructure';
-
-const STRIPE_PUBLISHABLE_KEY =
-  (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim() ??
-  '';
+import { STRIPE_PUBLISHABLE_KEY } from './stripe-connect-config';
 
 interface StripeConnectProviderProps {
   organizationId: string;
   children: ReactNode;
-}
-
-export function isStripePublishableKeyConfigured(): boolean {
-  return STRIPE_PUBLISHABLE_KEY.length > 0;
 }
 
 export function StripeConnectProvider({

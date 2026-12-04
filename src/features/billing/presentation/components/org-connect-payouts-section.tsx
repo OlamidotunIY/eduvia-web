@@ -14,10 +14,8 @@ import { useState } from 'react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { useConnectStatusQuery } from '../../application';
-import {
-  isStripePublishableKeyConfigured,
-  StripeConnectProvider,
-} from './stripe-connect-provider';
+import { isStripePublishableKeyConfigured } from './stripe-connect-config';
+import { StripeConnectProvider } from './stripe-connect-provider';
 
 interface OrgConnectPayoutsSectionProps {
   organizationId: string;

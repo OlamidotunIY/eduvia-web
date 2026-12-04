@@ -15,10 +15,8 @@ import { useSettingsDialog } from '@/features/settings';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { useConnectStatusQuery } from '../../application';
-import {
-  isStripePublishableKeyConfigured,
-  StripeConnectProvider,
-} from './stripe-connect-provider';
+import { isStripePublishableKeyConfigured } from './stripe-connect-config';
+import { StripeConnectProvider } from './stripe-connect-provider';
 
 interface OrgConnectOnboardingStepProps {
   organizationId: string;
@@ -117,7 +115,7 @@ export function OrgConnectOnboardingStep({
               size="sm"
               variant="outline"
               className="h-8 text-xs gap-1.5"
-              onClick={() => useSettingsDialog.getState().open('org-billing')}
+              onClick={() => useSettingsDialog.getState().openSettings('org-billing')}
             >
               <span>Open Organization Billing</span>
               <ExternalLink className="size-3.5" />

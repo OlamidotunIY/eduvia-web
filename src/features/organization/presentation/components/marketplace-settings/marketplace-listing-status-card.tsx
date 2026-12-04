@@ -1,5 +1,5 @@
 import { CheckCircle2, Circle, Globe, Loader2 } from 'lucide-react';
-import { useUpdateTeacherApplicationSettingsMutation } from '../../../application';
+import { useUpdateApplicationSettingsMutation } from '../../../application';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { Switch } from '@/shared/ui/switch';
@@ -24,7 +24,7 @@ export function MarketplaceListingStatusCard({
   onStatusChange,
 }: MarketplaceListingStatusCardProps) {
   const updateSettingsMutation =
-    useUpdateTeacherApplicationSettingsMutation(organizationId);
+    useUpdateApplicationSettingsMutation(organizationId);
 
   const canGoLive = identityComplete && payoutsVerified && hasActivePlan;
 
@@ -46,7 +46,10 @@ export function MarketplaceListingStatusCard({
         null,
       );
     } catch (err) {
-      onStatusChange(null, extractErrorMessage(err));
+      onStatusChange(
+        null,
+        extractErrorMessage(err, 'Failed to update marketplace listing status.'),
+      );
     }
   };
 
