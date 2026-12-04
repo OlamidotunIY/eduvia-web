@@ -999,6 +999,18 @@ export type CurriculumTreeNodeDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  /**
+   * Numeric grade, e.g. 10.
+   */
+  gradeNumber?: number | null;
+  /**
+   * Official course code, e.g. MPM2D.
+   */
+  courseCode?: string | null;
+  /**
+   * Education stage, e.g. secondary.
+   */
+  educationStage?: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;
@@ -1015,6 +1027,18 @@ export type CurriculumNodeDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  /**
+   * Numeric grade, e.g. 10.
+   */
+  gradeNumber?: number | null;
+  /**
+   * Official course code, e.g. MPM2D.
+   */
+  courseCode?: string | null;
+  /**
+   * Education stage, e.g. secondary.
+   */
+  educationStage?: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;
@@ -1027,6 +1051,7 @@ export type CreateCurriculumNodeDto = {
   parentNodeId?: string | null;
   nodeType:
     | "keystage"
+    | "grade"
     | "discipline"
     | "course"
     | "subject"
@@ -1037,6 +1062,9 @@ export type CreateCurriculumNodeDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  gradeNumber?: number | null;
+  courseCode?: string | null;
+  educationStage?: string | null;
   isActive?: boolean;
 };
 
@@ -1049,6 +1077,18 @@ export type CurriculumSearchResultDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  /**
+   * Numeric grade, e.g. 10.
+   */
+  gradeNumber?: number | null;
+  /**
+   * Official course code, e.g. MPM2D.
+   */
+  courseCode?: string | null;
+  /**
+   * Education stage, e.g. secondary.
+   */
+  educationStage?: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;
@@ -1072,6 +1112,18 @@ export type CurriculumNodeDetailDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  /**
+   * Numeric grade, e.g. 10.
+   */
+  gradeNumber?: number | null;
+  /**
+   * Official course code, e.g. MPM2D.
+   */
+  courseCode?: string | null;
+  /**
+   * Education stage, e.g. secondary.
+   */
+  educationStage?: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;
@@ -1086,6 +1138,9 @@ export type UpdateCurriculumNodeDto = {
   code?: string | null;
   description?: string | null;
   gradeLevel?: string | null;
+  gradeNumber?: number | null;
+  courseCode?: string | null;
+  educationStage?: string | null;
 };
 
 export type PlatformSubjectDto = {
@@ -3981,6 +4036,8 @@ export type CurriculumListNodesData = {
   };
   query?: {
     depth?: string;
+    gradeNumber?: number;
+    courseCode?: string;
   };
   url: "/curricula/{id}/nodes";
 };
@@ -4016,6 +4073,8 @@ export type CurriculumNodeSearchNodesData = {
   query: {
     q: string;
     curriculumId?: string;
+    gradeNumber?: number;
+    courseCode?: string;
   };
   url: "/curriculum-nodes/search";
 };

@@ -1,23 +1,37 @@
 import { useMemo, useState } from "react";
-import { useForm } from "@tanstack/react-form";
-import { Layers, RefreshCw, Search, Sparkles } from "lucide-react";
+import { createColumnHelper } from "@tanstack/react-table";
+import { BookOpen, Layers, Sparkles } from "lucide-react";
 import {
   type PlatformSubjectTaxonomyItem,
   usePlatformSubjectsTaxonomyQuery,
 } from "@/features/curriculum";
+import {
+  DataTable,
+  type DataTableFeatures,
+} from "@/shared/composites/data-table";
 import type { PlatformSubject } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
-import { Button } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
-import { Skeleton } from "@/shared/ui/skeleton";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/shared/ui/table";
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from "@/shared/ui/dropdown-menu";
+
+interface PlatformSubjectRow {
+  id: string;
+  name: string;
+  shortCode: string;
+  description: string | null;
+  category: string;
+  featured: boolean;
+  slug: string;
+  topicsCount: number;
+}
+
+const columnHelper = createColumnHelper<
+  DataTableFeatures,
+  PlatformSubjectRow
+>();
 
 interface PlatformSubjectsCatalogProps {
   subjects: PlatformSubject[];
@@ -34,12 +48,9 @@ export function PlatformSubjectsCatalog({
   error,
   onRefresh,
 }: PlatformSubjectsCatalogProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [selectedTier, setSelectedTier] = useState("ALL");
   const taxonomyQuery = usePlatformSubjectsTaxonomyQuery();
-
-  const searchForm = useForm({
-    defaultValues: { query: "" },
-  });
 
   const taxonomyBySubjectId = useMemo(() => {
     const byId = new Map<string, PlatformSubjectTaxonomyItem>();
@@ -49,67 +60,197 @@ export function PlatformSubjectsCatalog({
     return byId;
   }, [taxonomyQuery.data]);
 
-  const categoriesCount = useMemo(
+  const rows = useMemo<PlatformSubjectRow[]>(
     () =>
-      new Set(
-        subjects.map(
-          (subject) => taxonomyBySubjectId.get(subject.id)?.category ?? "General",
-        ),
-      ).size,
+      subjects.map((subject) => {
+        const taxonomy = taxonomyBySubjectId.get(subject.id);
+        return {
+          id: subject.id,
+          name: subject.name,
+          shortCode: subject.shortCode,
+          description: subject.description ?? null,
+          category: taxonomy?.category ?? "General",
+          featured: Boolean(taxonomy?.featured),
+          slug: taxonomy?.slug ?? "—",
+          topicsCount: taxonomy?.topics?.length ?? 0,
+        };
+      }),
     [subjects, taxonomyBySubjectId],
+  );
+
+  const availableCategories = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.category))).sort(),
+    [rows],
   );
 
   const featuredCount = useMemo(
-    () =>
-      subjects.filter((subject) =>
-        Boolean(taxonomyBySubjectId.get(subject.id)?.featured),
-      ).length,
-    [subjects, taxonomyBySubjectId],
+    () => rows.filter((r) => r.featured).length,
+    [rows],
   );
 
   const hasAnyTopics = useMemo(
-    () => (taxonomyQuery.data ?? []).some((item) => (item.topics?.length ?? 0) > 0),
-    [taxonomyQuery.data],
+    () => rows.some((r) => r.topicsCount > 0),
+    [rows],
   );
 
-  const filteredSubjects = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return subjects;
-    return subjects.filter((subject) => {
-      const category = taxonomyBySubjectId.get(subject.id)?.category ?? "";
-      return (
-        subject.name.toLowerCase().includes(q) ||
-        subject.shortCode.toLowerCase().includes(q) ||
-        category.toLowerCase().includes(q) ||
-        (subject.description?.toLowerCase().includes(q) ?? false)
-      );
-    });
-  }, [subjects, searchQuery, taxonomyBySubjectId]);
+  const filteredRows = useMemo(
+    () =>
+      rows.filter((row) => {
+        if (selectedCategory !== "ALL" && row.category !== selectedCategory) {
+          return false;
+        }
+        if (selectedTier === "FEATURED" && !row.featured) {
+          return false;
+        }
+        if (selectedTier === "STANDARD" && row.featured) {
+          return false;
+        }
+        return true;
+      }),
+    [rows, selectedCategory, selectedTier],
+  );
+
+  const isFiltered = selectedCategory !== "ALL" || selectedTier !== "ALL";
+
+  const columnLabels = useMemo<Record<string, string>>(
+    () => ({
+      name: "Subject",
+      shortCode: "Code",
+      category: "Category",
+      slugOrTopics: hasAnyTopics ? "Topics" : "Slug",
+      status: "Status",
+    }),
+    [hasAnyTopics],
+  );
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor("name", {
+          id: "name",
+          header: "Subject",
+          cell: ({ row }) => (
+            <div className="py-0.5">
+              <div className="text-sm font-medium text-foreground">
+                {row.original.name}
+              </div>
+              {row.original.description ? (
+                <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground">
+                  {row.original.description}
+                </div>
+              ) : null}
+            </div>
+          ),
+        }),
+        columnHelper.accessor("shortCode", {
+          id: "shortCode",
+          header: "Code",
+          cell: ({ row }) => (
+            <span className="font-mono text-xs text-muted-foreground">
+              {row.original.shortCode}
+            </span>
+          ),
+        }),
+        columnHelper.accessor("category", {
+          id: "category",
+          header: "Category",
+          cell: ({ row }) => (
+            <Badge variant="secondary" className="font-normal">
+              {row.original.category}
+            </Badge>
+          ),
+        }),
+        columnHelper.display({
+          id: "slugOrTopics",
+          header: hasAnyTopics ? "Topics" : "Slug",
+          cell: ({ row }) => (
+            <span className="text-xs text-muted-foreground">
+              {hasAnyTopics ? row.original.topicsCount : row.original.slug}
+            </span>
+          ),
+        }),
+        columnHelper.display({
+          id: "status",
+          header: "Status",
+          cell: ({ row }) => (
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-0.5 text-xs font-medium text-emerald-400">
+                Active
+              </span>
+              {row.original.featured ? (
+                <Badge variant="secondary">Featured</Badge>
+              ) : null}
+            </div>
+          ),
+        }),
+      ]),
+    [hasAnyTopics],
+  );
+
+  const filterContent = (
+    <div className="space-y-3">
+      <div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Category
+        </div>
+        <DropdownMenuRadioGroup
+          value={selectedCategory}
+          onValueChange={(val) => setSelectedCategory(val ?? "ALL")}
+        >
+          <DropdownMenuRadioItem value="ALL">All categories</DropdownMenuRadioItem>
+          {availableCategories.map((category) => (
+            <DropdownMenuRadioItem key={category} value={category}>
+              {category}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </div>
+
+      <DropdownMenuSeparator />
+
+      <div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Visibility
+        </div>
+        <DropdownMenuRadioGroup
+          value={selectedTier}
+          onValueChange={(val) => setSelectedTier(val ?? "ALL")}
+        >
+          <DropdownMenuRadioItem value="ALL">All subjects</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="FEATURED">Featured</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="STANDARD">Standard</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </div>
+
+      {isFiltered ? (
+        <>
+          <DropdownMenuSeparator />
+          <button
+            type="button"
+            className="w-full rounded-sm px-2 py-1.5 text-left text-xs font-medium text-destructive hover:bg-destructive/10"
+            onClick={() => {
+              setSelectedCategory("ALL");
+              setSelectedTier("ALL");
+            }}
+          >
+            Clear filters
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-6 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-primary">Platform Catalog</p>
-          <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight">
-            Platform Subjects
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Canonical Eduvia subject catalog linking curriculum trees, tutor
-            profiles, and marketplace discovery.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          className="gap-1.5"
-        >
-          <RefreshCw className={isRefreshing ? "size-3.5 animate-spin" : "size-3.5"} />
-          Refresh
-        </Button>
+      <div>
+        <p className="text-sm font-medium text-primary">Platform Catalog</p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight">
+          Platform Subjects
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Canonical Eduvia subject catalog linking curriculum trees, tutor
+          profiles, and marketplace discovery.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -128,7 +269,7 @@ export function PlatformSubjectsCatalog({
             Categories
           </div>
           <div className="mt-2 font-heading text-2xl font-bold text-foreground">
-            {isLoading ? "—" : categoriesCount}
+            {isLoading ? "—" : availableCategories.length}
           </div>
         </div>
 
@@ -143,117 +284,27 @@ export function PlatformSubjectsCatalog({
         </div>
       </div>
 
-      <form
-        onSubmit={(event) => event.preventDefault()}
-        className="flex items-center gap-3"
-      >
-        <searchForm.Field name="query">
-          {(field) => (
-            <div className="relative w-full max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => {
-                  field.handleChange(event.target.value);
-                  setSearchQuery(event.target.value);
-                }}
-                placeholder="Filter by subject name, code (e.g. MAT, GSCI), or category..."
-                className="pl-9"
-              />
-            </div>
-          )}
-        </searchForm.Field>
-      </form>
-
       {error ? (
         <p className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error.message || "We could not load platform subjects."}
         </p>
       ) : null}
 
-      <div className="rounded-xl border border-border/70 bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="px-4">Subject</TableHead>
-              <TableHead className="px-4">Code</TableHead>
-              <TableHead className="px-4">Category</TableHead>
-              <TableHead className="px-4">
-                {hasAnyTopics ? "Topics" : "Slug"}
-              </TableHead>
-              <TableHead className="px-4">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, index) => (
-                <TableRow key={index}>
-                  <TableCell className="px-4 py-3" colSpan={5}>
-                    <Skeleton className="h-6 w-full rounded" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : filteredSubjects.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  className="px-4 py-12 text-center text-sm text-muted-foreground"
-                  colSpan={5}
-                >
-                  No platform subjects match your filter.
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredSubjects.map((subject) => {
-                const taxonomy = taxonomyBySubjectId.get(subject.id);
-                const category = taxonomy?.category ?? "General";
-                const isFeatured = Boolean(taxonomy?.featured);
-                const topicsCount = taxonomy?.topics?.length ?? 0;
-
-                return (
-                  <TableRow key={subject.id}>
-                    <TableCell className="px-4 py-3 whitespace-normal">
-                      <div className="font-medium text-foreground">
-                        {subject.name}
-                      </div>
-                      {subject.description ? (
-                        <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground">
-                          {subject.description}
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                      {subject.shortCode}
-                    </TableCell>
-                    <TableCell className="px-4 py-3">
-                      <Badge variant="secondary" className="font-normal">
-                        {category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                      {hasAnyTopics ? topicsCount : (taxonomy?.slug ?? "—")}
-                    </TableCell>
-                    <TableCell className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                        >
-                          Active
-                        </Badge>
-                        {isFeatured ? (
-                          <Badge variant="secondary">Featured</Badge>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        columns={columns}
+        data={filteredRows}
+        isLoading={isLoading}
+        isReloading={isRefreshing}
+        onReload={onRefresh}
+        filterContent={filterContent}
+        isFiltered={isFiltered}
+        searchKey="name"
+        searchPlaceholder="Search platform subjects..."
+        columnLabels={columnLabels}
+        emptyIcon={BookOpen}
+        emptyHeading="No platform subjects found"
+        emptyDescription="Try clearing your filters or refreshing the platform catalog."
+      />
     </section>
   );
 }

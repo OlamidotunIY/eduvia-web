@@ -182,6 +182,7 @@ function CurriculumDetailContent({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [courseFilter, setCourseFilter] = useState("ALL");
   const [copiedCode, setCopiedCode] = useState(false);
 
   const overviewQuery = useCurriculumOverviewQuery(
@@ -224,6 +225,25 @@ function CurriculumDetailContent({
 
   const treeNodes = treeQuery.data?.tree ?? [];
 
+  const availableCourses = useMemo(() => {
+    const map = new Map<string, { courseCode: string; label: string }>();
+    function collect(nodes: CurriculumTreeNode[]) {
+      for (const node of nodes) {
+        if (node.nodeType === "course" && node.courseCode) {
+          map.set(node.courseCode, {
+            courseCode: node.courseCode,
+            label: node.gradeNumber
+              ? `${node.courseCode} (Grade ${node.gradeNumber})`
+              : node.courseCode,
+          });
+        }
+        if (node.children?.length) collect(node.children);
+      }
+    }
+    collect(treeNodes);
+    return Array.from(map.values());
+  }, [treeNodes]);
+
   // Default expand top nodes and select first node matching design
   useEffect(() => {
     if (treeNodes.length > 0 && !selectedNodeId) {
@@ -239,22 +259,25 @@ function CurriculumDetailContent({
     }
   }, [treeNodes, selectedNodeId]);
 
-  // Filter tree nodes by search and type
+  // Filter tree nodes by search, type, and course code
   const filterMatchesNode = (node: CurriculumTreeNode): boolean => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !q ||
       node.name.toLowerCase().includes(q) ||
-      (node.code && node.code.toLowerCase().includes(q));
+      (node.code && node.code.toLowerCase().includes(q)) ||
+      (node.courseCode && node.courseCode.toLowerCase().includes(q));
     const matchesType =
       typeFilter === "ALL" ||
       node.nodeType.toLowerCase() === typeFilter.toLowerCase();
-    return Boolean(matchesSearch && matchesType);
+    const matchesCourse =
+      courseFilter === "ALL" || node.courseCode === courseFilter;
+    return Boolean(matchesSearch && matchesType && matchesCourse);
   };
 
   // Auto-expand matching branches when filtering
   useEffect(() => {
-    if (!searchQuery && typeFilter === "ALL") return;
+    if (!searchQuery && typeFilter === "ALL" && courseFilter === "ALL") return;
     const matchingAncestorIds = new Set<string>();
     function check(n: CurriculumTreeNode): boolean {
       let hasMatch = filterMatchesNode(n);
@@ -274,7 +297,7 @@ function CurriculumDetailContent({
     if (matchingAncestorIds.size > 0) {
       setExpandedIds((prev) => new Set([...prev, ...matchingAncestorIds]));
     }
-  }, [searchQuery, typeFilter, treeNodes]);
+  }, [searchQuery, typeFilter, courseFilter, treeNodes]);
 
   const selectedNode = useMemo(
     () => (selectedNodeId ? findNodeById(treeNodes, selectedNodeId) : null),
@@ -519,6 +542,7 @@ function CurriculumDetailContent({
             <SelectContent>
               <SelectItem value="ALL">All types</SelectItem>
               <SelectItem value="keystage">Key stage</SelectItem>
+              <SelectItem value="grade">Grade</SelectItem>
               <SelectItem value="discipline">Discipline</SelectItem>
               <SelectItem value="course">Course</SelectItem>
               <SelectItem value="strand">Strand</SelectItem>
@@ -526,6 +550,31 @@ function CurriculumDetailContent({
               <SelectItem value="learning_objective">Learning Objective</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* Course code filter */}
+          {availableCourses.length > 0 && (
+            <Select
+              value={courseFilter}
+              onValueChange={(val) => setCourseFilter(val ?? "ALL")}
+            >
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-36 border-border/70 bg-card/60 text-xs font-medium"
+              >
+                <span>
+                  {courseFilter === "ALL" ? "All courses" : courseFilter}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All courses</SelectItem>
+                {availableCourses.map((course) => (
+                  <SelectItem key={course.courseCode} value={course.courseCode}>
+                    {course.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
 
         {/* Expand / Collapse actions */}
@@ -600,7 +649,7 @@ function CurriculumDetailContent({
                       <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
                         {selectedNode.name}
                       </h2>
-                      <div className="mt-1.5 flex items-center gap-2">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <Badge
                           variant="secondary"
                           className="capitalize text-xs font-normal"
@@ -609,6 +658,22 @@ function CurriculumDetailContent({
                             ? "Key Stage"
                             : selectedNode.nodeType.replace("_", " ")}
                         </Badge>
+                        {selectedNode.gradeNumber !== null && (
+                          <Badge
+                            variant="outline"
+                            className="border-border/70 bg-muted/40 text-xs font-medium text-foreground"
+                          >
+                            Grade {selectedNode.gradeNumber}
+                          </Badge>
+                        )}
+                        {selectedNode.courseCode && (
+                          <Badge
+                            variant="outline"
+                            className="border-primary/40 bg-primary/10 font-mono text-xs font-semibold text-primary"
+                          >
+                            {selectedNode.courseCode}
+                          </Badge>
+                        )}
                         <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
                           Active
                         </span>
@@ -667,21 +732,47 @@ function CurriculumDetailContent({
                 {/* Divider line */}
                 <div className="my-5 border-t border-border/70" />
 
-                {/* 2-Column Metadata block matching design */}
+                {/* 2-Column Metadata block */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex items-center gap-3">
                     <Layers className="size-5 text-muted-foreground/70 shrink-0" />
                     <div>
                       <div className="text-xs text-muted-foreground">Grade</div>
                       <div className="text-sm font-semibold text-foreground">
-                        {resolvedGrade}
+                        {selectedNode.gradeNumber !== null
+                          ? `Grade ${selectedNode.gradeNumber}`
+                          : resolvedGrade}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 border-l border-border/70 pl-4">
+                    <BookOpen className="size-5 text-muted-foreground/70 shrink-0" />
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Course Code
+                      </div>
+                      <div className="text-sm font-semibold font-mono text-foreground">
+                        {selectedNode.courseCode || "—"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Landmark className="size-5 text-muted-foreground/70 shrink-0" />
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Education Stage
+                      </div>
+                      <div className="text-sm font-semibold capitalize text-foreground">
+                        {selectedNode.educationStage || "—"}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 border-l border-border/70 pl-4">
                     <GitBranch className="size-5 text-muted-foreground/70 shrink-0" />
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-xs text-muted-foreground">Parent</div>
                       <div className="text-sm font-semibold text-foreground truncate">
                         {parentNode?.name || "Root"}
@@ -862,12 +953,17 @@ function TreeNodeItem({
             {node.name}
           </span>
 
-          {/* Node type badge */}
-          <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[10px] font-normal capitalize text-muted-foreground">
+          {/* Node type & course code badges */}
+          <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[10px] font-normal capitalize text-muted-foreground shrink-0">
             {node.nodeType === "keystage"
               ? "Key Stage"
               : node.nodeType.replace("_", " ")}
           </span>
+          {node.nodeType === "course" && node.courseCode && (
+            <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary shrink-0">
+              {node.courseCode}
+            </span>
+          )}
         </div>
 
         {/* Count badge on the far right */}

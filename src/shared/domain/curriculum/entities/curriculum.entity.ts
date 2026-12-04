@@ -2,6 +2,7 @@ import type { CreateCurriculumProfileDto, UpdateCurriculumProfileDto } from "@/s
 
 export type CurriculumNodeType =
   | "keystage"
+  | "grade"
   | "discipline"
   | "course"
   | "subject"
@@ -85,6 +86,9 @@ export interface CurriculumTreeNodeProps {
   code: string | null;
   description: string | null;
   gradeLevel: string | null;
+  gradeNumber: number | null;
+  courseCode: string | null;
+  educationStage: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;
@@ -101,6 +105,9 @@ export class CurriculumTreeNode {
   readonly code: string | null;
   readonly description: string | null;
   readonly gradeLevel: string | null;
+  readonly gradeNumber: number | null;
+  readonly courseCode: string | null;
+  readonly educationStage: string | null;
   readonly depth: number;
   readonly path: string;
   readonly isLeaf: boolean;
@@ -116,6 +123,9 @@ export class CurriculumTreeNode {
     this.code = props.code;
     this.description = props.description;
     this.gradeLevel = props.gradeLevel;
+    this.gradeNumber = props.gradeNumber;
+    this.courseCode = props.courseCode;
+    this.educationStage = props.educationStage;
     this.depth = props.depth;
     this.path = props.path;
     this.isLeaf = props.isLeaf;
@@ -152,6 +162,9 @@ export interface CurriculumSearchResult {
   code: string | null;
   description: string | null;
   gradeLevel: string | null;
+  gradeNumber: number | null;
+  courseCode: string | null;
+  educationStage: string | null;
   depth: number;
   path: string;
   isLeaf: boolean;

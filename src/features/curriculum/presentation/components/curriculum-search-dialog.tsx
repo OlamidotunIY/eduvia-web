@@ -128,9 +128,21 @@ export function CurriculumSearchDialog({
                     </p>
                   )}
 
-                  {item.gradeLevel && (
-                    <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <span>Grade: {item.gradeLevel}</span>
+                  {(item.gradeNumber !== null || item.gradeLevel || item.courseCode) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      {(item.gradeNumber !== null || item.gradeLevel) && (
+                        <span>
+                          Grade:{" "}
+                          {item.gradeNumber !== null
+                            ? `Grade ${item.gradeNumber}`
+                            : item.gradeLevel}
+                        </span>
+                      )}
+                      {item.courseCode && (
+                        <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+                          {item.courseCode}
+                        </span>
+                      )}
                     </div>
                   )}
                 </button>

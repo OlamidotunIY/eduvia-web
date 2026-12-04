@@ -173,6 +173,12 @@ export class CurriculumRepository implements ICurriculumRepository {
       code: item.code ? String(item.code) : null,
       description: item.description ? String(item.description) : null,
       gradeLevel: item.gradeLevel ? String(item.gradeLevel) : null,
+      gradeNumber:
+        item.gradeNumber !== undefined && item.gradeNumber !== null
+          ? Number(item.gradeNumber)
+          : null,
+      courseCode: item.courseCode ? String(item.courseCode) : null,
+      educationStage: item.educationStage ? String(item.educationStage) : null,
       depth: Number(item.depth ?? 0),
       path: String(item.path ?? ""),
       isLeaf: Boolean(item.isLeaf),
@@ -190,6 +196,12 @@ export class CurriculumRepository implements ICurriculumRepository {
       code: raw.code ? String(raw.code) : null,
       description: raw.description ? String(raw.description) : null,
       gradeLevel: raw.gradeLevel ? String(raw.gradeLevel) : null,
+      gradeNumber:
+        raw.gradeNumber !== undefined && raw.gradeNumber !== null
+          ? Number(raw.gradeNumber)
+          : null,
+      courseCode: raw.courseCode ? String(raw.courseCode) : null,
+      educationStage: raw.educationStage ? String(raw.educationStage) : null,
       depth: Number(raw.depth ?? 0),
       path: String(raw.path ?? ""),
       isLeaf: Boolean(raw.isLeaf),
