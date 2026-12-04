@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
 import { Check, Loader2, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { apiClient } from '@/shared/api';
 import { cn } from '@/shared/lib/utils';
 import { sessionStore, useTeacherPlansDialog } from '@/shared/store';
 import { Badge } from '@/shared/ui/badge';
@@ -12,17 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/shared/ui/dialog';
-
-interface PlanTierCatalogItem {
-  planTier: string;
-  name: string;
-  tagline: string;
-  monthlyPriceUsd: number | null;
-  yearlyPriceUsd: number | null;
-  yearlyDiscountPercent: number;
-  popular: boolean;
-  features: string[];
-}
+import { useOrgBillingQuery, usePlatformPlansQuery } from '../../application';
 
 export function TeacherPlansDialog() {
   const { isOpen, close } = useTeacherPlansDialog();
@@ -31,34 +19,15 @@ export function TeacherPlansDialog() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const {
-    data: catalogData,
-    isLoading: loading,
-    error: queryError,
-  } = useQuery({
-    queryKey: ['billing', 'tier-catalog', orgId],
-    enabled: isOpen && Boolean(orgId),
-    queryFn: async () => {
-      const [tiersRes, quotaRes] = await Promise.all([
-        apiClient.get<{ tiers: PlanTierCatalogItem[] }>(
-          `/orgs/${orgId}/billing/plans`,
-        ),
-        apiClient
-          .get<{ planTier: string }>(`/orgs/${orgId}/billing/ai-quota`)
-          .catch(() => null),
-      ]);
-      return {
-        tiers: tiersRes.data.tiers ?? [],
-        currentTier: quotaRes?.data.planTier || 'free',
-      };
-    },
-  });
+  const plansQuery = usePlatformPlansQuery(orgId, isOpen);
+  const billingQuery = useOrgBillingQuery(isOpen ? orgId : undefined);
 
-  const tiers = catalogData?.tiers ?? [];
-  const currentTier = catalogData?.currentTier ?? 'free';
-  const error = queryError
-    ? queryError instanceof Error
-      ? queryError.message
+  const tiers = plansQuery.data?.tiers ?? [];
+  const currentTier = billingQuery.data?.planTier ?? 'free';
+  const loading = plansQuery.isLoading;
+  const error = plansQuery.error
+    ? plansQuery.error instanceof Error
+      ? plansQuery.error.message
       : 'Could not load subscription plans from the server.'
     : null;
 
@@ -79,19 +48,21 @@ export function TeacherPlansDialog() {
         className="w-full max-w-full h-full max-h-full sm:w-[94vw] md:w-[92vw] lg:w-[90vw] sm:max-w-5xl lg:max-w-6xl sm:h-[88dvh] sm:max-h-[88dvh] top-0 left-0 translate-x-0 translate-y-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 p-0 gap-0 overflow-hidden flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-border/80 bg-background shadow-2xl"
       >
         <div className="sr-only">
-          <DialogTitle>Upgrade your plan</DialogTitle>
+          <DialogTitle>Compare Eduvia Plans</DialogTitle>
           <DialogDescription>
-            Compare organization plans and choose the right tier for your workspace.
+            Compare organization plans, AI orchestration, advanced board features,
+            capacity limits, and marketplace split fees.
           </DialogDescription>
         </div>
 
         <div className="relative flex items-center justify-center px-6 pt-6 pb-4 shrink-0">
           <div className="text-center space-y-2">
             <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Upgrade your plan
+              Choose your organization plan
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Unlock AI orchestration, higher-tier models, and expanded classroom capacity.
+              Unlock AI orchestration, AI lesson plans, advanced math board tools,
+              and lower marketplace split fees.
             </p>
 
             <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-1 mt-2">
@@ -185,7 +156,7 @@ export function TeacherPlansDialog() {
                       <div className="space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <h2 className="font-heading text-lg font-bold text-foreground">
-                            {tier.name || tier.planTier}
+                            {tier.name}
                           </h2>
                           {tier.popular ? (
                             <Badge className="gap-1 text-[10px]">
@@ -214,17 +185,39 @@ export function TeacherPlansDialog() {
                           </div>
                           {billingCycle === 'yearly' &&
                             tier.yearlyPriceUsd !== null &&
+                            tier.yearlyPriceUsd !== undefined &&
                             tier.yearlyPriceUsd > 0 && (
                               <p className="text-[11px] text-muted-foreground">
-                                Billed ${tier.yearlyPriceUsd} yearly
-                                {tier.yearlyDiscountPercent > 0
-                                  ? ` (${tier.yearlyDiscountPercent}% off)`
-                                  : ''}
+                                Billed ${tier.yearlyPriceUsd} yearly (
+                                {tier.yearlyDiscountPercent}% off)
                               </p>
                             )}
                           <p className="text-xs leading-relaxed text-muted-foreground pt-1">
                             {tier.tagline}
                           </p>
+                        </div>
+
+                        <div className="rounded-lg bg-secondary/50 px-3 py-2 text-[11px] space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">
+                              Marketplace split
+                            </span>
+                            <span className="font-semibold text-foreground">
+                              {tier.planTier === 'enterprise'
+                                ? 'Custom (from 20%)'
+                                : `${tier.marketplaceFeePercent}%`}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">
+                              Direct invite split
+                            </span>
+                            <span className="font-semibold text-foreground">
+                              {tier.planTier === 'enterprise'
+                                ? 'Custom (down to 0%)'
+                                : `${tier.directInviteFeePercent}%`}
+                            </span>
+                          </div>
                         </div>
 
                         <Button
@@ -240,7 +233,9 @@ export function TeacherPlansDialog() {
                           disabled={isCurrent}
                           onClick={() =>
                             setStatusMessage(
-                              `Checkout for ${tier.name || tier.planTier} (${billingCycle}) will open once payment gateway integration is enabled.`,
+                              monthlyEquivalent === null
+                                ? 'Contact our sales team at sales@eduvia.name.ng for a tailored Enterprise quote, custom limits, and 0% direct-invite fee options.'
+                                : `Stripe embedded checkout for ${tier.name} (${billingCycle}) will open in Phase 3.`,
                             )
                           }
                         >
@@ -248,10 +243,10 @@ export function TeacherPlansDialog() {
                             ? 'Your current plan'
                             : monthlyEquivalent === null
                               ? 'Contact sales'
-                              : `Upgrade to ${tier.name || tier.planTier}`}
+                              : `Upgrade to ${tier.name}`}
                         </Button>
 
-                        <ul className="space-y-2.5 border-t pt-4 text-xs text-foreground/90">
+                        <ul className="space-y-2 border-t pt-4 text-xs text-foreground/90">
                           {(tier.features ?? []).map((feat) => (
                             <li key={feat} className="flex items-start gap-2">
                               <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />

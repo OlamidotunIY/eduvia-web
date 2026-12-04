@@ -1,41 +1,21 @@
 import { Building2, Loader2, Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { apiClient } from '@/shared/api';
+import {
+  OrgConnectPayoutsSection,
+  useOrgBillingQuery,
+} from '@/features/billing';
 import { sessionStore, useTeacherPlansDialog } from '@/shared/store';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-
-interface OrgBillingAccountDto {
-  id: string;
-  orgId: string;
-  planTier: string;
-  status: string;
-  billingModel: string;
-  seatCount: number;
-}
 
 export function OrgBillingPanel() {
   const currentUser = sessionStore((s) => s.currentUser);
   const org = currentUser?.activeOrganization;
   const activePlan = currentUser?.activePlan;
 
-  const [account, setAccount] = useState<OrgBillingAccountDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const billingQuery = useOrgBillingQuery(org?.id);
+  const account = billingQuery.data;
 
-  useEffect(() => {
-    if (!org?.id) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    void apiClient
-      .get<OrgBillingAccountDto>(`/orgs/${org.id}/billing`)
-      .then((r) => setAccount(r.data))
-      .catch(() => setAccount(null))
-      .finally(() => setLoading(false));
-  }, [org?.id]);
-
-  if (loading) {
+  if (billingQuery.isLoading) {
     return (
       <div className="flex items-center gap-2 py-12 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin text-primary" />
@@ -48,10 +28,11 @@ export function OrgBillingPanel() {
     <div className="space-y-8 w-full">
       <div className="border-b border-border/50 pb-5">
         <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
-          Organization Plan & Billing
+          Organization Plan &amp; Billing
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-          Manage your organization’s active subscription tier and seat allocation.
+          Manage your organization’s Eduvia subscription tier, split fee rates,
+          and Stripe Connect tuition payouts.
         </p>
       </div>
 
@@ -83,31 +64,39 @@ export function OrgBillingPanel() {
             onClick={() => useTeacherPlansDialog.getState().open()}
           >
             <Sparkles className="size-3.5" />
-            <span>Compare & Upgrade Plans</span>
+            <span>Compare &amp; Upgrade Plans</span>
           </Button>
         </div>
 
         <div className="divide-y divide-border/30 text-xs">
-          <div className="flex items-center justify-between py-3">
-            <span className="text-muted-foreground">Active Organization Seats</span>
-            <span className="font-semibold text-foreground">
-              {account?.seatCount ?? org?.memberCount ?? 1}
+          <div className="flex items-center justify-between py-2.5">
+            <span className="text-muted-foreground">Billing model</span>
+            <span className="font-medium capitalize text-foreground">
+              {account?.billingModel ?? 'marketplace'}
             </span>
           </div>
-          <div className="flex items-center justify-between py-3">
-            <span className="text-muted-foreground">AI Orchestration & Ask AI Drawer</span>
-            <span className="font-semibold text-foreground">
-              {activePlan?.canUseOrchestration ? 'Included' : 'Requires Paid Plan'}
+          <div className="flex items-center justify-between py-2.5">
+            <span className="text-muted-foreground">Active seats</span>
+            <span className="font-medium text-foreground">
+              {account?.seatCount ?? 0}
             </span>
           </div>
-          <div className="flex items-center justify-between py-3">
-            <span className="text-muted-foreground">Maximum AI Model Tier</span>
-            <span className="font-semibold text-foreground capitalize">
-              {activePlan?.maxAiModelTier ?? 'low'}
+          <div className="flex items-center justify-between py-2.5">
+            <span className="text-muted-foreground">Marketplace split fee</span>
+            <span className="font-medium text-foreground">
+              {account?.marketplaceFeePercent ?? 30}%
+            </span>
+          </div>
+          <div className="flex items-center justify-between py-2.5">
+            <span className="text-muted-foreground">Direct invite split fee</span>
+            <span className="font-medium text-foreground">
+              {account?.directInviteFeePercent ?? 10}%
             </span>
           </div>
         </div>
       </div>
+
+      {org?.id ? <OrgConnectPayoutsSection organizationId={org.id} /> : null}
     </div>
   );
 }

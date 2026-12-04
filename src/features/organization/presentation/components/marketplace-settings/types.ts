@@ -1,4 +1,8 @@
-export type MarketplaceSettingsStep = 'identity' | 'recruitment';
+export type MarketplaceSettingsStep =
+  | 'identity'
+  | 'payouts'
+  | 'tuition'
+  | 'recruitment';
 
 export interface MarketplaceFieldHandle {
   isDirty: () => boolean;

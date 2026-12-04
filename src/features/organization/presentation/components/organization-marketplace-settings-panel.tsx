@@ -1,6 +1,10 @@
 import { AlertCircle, Check, Loader2, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {
+  useConnectStatusQuery,
+  useOrgSubscriptionPlansQuery,
+} from '@/features/billing';
 import { sessionStore } from '@/shared/store';
 import {
   useOrganizationPublicProfileQuery,
@@ -10,6 +14,8 @@ import {
   FacultyRecruitmentStep,
   IdentityStep,
   MarketplaceStepBreadcrumbs,
+  PayoutsComplianceStep,
+  TuitionEnrollmentStep,
   type MarketplaceSettingsStep,
 } from './marketplace-settings';
 
@@ -28,6 +34,8 @@ export function OrganizationMarketplaceSettingsPanel() {
   const [searchParams, setSearchParams] = useSearchParams();
   const profileQuery = useOrganizationPublicProfileQuery(slug);
   const appSettingsQuery = useTeacherApplicationSettingsQuery(organizationId);
+  const connectQuery = useConnectStatusQuery(organizationId);
+  const plansQuery = useOrgSubscriptionPlansQuery(organizationId, false);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -62,6 +70,8 @@ export function OrganizationMarketplaceSettingsPanel() {
 
   const acceptingTeachers =
     settings?.acceptingTeachers ?? profile?.acceptingTeachers ?? false;
+  const marketplaceListed =
+    settings?.marketplaceListed ?? profile?.marketplaceListed ?? false;
   const savedHiringSubjectIds = settings?.acceptingTeachersFor ?? [];
 
   const hasNameReady = setupStatus
@@ -75,10 +85,20 @@ export function OrganizationMarketplaceSettingsPanel() {
     : Boolean(profile?.coverImageUrl);
   const identityComplete = hasNameReady && hasDescReady && hasImageReady;
 
+  const payoutsVerified = Boolean(
+    connectQuery.data?.chargesEnabled && connectQuery.data?.payoutsEnabled,
+  );
+  const hasActivePlan = (plansQuery.data ?? []).some((p) => p.isActive);
+  const tuitionDoneCount =
+    (hasActivePlan ? 1 : 0) + (marketplaceListed ? 1 : 0);
+  const tuitionComplete = hasActivePlan && marketplaceListed;
+
   const requestedStep = searchParams.get('step');
   const activeStep: MarketplaceSettingsStep =
-    requestedStep === 'recruitment' && identityComplete
-      ? 'recruitment'
+    requestedStep === 'payouts' ||
+    requestedStep === 'tuition' ||
+    requestedStep === 'recruitment'
+      ? requestedStep
       : 'identity';
 
   const canEditCurrentStep =
@@ -94,6 +114,9 @@ export function OrganizationMarketplaceSettingsPanel() {
       <MarketplaceStepBreadcrumbs
         activeStep={activeStep}
         identityComplete={identityComplete}
+        payoutsComplete={payoutsVerified}
+        tuitionComplete={tuitionComplete}
+        tuitionProgress={`${tuitionDoneCount} of 2`}
         recruitmentComplete={acceptingTeachers}
       />
 
@@ -128,6 +151,22 @@ export function OrganizationMarketplaceSettingsPanel() {
           activeOrgName={activeOrg.name}
           profile={profile}
           canUpdateProfile={canUpdateProfile}
+          onStatusChange={handleStatusChange}
+          onNextStep={() => setSearchParams({ step: 'payouts' })}
+        />
+      ) : activeStep === 'payouts' ? (
+        <PayoutsComplianceStep
+          organizationId={organizationId}
+          canManageMarketplace={canManageMarketplace}
+          onNextStep={() => setSearchParams({ step: 'tuition' })}
+        />
+      ) : activeStep === 'tuition' ? (
+        <TuitionEnrollmentStep
+          organizationId={organizationId}
+          marketplaceListed={marketplaceListed}
+          identityComplete={identityComplete}
+          payoutsVerified={payoutsVerified}
+          canManageMarketplace={canManageMarketplace}
           onStatusChange={handleStatusChange}
           onNextStep={() => setSearchParams({ step: 'recruitment' })}
         />
