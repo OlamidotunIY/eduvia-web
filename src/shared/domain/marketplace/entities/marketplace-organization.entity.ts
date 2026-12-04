@@ -19,6 +19,7 @@ export class MarketplaceOrganization {
   readonly coverImageUrl: string | null;
   readonly websiteUrl: string | null;
   readonly country: string;
+  readonly supportedCountries: string[];
   readonly timezone: string;
   readonly acceptingTeachers: boolean;
   readonly acceptingTeachersFor: string[];
@@ -37,6 +38,7 @@ export class MarketplaceOrganization {
     this.coverImageUrl = props.coverImageUrl ?? null;
     this.websiteUrl = props.websiteUrl ?? null;
     this.country = props.country;
+    this.supportedCountries = props.supportedCountries ?? [];
     this.timezone = props.timezone;
     this.acceptingTeachers = props.acceptingTeachers;
     this.acceptingTeachersFor = props.acceptingTeachersFor ?? [];
@@ -91,6 +93,7 @@ export class MarketplaceOrganizationDetail {
   readonly marketplaceFaqs: MarketplaceFaqDto[];
   readonly websiteUrl: string | null;
   readonly country: string;
+  readonly supportedCountries: string[];
   readonly timezone: string;
   readonly status: string;
   readonly marketplaceListed: boolean;
@@ -114,6 +117,7 @@ export class MarketplaceOrganizationDetail {
     this.marketplaceFaqs = props.marketplaceFaqs ?? [];
     this.websiteUrl = props.websiteUrl ?? null;
     this.country = props.country;
+    this.supportedCountries = props.supportedCountries ?? [];
     this.timezone = props.timezone;
     this.status = props.status;
     this.marketplaceListed = props.marketplaceListed;
@@ -177,6 +181,7 @@ export class MarketplaceOrganizationDetail {
       coverImageUrl: this.coverImageUrl,
       websiteUrl: this.websiteUrl,
       country: this.country,
+      supportedCountries: this.supportedCountries,
       timezone: this.timezone,
       acceptingTeachers: this.acceptingTeachers,
       acceptingTeachersFor: this.acceptingTeachersFor,
