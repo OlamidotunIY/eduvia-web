@@ -12,9 +12,16 @@ import type {
 } from '@/shared/api/generated';
 import {
   OrgSubscriptionPlan,
+  type AiTokenCheckoutIntentResult,
+  type CreateTuitionCheckoutIntentPayload,
+  type DirectInviteLinkResult,
   type IBillingRepository,
+  type OrgBillingInvoiceItem,
   type ParentBillingHistoryItem,
   type ParentSubscriptionItem,
+  type PlatformSubscriptionActionResult,
+  type PlatformSubscriptionIntentResult,
+  type TuitionCheckoutIntentResult,
 } from '@/shared/domain';
 import { billingApi } from '../rest/billing.api';
 
@@ -91,6 +98,80 @@ export class BillingRepository implements IBillingRepository {
   async listParentBillingHistory(): Promise<ParentBillingHistoryItem[]> {
     const rows = await billingApi.listParentBillingHistory();
     return Array.isArray(rows) ? rows : [];
+  }
+
+  async listOrgInvoices(
+    organizationId: string,
+  ): Promise<OrgBillingInvoiceItem[]> {
+    const rows = await billingApi.listOrgInvoices(organizationId);
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async createPlatformSubscriptionIntent(
+    organizationId: string,
+    payload: { tier: 'starter' | 'professional'; billingCycle: 'monthly' | 'yearly' },
+  ): Promise<PlatformSubscriptionIntentResult> {
+    return billingApi.createPlatformSubscriptionIntent(organizationId, payload);
+  }
+
+  async changePlatformSubscriptionPlan(
+    organizationId: string,
+    payload: { tier: 'starter' | 'professional'; billingCycle: 'monthly' | 'yearly' },
+  ): Promise<PlatformSubscriptionActionResult> {
+    return billingApi.changePlatformSubscriptionPlan(organizationId, payload);
+  }
+
+  async cancelPlatformSubscription(
+    organizationId: string,
+  ): Promise<PlatformSubscriptionActionResult> {
+    return billingApi.cancelPlatformSubscription(organizationId);
+  }
+
+  async resumePlatformSubscription(
+    organizationId: string,
+  ): Promise<PlatformSubscriptionActionResult> {
+    return billingApi.resumePlatformSubscription(organizationId);
+  }
+
+  async createBillingPortalSession(
+    organizationId: string,
+    returnUrl?: string,
+  ): Promise<{ url: string }> {
+    return billingApi.createBillingPortalSession(organizationId, returnUrl);
+  }
+
+  async createAiTokenCheckoutIntent(
+    organizationId: string,
+    packId: string,
+  ): Promise<AiTokenCheckoutIntentResult> {
+    return billingApi.createAiTokenCheckoutIntent(organizationId, packId);
+  }
+
+  async createDirectInviteLink(
+    organizationId: string,
+  ): Promise<DirectInviteLinkResult> {
+    return billingApi.createDirectInviteLink(organizationId);
+  }
+
+  async createTuitionCheckoutIntent(
+    payload: CreateTuitionCheckoutIntentPayload,
+  ): Promise<TuitionCheckoutIntentResult> {
+    return billingApi.createTuitionCheckoutIntent(payload);
+  }
+
+  async pauseParentSubscription(subscriptionId: string): Promise<void> {
+    return billingApi.pauseParentSubscription(subscriptionId);
+  }
+
+  async resumeParentSubscription(subscriptionId: string): Promise<void> {
+    return billingApi.resumeParentSubscription(subscriptionId);
+  }
+
+  async cancelParentSubscription(
+    subscriptionId: string,
+    reason?: string,
+  ): Promise<void> {
+    return billingApi.cancelParentSubscription(subscriptionId, reason);
   }
 
   private mapSubscriptionPlan(dto: SubscriptionPlanDto): OrgSubscriptionPlan {

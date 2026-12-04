@@ -1,12 +1,22 @@
 import { useForm } from "@tanstack/react-form";
-import { CreditCard, UserPlus, Users } from "lucide-react";
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, CreditCard, Loader2, UserPlus, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
+import {
+  StripePaymentSheet,
+  useCreateTuitionCheckoutIntentMutation,
+} from "@/features/billing";
 import type {
   MarketplacePlanSummaryDto,
   SubscribeParentDto,
 } from "@/shared/api/generated";
-import type { MarketplaceOrganizationDetail } from "@/shared/domain";
+import type {
+  MarketplaceOrganizationDetail,
+  TuitionCheckoutIntentResult,
+} from "@/shared/domain";
+import { extractErrorMessage } from "@/shared/lib/errors";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -88,6 +98,19 @@ export function AcademyEnrollDialog({
   onOpenAddChild,
   onSubmit,
 }: AcademyEnrollDialogProps) {
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get("invite") ?? undefined;
+  const queryClient = useQueryClient();
+  const createTuitionIntent = useCreateTuitionCheckoutIntentMutation();
+
+  const [stripeCheckout, setStripeCheckout] = useState<{
+    intent: TuitionCheckoutIntentResult;
+    planName: string;
+    childFirstName?: string;
+  } | null>(null);
+  const [stripeError, setStripeError] = useState<string | null>(null);
+  const [stripePaid, setStripePaid] = useState(false);
+
   const initialPlanObj =
     org.plans.find((p) => p.id === initialPlanId) ?? org.plans[0] ?? null;
   const defaultSubjectId =
@@ -115,6 +138,42 @@ export function AcademyEnrollDialog({
       const resolvedPlan = resolvePlanForSubject(org.plans, value.subjectId);
       if (!resolvedPlan) return;
       const child = childrenList.find((c) => c.id === value.studentId);
+      setStripeError(null);
+
+      if (value.provider === "stripe") {
+        try {
+          const intent = await createTuitionIntent.mutateAsync({
+            orgId: org.id,
+            planId: resolvedPlan.id,
+            studentId: value.studentId,
+            subjectId: value.subjectId,
+            extraLessonsPerWeek: value.extraLessonsPerWeek,
+            selectedFormat: value.selectedFormat,
+            discountCode: value.discountCode.trim() || undefined,
+            inviteToken,
+          });
+          if (!intent.clientSecret) {
+            setStripeError(
+              "Stripe did not return a payment client secret. Please try again.",
+            );
+            return;
+          }
+          setStripeCheckout({
+            intent,
+            planName: resolvedPlan.name,
+            childFirstName: child?.firstName,
+          });
+        } catch (err) {
+          setStripeError(
+            extractErrorMessage(
+              err,
+              "Could not initialize Stripe tuition checkout.",
+            ),
+          );
+        }
+        return;
+      }
+
       onSubmit(
         {
           orgId: org.id,
@@ -123,9 +182,9 @@ export function AcademyEnrollDialog({
           subjectId: value.subjectId,
           extraLessonsPerWeek: value.extraLessonsPerWeek,
           selectedFormat: value.selectedFormat,
-          acquisitionSource: "marketplace",
+          acquisitionSource: inviteToken ? "direct_invite" : "marketplace",
           provider: value.provider,
-          providerSubscriptionId: `web_${value.provider}_${Date.now()}`,
+          providerSubscriptionId: `paypal_${Date.now()}`,
           discountCode: value.discountCode.trim() || undefined,
         },
         child?.firstName,
@@ -135,6 +194,9 @@ export function AcademyEnrollDialog({
 
   useEffect(() => {
     if (open) {
+      setStripeCheckout(null);
+      setStripeError(null);
+      setStripePaid(false);
       const plan =
         org.plans.find((p) => p.id === initialPlanId) ?? org.plans[0] ?? null;
       const subj =
@@ -151,18 +213,72 @@ export function AcademyEnrollDialog({
     }
   }, [open, initialPlanId, initialChildId, org.plans, org.subjects, childrenList, form]);
 
+  const busy = isSubmitting || createTuitionIntent.isPending;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg bg-background text-foreground">
+      <DialogContent className="sm:max-w-lg bg-background text-foreground max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg font-bold">
-            Enroll a Child at {org.name}
+            {stripePaid
+              ? "Enrollment Confirmed"
+              : stripeCheckout
+                ? `Complete Tuition Payment`
+                : `Enroll a Child at ${org.name}`}
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
-            Choose a child, subject, weekly lesson frequency, and class format.
+          <DialogDescription className="text-xs">
+            {stripePaid
+              ? "Your payment has been confirmed and your tuition subscription is activating."
+              : stripeCheckout
+                ? `${stripeCheckout.planName} · ${stripeCheckout.intent.totalLessonsPerWeek} lessons/week`
+                : inviteToken
+                  ? "Direct academy invite detected — configure your child's tuition plan below."
+                  : "Choose your child, subject, and weekly lesson frequency."}
           </DialogDescription>
         </DialogHeader>
 
+        {stripePaid ? (
+          <div className="space-y-4 py-4 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="size-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">
+                {stripeCheckout?.childFirstName
+                  ? `${stripeCheckout.childFirstName} is enrolled at ${org.name}!`
+                  : `Enrollment confirmed at ${org.name}!`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                You can manage this subscription and download invoices anytime in Settings → Billing &amp; Invoices.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              Done
+            </Button>
+          </div>
+        ) : stripeCheckout ? (
+          <StripePaymentSheet
+            clientSecret={stripeCheckout.intent.clientSecret}
+            summaryTitle={stripeCheckout.planName}
+            summarySubtitle={`${stripeCheckout.intent.totalLessonsPerWeek} lessons/week · ${stripeCheckout.intent.totalLessonsPerInterval} lessons per cycle`}
+            amountLabel={`${stripeCheckout.intent.currency} ${(stripeCheckout.intent.amountDue / 100).toFixed(2)}`}
+            submitLabel={`Pay ${stripeCheckout.intent.currency} ${(stripeCheckout.intent.amountDue / 100).toFixed(2)}`}
+            onBack={() => setStripeCheckout(null)}
+            onSuccess={() => {
+              setStripePaid(true);
+              void queryClient.invalidateQueries({
+                queryKey: ["billing", "parent-subscriptions"],
+              });
+              void queryClient.invalidateQueries({
+                queryKey: ["billing", "parent-billing-history"],
+              });
+            }}
+          />
+        ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -428,8 +544,10 @@ export function AcademyEnrollDialog({
             )}
           </form.Field>
 
-          {errorMessage ? (
-            <p className="text-xs text-destructive">{errorMessage}</p>
+          {errorMessage || stripeError ? (
+            <p className="text-xs text-destructive">
+              {stripeError ?? errorMessage}
+            </p>
           ) : null}
 
           <DialogFooter>
@@ -444,14 +562,19 @@ export function AcademyEnrollDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting || childrenList.length === 0}
+              disabled={busy || childrenList.length === 0}
               className="gap-1.5"
             >
-              <CreditCard className="size-3.5" />
-              {isSubmitting ? "Activating..." : "Confirm Enrollment"}
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <CreditCard className="size-3.5" />
+              )}
+              {busy ? "Preparing Payment..." : "Continue to Payment"}
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

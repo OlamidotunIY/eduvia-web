@@ -1,6 +1,13 @@
 import type {
+  AiTokenCheckoutIntentResult,
+  CreateTuitionCheckoutIntentPayload,
+  DirectInviteLinkResult,
+  OrgBillingInvoiceItem,
   ParentBillingHistoryItem,
   ParentSubscriptionItem,
+  PlatformSubscriptionActionResult,
+  PlatformSubscriptionIntentResult,
+  TuitionCheckoutIntentResult,
 } from '@/shared/domain';
 import { apiClient } from '@/shared/api';
 import type {
@@ -95,4 +102,90 @@ export const billingApi = {
     apiClient
       .get<ParentBillingHistoryItem[]>('/billing/history')
       .then((r) => r.data),
+
+  listOrgInvoices: (organizationId: string) =>
+    apiClient
+      .get<OrgBillingInvoiceItem[]>(`/orgs/${organizationId}/billing/invoices`)
+      .then((r) => r.data),
+
+  createPlatformSubscriptionIntent: (
+    organizationId: string,
+    payload: { tier: 'starter' | 'professional'; billingCycle: 'monthly' | 'yearly' },
+  ) =>
+    apiClient
+      .post<PlatformSubscriptionIntentResult>(
+        `/orgs/${organizationId}/billing/platform-subscription/checkout-intent`,
+        payload,
+      )
+      .then((r) => r.data),
+
+  changePlatformSubscriptionPlan: (
+    organizationId: string,
+    payload: { tier: 'starter' | 'professional'; billingCycle: 'monthly' | 'yearly' },
+  ) =>
+    apiClient
+      .post<PlatformSubscriptionActionResult>(
+        `/orgs/${organizationId}/billing/platform-subscription/change-plan`,
+        payload,
+      )
+      .then((r) => r.data),
+
+  cancelPlatformSubscription: (organizationId: string) =>
+    apiClient
+      .post<PlatformSubscriptionActionResult>(
+        `/orgs/${organizationId}/billing/platform-subscription/cancel`,
+      )
+      .then((r) => r.data),
+
+  resumePlatformSubscription: (organizationId: string) =>
+    apiClient
+      .post<PlatformSubscriptionActionResult>(
+        `/orgs/${organizationId}/billing/platform-subscription/resume`,
+      )
+      .then((r) => r.data),
+
+  createBillingPortalSession: (organizationId: string, returnUrl?: string) =>
+    apiClient
+      .post<{ url: string }>(`/orgs/${organizationId}/billing/portal-session`, {
+        returnUrl,
+      })
+      .then((r) => r.data),
+
+  createAiTokenCheckoutIntent: (organizationId: string, packId: string) =>
+    apiClient
+      .post<AiTokenCheckoutIntentResult>(
+        `/orgs/${organizationId}/billing/ai-tokens/checkout-intent`,
+        { packId },
+      )
+      .then((r) => r.data),
+
+  createDirectInviteLink: (organizationId: string) =>
+    apiClient
+      .post<DirectInviteLinkResult>(
+        `/orgs/${organizationId}/billing/direct-invite-link`,
+      )
+      .then((r) => r.data),
+
+  createTuitionCheckoutIntent: (payload: CreateTuitionCheckoutIntentPayload) =>
+    apiClient
+      .post<TuitionCheckoutIntentResult>(
+        '/subscriptions/checkout-intent',
+        payload,
+      )
+      .then((r) => r.data),
+
+  pauseParentSubscription: (subscriptionId: string) =>
+    apiClient
+      .post(`/subscriptions/${subscriptionId}/pause`)
+      .then(() => undefined),
+
+  resumeParentSubscription: (subscriptionId: string) =>
+    apiClient
+      .post(`/subscriptions/${subscriptionId}/resume`)
+      .then(() => undefined),
+
+  cancelParentSubscription: (subscriptionId: string, reason?: string) =>
+    apiClient
+      .post(`/subscriptions/${subscriptionId}/cancel`, { reason })
+      .then(() => undefined),
 };

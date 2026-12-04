@@ -1,10 +1,27 @@
-import { Calendar, FileCheck2, Loader2, Mail, Receipt } from 'lucide-react';
 import {
+  Calendar,
+  Download,
+  ExternalLink,
+  FileCheck2,
+  Loader2,
+  Mail,
+  Pause,
+  Play,
+  Receipt,
+  XCircle,
+} from 'lucide-react';
+import { useState } from 'react';
+import {
+  useCancelParentSubscriptionMutation,
   useParentBillingHistoryQuery,
   useParentSubscriptionsQuery,
+  usePauseParentSubscriptionMutation,
+  useResumeParentSubscriptionMutation,
 } from '@/features/billing';
+import { extractErrorMessage } from '@/shared/lib/errors';
 import { sessionStore } from '@/shared/store';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 
 function formatCurrency(amount: number, currency = 'USD'): string {
   try {
@@ -30,11 +47,54 @@ function formatDate(value?: string | null): string {
 
 export function BillingPanel() {
   const userEmail = sessionStore((s) => s.currentUser?.user?.email ?? '');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const subscriptionsQuery = useParentSubscriptionsQuery();
   const historyQuery = useParentBillingHistoryQuery();
+  const pauseMutation = usePauseParentSubscriptionMutation();
+  const resumeMutation = useResumeParentSubscriptionMutation();
+  const cancelMutation = useCancelParentSubscriptionMutation();
 
   const subscriptions = subscriptionsQuery.data ?? [];
   const invoices = historyQuery.data ?? [];
+  const isMutating =
+    pauseMutation.isPending ||
+    resumeMutation.isPending ||
+    cancelMutation.isPending;
+
+  const handlePause = async (id: string) => {
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      await pauseMutation.mutateAsync(id);
+      setActionNotice('Subscription paused.');
+    } catch (err) {
+      setActionError(extractErrorMessage(err, 'Could not pause subscription.'));
+    }
+  };
+
+  const handleResume = async (id: string) => {
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      await resumeMutation.mutateAsync(id);
+      setActionNotice('Subscription resumed.');
+    } catch (err) {
+      setActionError(extractErrorMessage(err, 'Could not resume subscription.'));
+    }
+  };
+
+  const handleCancel = async (id: string) => {
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      await cancelMutation.mutateAsync({ subscriptionId: id });
+      setActionNotice('Subscription cancelled.');
+    } catch (err) {
+      setActionError(extractErrorMessage(err, 'Could not cancel subscription.'));
+    }
+  };
 
   return (
     <div className="space-y-8 w-full">
@@ -46,6 +106,18 @@ export function BillingPanel() {
           Review your active tuition subscriptions, invoice history, and billing contact details.
         </p>
       </div>
+
+      {actionNotice ? (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          {actionNotice}
+        </div>
+      ) : null}
+
+      {actionError ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive">
+          {actionError}
+        </div>
+      ) : null}
 
       {/* Active Subscriptions */}
       <div className="pb-6 border-b border-border/40 space-y-4">
@@ -77,7 +149,7 @@ export function BillingPanel() {
             {subscriptions.map((sub) => (
               <div
                 key={sub.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -99,18 +171,62 @@ export function BillingPanel() {
                   ) : null}
                 </div>
 
-                {typeof sub.priceAmount === 'number' ? (
-                  <div className="text-left sm:text-right">
-                    <span className="text-lg font-bold font-heading text-foreground">
-                      {formatCurrency(sub.priceAmount / 100, sub.currency)}
-                    </span>
-                    {sub.billingInterval ? (
-                      <span className="text-xs text-muted-foreground">
-                        {' '}/ {sub.billingInterval}
+                <div className="flex flex-wrap items-center gap-2">
+                  {typeof sub.priceAmount === 'number' ? (
+                    <div className="mr-2 text-left sm:text-right">
+                      <span className="text-base font-bold font-heading text-foreground">
+                        {formatCurrency(sub.priceAmount / 100, sub.currency)}
                       </span>
-                    ) : null}
-                  </div>
-                ) : null}
+                      {sub.billingInterval ? (
+                        <span className="text-xs text-muted-foreground">
+                          {' '}/ {sub.billingInterval}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {sub.status === 'active' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 text-xs"
+                      disabled={isMutating}
+                      onClick={() => void handlePause(sub.id)}
+                    >
+                      <Pause className="size-3" />
+                      Pause
+                    </Button>
+                  ) : null}
+
+                  {sub.status === 'paused' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 text-xs"
+                      disabled={isMutating}
+                      onClick={() => void handleResume(sub.id)}
+                    >
+                      <Play className="size-3" />
+                      Resume
+                    </Button>
+                  ) : null}
+
+                  {sub.status !== 'cancelled' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 text-xs text-muted-foreground hover:text-destructive"
+                      disabled={isMutating}
+                      onClick={() => void handleCancel(sub.id)}
+                    >
+                      <XCircle className="size-3" />
+                      Cancel
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>
@@ -189,10 +305,32 @@ export function BillingPanel() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 self-end sm:self-auto">
-                  <span className="text-xs font-semibold font-mono text-foreground">
+                <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <span className="text-xs font-semibold font-mono text-foreground mr-1">
                     {formatCurrency(inv.amount, inv.currency)}
                   </span>
+                  {inv.invoicePdfUrl ? (
+                    <a
+                      href={inv.invoicePdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      <Download className="size-3" />
+                      PDF
+                    </a>
+                  ) : null}
+                  {inv.hostedInvoiceUrl ? (
+                    <a
+                      href={inv.hostedInvoiceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      <ExternalLink className="size-3" />
+                      Receipt
+                    </a>
+                  ) : null}
                 </div>
               </div>
             ))}
