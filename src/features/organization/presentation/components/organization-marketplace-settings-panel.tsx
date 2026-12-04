@@ -6,6 +6,7 @@ import {
   useOrgSubscriptionPlansQuery,
 } from '@/features/billing';
 import { sessionStore } from '@/shared/store';
+import { stripRichTextToPlainText } from '@/shared/ui/rich-text-editor';
 import {
   useOrganizationPublicProfileQuery,
   useTeacherApplicationSettingsQuery,
@@ -81,9 +82,8 @@ export function OrganizationMarketplaceSettingsPanel() {
   const hasCountriesReady = Boolean(
     (profile?.supportedCountries?.length ?? 0) > 0,
   );
-  const hasDescReady = setupStatus
-    ? setupStatus.hasDescription
-    : Boolean(profile?.description && profile.description.trim().length >= 20);
+  const hasDescReady =
+    stripRichTextToPlainText(profile?.description ?? '').length >= 20;
   const hasImageReady = setupStatus
     ? setupStatus.hasCoverImage
     : Boolean(profile?.coverImageUrl);

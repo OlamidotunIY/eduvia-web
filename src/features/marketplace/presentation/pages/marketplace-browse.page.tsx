@@ -18,6 +18,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/shared/ui/breadcrumb";
+import { stripRichTextToPlainText } from "@/shared/ui/rich-text-editor";
 import { useMarketplaceOrganizationsQuery } from "../../application";
 import {
   BrowseFiltersBar,
@@ -108,7 +109,7 @@ export function MarketplaceBrowsePage() {
         const hasSubject = org.subjects.some((s) =>
           s.name.toLowerCase().includes(needle),
         );
-        const matchesDesc = (org.description ?? "")
+        const matchesDesc = stripRichTextToPlainText(org.description)
           .toLowerCase()
           .includes(needle);
         if (!hasSubject && !matchesDesc) return false;
@@ -124,7 +125,7 @@ export function MarketplaceBrowsePage() {
           ),
         );
         const matchesDesc = categoryNames.some((catName) =>
-          (org.description ?? "").toLowerCase().includes(catName),
+          stripRichTextToPlainText(org.description).toLowerCase().includes(catName),
         );
         if (!matchesAnySubject && !matchesDesc) return false;
       }

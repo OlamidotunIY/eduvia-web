@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { OrganizationFaqItemDto } from '@/shared/api/generated';
 import type { OrganizationPublicProfile } from '@/shared/domain';
 import { Button } from '@/shared/ui/button';
+import { stripRichTextToPlainText } from '@/shared/ui/rich-text-editor';
 import { AcademicFaqsCard } from './academic-faqs-card';
 import { DescriptionCard } from './description-card';
 import { OrganizationNameCard } from './organization-name-card';
@@ -63,7 +64,8 @@ export function IdentityStep({
 
       const nameOk = (profile?.name ?? activeOrgName ?? '').trim().length >= 2;
       const countriesOk = (profile?.supportedCountries?.length ?? 0) > 0;
-      const descOk = (profile?.description ?? '').trim().length >= 20;
+      const descOk =
+        stripRichTextToPlainText(profile?.description ?? '').length >= 20;
       const coverOk = Boolean(profile?.coverImageUrl);
       const emailOk = Boolean(profile?.publicContactEmail?.trim());
       const faqsOk = (profile?.marketplaceFaqs?.length ?? 0) >= 1;

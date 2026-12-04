@@ -5,7 +5,11 @@ import { z } from 'zod';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { Button } from '@/shared/ui/button';
 import { Field, FieldError } from '@/shared/ui/field';
-import { Textarea } from '@/shared/ui/textarea';
+import {
+  RichTextContent,
+  RichTextEditor,
+  stripRichTextToPlainText,
+} from '@/shared/ui/rich-text-editor';
 import { useUpdateOrganizationProfileMutation } from '../../../application';
 import { MarketplaceFieldCard } from './marketplace-field-card';
 import type { RegisterMarketplaceField } from './types';
@@ -20,13 +24,10 @@ interface DescriptionCardProps {
 }
 
 const schema = z.object({
-  description: z
-    .string()
-    .trim()
-    .min(
-      20,
-      'Please write at least 20 characters explaining what your organization teaches.',
-    ),
+  description: z.string().refine(
+    (val) => stripRichTextToPlainText(val).length >= 20,
+    'Please write at least 20 characters explaining what your organization teaches.',
+  ),
 });
 
 export function DescriptionCard({
@@ -83,7 +84,7 @@ export function DescriptionCard({
     }
     try {
       await updateProfile.mutateAsync({
-        description: parsed.data.description,
+        description: parsed.data.description.trim(),
       });
       setIsEditing(false);
       return true;
@@ -129,30 +130,19 @@ export function DescriptionCard({
             {(field) => {
               const isInvalid =
                 field.state.meta.isTouched && !field.state.meta.isValid;
-              const charCount = field.state.value.trim().length;
               return (
                 <Field data-invalid={isInvalid}>
-                  <Textarea
-                    rows={4}
+                  <RichTextEditor
                     value={field.state.value}
+                    onChange={(html) => field.handleChange(html)}
                     onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
                     placeholder="Describe what your organization teaches, who you serve, and what makes your classes stand out (minimum 20 characters)..."
+                    variant="full"
+                    minLength={20}
+                    showCharacterCount
+                    invalid={isInvalid}
                     autoFocus
-                    className="bg-background"
                   />
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>Minimum 20 characters</span>
-                    <span
-                      className={
-                        charCount >= 20
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : ''
-                      }
-                    >
-                      {charCount} / 20+
-                    </span>
-                  </div>
                   {isInvalid && (
                     <FieldError errors={field.state.meta.errors} />
                   )}
@@ -160,7 +150,6 @@ export function DescriptionCard({
               );
             }}
           </form.Field>
-
           <div className="flex items-center justify-end">
             <Button
               type="submit"
@@ -177,15 +166,16 @@ export function DescriptionCard({
             </Button>
           </div>
         </form>
-      ) : initialDescription.trim() ? (
-        <p className="text-sm leading-relaxed text-foreground whitespace-pre-line">
-          {initialDescription}
-        </p>
       ) : (
-        <p className="text-sm italic text-muted-foreground">
-          No description added yet. Explain what your organization does (min 20
-          characters).
-        </p>
+        <RichTextContent
+          content={initialDescription}
+          fallback={
+            <p className="text-xs italic text-muted-foreground">
+              Add a description (minimum 20 characters) explaining what your
+              organization teaches.
+            </p>
+          }
+        />
       )}
     </MarketplaceFieldCard>
   );

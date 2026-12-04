@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { academyDetailRoute } from "@/shared/constant/routes.constants";
 import type { MarketplaceOrganization } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
+import { stripRichTextToPlainText } from "@/shared/ui/rich-text-editor";
 import { resolveAcademyCover } from "./academy-cover";
 
 interface AcademyCardProps {
@@ -21,7 +22,7 @@ export function AcademyCard({
     : null;
 
   const summaryLine =
-    organization.description?.trim() ||
+    stripRichTextToPlainText(organization.description) ||
     (organization.subjects.length > 0
       ? `Live tutoring across ${organization.subjects
           .slice(0, 3)

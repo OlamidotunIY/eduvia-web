@@ -6,6 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/shared/ui/accordion";
+import { RichTextContent } from "@/shared/ui/rich-text-editor";
 
 interface AcademySummaryAboutSectionProps {
   org: MarketplaceOrganizationDetail;
@@ -43,10 +44,15 @@ export function AcademySummaryAboutSection({
           About this academy
         </h2>
 
-        <p className="whitespace-pre-line text-sm leading-7 text-foreground/90 sm:text-[15px]">
-          {org.description ||
-            "Accredited online tutoring organization running structured live lessons, collaborative multi-mode whiteboards, curated homework tracking, and regular parent progress digests."}
-        </p>
+        <RichTextContent
+          content={org.description}
+          className="text-sm leading-7 text-foreground/90 sm:text-[15px]"
+          fallback={
+            <p className="text-sm leading-7 text-foreground/90 sm:text-[15px]">
+              Accredited online tutoring organization running structured live lessons, collaborative multi-mode whiteboards, curated homework tracking, and regular parent progress digests.
+            </p>
+          }
+        />
 
         {org.subjects.length > 0 && (
           <div className="pt-3 space-y-2.5">

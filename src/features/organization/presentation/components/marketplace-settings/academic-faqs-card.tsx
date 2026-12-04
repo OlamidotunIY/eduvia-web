@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form';
-import { Check, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { OrganizationFaqItemDto } from '@/shared/api/generated';
 import { extractErrorMessage } from '@/shared/lib/errors';
@@ -19,7 +19,9 @@ interface AcademicFaqsCardProps {
   onStatusChange: (status: string | null, error: string | null) => void;
 }
 
-function normalizeFaqs(faqs: OrganizationFaqItemDto[]): OrganizationFaqItemDto[] {
+function normalizeFaqs(
+  faqs: OrganizationFaqItemDto[],
+): OrganizationFaqItemDto[] {
   return faqs
     .map((item) => ({
       question: item.question.trim(),
@@ -37,6 +39,11 @@ export function AcademicFaqsCard({
   onStatusChange,
 }: AcademicFaqsCardProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editQuestion, setEditQuestion] = useState('');
+  const [editAnswer, setEditAnswer] = useState('');
+
   const updateProfile = useUpdateOrganizationProfileMutation(
     organizationId,
     slug,
@@ -63,6 +70,8 @@ export function AcademicFaqsCard({
         form.setFieldValue('faqs', cleaned);
         form.setFieldValue('draftQuestion', '');
         form.setFieldValue('draftAnswer', '');
+        setIsAdding(false);
+        setEditingIndex(null);
         setIsEditing(false);
         onStatusChange('Academic FAQs saved.', null);
       } catch (err) {
@@ -106,6 +115,8 @@ export function AcademicFaqsCard({
       form.setFieldValue('faqs', cleaned);
       form.setFieldValue('draftQuestion', '');
       form.setFieldValue('draftAnswer', '');
+      setIsAdding(false);
+      setEditingIndex(null);
       setIsEditing(false);
       return true;
     } catch (err) {
@@ -122,11 +133,32 @@ export function AcademicFaqsCard({
     return () => registerField('marketplaceFaqs', null);
   }, [registerField, isDirty, saveIfDirty]);
 
+  const handleStartEdit = () => {
+    setIsEditing(true);
+    setEditingIndex(null);
+    setIsAdding(initialFaqs.length === 0);
+  };
+
   const handleCancel = () => {
     form.setFieldValue('faqs', initialFaqs);
     form.setFieldValue('draftQuestion', '');
     form.setFieldValue('draftAnswer', '');
+    setIsAdding(false);
+    setEditingIndex(null);
     setIsEditing(false);
+  };
+
+  const startEditingItem = (index: number, item: OrganizationFaqItemDto) => {
+    setIsAdding(false);
+    setEditingIndex(index);
+    setEditQuestion(item.question);
+    setEditAnswer(item.answer);
+  };
+
+  const cancelEditingItem = () => {
+    setEditingIndex(null);
+    setEditQuestion('');
+    setEditAnswer('');
   };
 
   return (
@@ -136,7 +168,7 @@ export function AcademicFaqsCard({
       isEditing={isEditing}
       canEdit={canEdit}
       isSaving={updateProfile.isPending}
-      onStartEdit={() => setIsEditing(true)}
+      onStartEdit={handleStartEdit}
       onCancelEdit={handleCancel}
     >
       {isEditing ? (
@@ -150,103 +182,239 @@ export function AcademicFaqsCard({
         >
           <form.Field name="faqs">
             {(faqsField) => (
-              <div className="space-y-2.5">
-                {faqsField.state.value.map((faq, index) => (
-                  <div
-                    key={`${faq.question}-${index}`}
-                    className="rounded-xl bg-background/80 p-3 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <Input
-                        value={faq.question}
-                        onChange={(e) => {
-                          const next = [...faqsField.state.value];
-                          next[index] = { ...next[index], question: e.target.value };
-                          faqsField.handleChange(next);
-                        }}
-                        placeholder="Question"
-                        className="h-8 text-xs font-medium bg-background"
-                      />
+              <div className="space-y-3">
+                {faqsField.state.value.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {faqsField.state.value.map((faq, index) => {
+                      const isItemEditing = editingIndex === index;
+
+                      if (isItemEditing) {
+                        const canUpdate =
+                          editQuestion.trim().length > 0 &&
+                          editAnswer.trim().length > 0;
+                        return (
+                          <div
+                            key={`faq-edit-${index}`}
+                            className="rounded-xl border border-primary/40 bg-background p-3.5 space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                                Editing FAQ #{index + 1}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={cancelEditingItem}
+                                aria-label="Cancel editing FAQ"
+                                className="size-6 text-muted-foreground"
+                              >
+                                <X className="size-3.5" />
+                              </Button>
+                            </div>
+                            <Input
+                              value={editQuestion}
+                              onChange={(e) => setEditQuestion(e.target.value)}
+                              placeholder="Question"
+                              className="h-9 text-xs font-medium bg-background"
+                            />
+                            <Textarea
+                              rows={3}
+                              value={editAnswer}
+                              onChange={(e) => setEditAnswer(e.target.value)}
+                              placeholder="Answer"
+                              className="text-xs bg-background resize-y"
+                            />
+                            <div className="flex items-center justify-end gap-2 pt-0.5">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={cancelEditingItem}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={!canUpdate}
+                                className="h-7 gap-1 text-xs"
+                                onClick={() => {
+                                  if (!canUpdate) return;
+                                  const next = [...faqsField.state.value];
+                                  next[index] = {
+                                    question: editQuestion.trim(),
+                                    answer: editAnswer.trim(),
+                                  };
+                                  faqsField.handleChange(next);
+                                  cancelEditingItem();
+                                }}
+                              >
+                                <Check className="size-3" />
+                                Update FAQ
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={`faq-card-${index}`}
+                          className="group rounded-xl border border-border/60 bg-background/80 p-3.5 transition-colors hover:border-border"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-xs font-semibold text-foreground leading-snug">
+                                {faq.question}
+                              </p>
+                              <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
+                                {faq.answer}
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => startEditingItem(index, faq)}
+                                aria-label="Edit FAQ"
+                                className="size-7 text-muted-foreground hover:text-foreground"
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => {
+                                  const remaining = faqsField.state.value.filter(
+                                    (_, i) => i !== index,
+                                  );
+                                  faqsField.handleChange(remaining);
+                                  if (remaining.length === 0) {
+                                    setIsAdding(true);
+                                  }
+                                }}
+                                aria-label="Remove FAQ"
+                                className="size-7 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {isAdding ? (
+                  <div className="rounded-xl border border-dashed border-border bg-background/60 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-foreground">
+                        Add a new FAQ
+                      </p>
+                      {faqsField.state.value.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => {
+                            form.setFieldValue('draftQuestion', '');
+                            form.setFieldValue('draftAnswer', '');
+                            setIsAdding(false);
+                          }}
+                          aria-label="Close new FAQ form"
+                          className="size-6 text-muted-foreground"
+                        >
+                          <X className="size-3.5" />
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    <form.Field name="draftQuestion">
+                      {(qField) => (
+                        <Input
+                          value={qField.state.value}
+                          onChange={(e) => qField.handleChange(e.target.value)}
+                          placeholder="e.g., What curriculum do you follow?"
+                          className="h-9 text-xs bg-background"
+                        />
+                      )}
+                    </form.Field>
+                    <form.Field name="draftAnswer">
+                      {(aField) => (
+                        <Textarea
+                          rows={3}
+                          value={aField.state.value}
+                          onChange={(e) => aField.handleChange(e.target.value)}
+                          placeholder="Provide a clear answer for families and students..."
+                          className="text-xs bg-background resize-y"
+                        />
+                      )}
+                    </form.Field>
+                    <div className="flex items-center justify-end gap-2 pt-0.5">
+                      {faqsField.state.value.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => {
+                            form.setFieldValue('draftQuestion', '');
+                            form.setFieldValue('draftAnswer', '');
+                            setIsAdding(false);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="icon-xs"
+                        variant="secondary"
+                        size="sm"
+                        className="h-7 gap-1 text-xs"
                         onClick={() => {
-                          faqsField.handleChange(
-                            faqsField.state.value.filter((_, i) => i !== index),
-                          );
+                          const q = form.state.values.draftQuestion.trim();
+                          const a = form.state.values.draftAnswer.trim();
+                          if (!q || !a) return;
+                          faqsField.handleChange([
+                            ...faqsField.state.value,
+                            { question: q, answer: a },
+                          ]);
+                          form.setFieldValue('draftQuestion', '');
+                          form.setFieldValue('draftAnswer', '');
+                          setIsAdding(false);
                         }}
-                        aria-label="Remove FAQ"
-                        className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
                       >
-                        <Trash2 className="size-3.5" />
+                        <Plus className="size-3" />
+                        Add FAQ
                       </Button>
                     </div>
-                    <Textarea
-                      rows={2}
-                      value={faq.answer}
-                      onChange={(e) => {
-                        const next = [...faqsField.state.value];
-                        next[index] = { ...next[index], answer: e.target.value };
-                        faqsField.handleChange(next);
-                      }}
-                      placeholder="Answer"
-                      className="text-xs bg-background"
-                    />
                   </div>
-                ))}
-
-                <div className="rounded-xl bg-background/60 p-3 space-y-2">
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    Add a new FAQ
-                  </p>
-                  <form.Field name="draftQuestion">
-                    {(qField) => (
-                      <Input
-                        value={qField.state.value}
-                        onChange={(e) => qField.handleChange(e.target.value)}
-                        placeholder="e.g., What curriculum do you follow?"
-                        className="h-8 text-xs bg-background"
-                      />
-                    )}
-                  </form.Field>
-                  <form.Field name="draftAnswer">
-                    {(aField) => (
-                      <Textarea
-                        rows={2}
-                        value={aField.state.value}
-                        onChange={(e) => aField.handleChange(e.target.value)}
-                        placeholder="Provide a clear answer for families and students..."
-                        className="text-xs bg-background"
-                      />
-                    )}
-                  </form.Field>
+                ) : (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 gap-1 text-xs"
+                    className="h-8 w-full gap-1.5 border-dashed text-xs text-muted-foreground hover:text-foreground"
                     onClick={() => {
-                      const q = form.state.values.draftQuestion.trim();
-                      const a = form.state.values.draftAnswer.trim();
-                      if (!q || !a) return;
-                      faqsField.handleChange([
-                        ...faqsField.state.value,
-                        { question: q, answer: a },
-                      ]);
-                      form.setFieldValue('draftQuestion', '');
-                      form.setFieldValue('draftAnswer', '');
+                      cancelEditingItem();
+                      setIsAdding(true);
                     }}
                   >
-                    <Plus className="size-3" />
-                    Add FAQ
+                    <Plus className="size-3.5" />
+                    Add another FAQ
                   </Button>
-                </div>
+                )}
               </div>
             )}
           </form.Field>
 
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end pt-1">
             <Button
               type="submit"
               size="sm"
@@ -258,29 +426,30 @@ export function AcademicFaqsCard({
               ) : (
                 <Check className="size-3.5" />
               )}
-              Save
+              Save FAQs
             </Button>
           </div>
         </form>
       ) : initialFaqs.length > 0 ? (
         <div className="space-y-3">
-          {initialFaqs.map((faq, idx) => (
+          {initialFaqs.map((faq, index) => (
             <div
-              key={`${faq.question}-${idx}`}
-              className="rounded-xl bg-background/60 p-3"
+              key={`${faq.question}-${index}`}
+              className="rounded-xl border border-border/50 bg-background/60 p-3 space-y-1"
             >
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-xs font-semibold text-foreground leading-snug">
                 {faq.question}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
                 {faq.answer}
               </p>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-sm italic text-muted-foreground">
-          No academic FAQs added yet.
+        <p className="text-xs italic text-muted-foreground">
+          Add at least one frequently asked question to help families understand
+          how your academy works.
         </p>
       )}
     </MarketplaceFieldCard>

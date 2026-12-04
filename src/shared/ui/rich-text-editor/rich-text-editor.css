@@ -1,0 +1,95 @@
+.eduvia-rich-text {
+  color: var(--foreground);
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.eduvia-rich-text > *:first-child {
+  margin-top: 0;
+}
+
+.eduvia-rich-text > *:last-child {
+  margin-bottom: 0;
+}
+
+.eduvia-rich-text p {
+  margin: 0.5em 0;
+}
+
+.eduvia-rich-text h2 {
+  font-family: var(--font-heading, inherit);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0.9em 0 0.4em;
+  letter-spacing: -0.01em;
+}
+
+.eduvia-rich-text h3 {
+  font-family: var(--font-heading, inherit);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0.75em 0 0.35em;
+}
+
+.eduvia-rich-text ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.5em 0;
+}
+
+.eduvia-rich-text ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.5em 0;
+}
+
+.eduvia-rich-text li {
+  margin: 0.2em 0;
+}
+
+.eduvia-rich-text li > p {
+  margin: 0;
+}
+
+.eduvia-rich-text blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.85rem;
+  margin: 0.65em 0;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.eduvia-rich-text a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.eduvia-rich-text a:hover {
+  opacity: 0.85;
+}
+
+.eduvia-rich-text code {
+  border-radius: 0.25rem;
+  background-color: var(--muted);
+  padding: 0.1rem 0.35rem;
+  font-size: 0.85em;
+}
+
+.eduvia-rich-text hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.9em 0;
+}
+
+.eduvia-rich-text .tiptap p.is-editor-empty:first-child::before,
+.eduvia-rich-text.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+  pointer-events: none;
+  height: 0;
+}
