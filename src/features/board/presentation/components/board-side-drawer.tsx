@@ -1,0 +1,67 @@
+import type { ReactNode } from "react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/shared/ui/sheet";
+import type { BoardDrawerTab } from "../../application/store/board-session.store";
+
+const TAB_META: Record<
+  Exclude<BoardDrawerTab, null>,
+  { title: string; description: string }
+> = {
+  plan: {
+    title: "Lesson Plan",
+    description: "Learning objectives, topics covered, notes, and homework.",
+  },
+  classwork: {
+    title: "Classwork & Responses",
+    description: "Attached questions, student submissions, and teacher marks.",
+  },
+  materials: {
+    title: "Board Materials",
+    description: "Pinned notes, files, and uploaded reference images.",
+  },
+};
+
+interface BoardSideDrawerProps {
+  activeTab: BoardDrawerTab;
+  onClose: () => void;
+  planContent: ReactNode;
+  classworkContent: ReactNode;
+  materialsContent: ReactNode;
+}
+
+export function BoardSideDrawer({
+  activeTab,
+  onClose,
+  planContent,
+  classworkContent,
+  materialsContent,
+}: BoardSideDrawerProps) {
+  const meta = activeTab ? TAB_META[activeTab] : null;
+
+  return (
+    <Sheet
+      open={Boolean(activeTab)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
+        {meta ? (
+          <SheetHeader className="pb-4">
+            <SheetTitle>{meta.title}</SheetTitle>
+            <SheetDescription>{meta.description}</SheetDescription>
+          </SheetHeader>
+        ) : null}
+
+        {activeTab === "plan" ? planContent : null}
+        {activeTab === "classwork" ? classworkContent : null}
+        {activeTab === "materials" ? materialsContent : null}
+      </SheetContent>
+    </Sheet>
+  );
+}

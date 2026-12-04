@@ -3,6 +3,7 @@ import {
   lessonWsConnection,
   queryClient,
 } from "@/shared/api";
+import { boardSessionStore } from "@/features/board/application/store/board-session.store";
 import type {
   BoardCanvasStroke,
   BoardSurfaceStyle,
@@ -121,40 +122,72 @@ export function joinBoardRoom(boardId: string): () => void {
   return boardWsConnection.joinRoom("board:join", "board:leave", { boardId });
 }
 
+function createClientOpId(): string {
+  const opId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  boardSessionStore.getState().recordLocalOpId(opId);
+  return opId;
+}
+
 export function emitBoardStroke(
   boardId: string,
   stroke: BoardCanvasStroke,
 ): void {
-  boardWsConnection.emit("board:stroke", { boardId, stroke });
+  boardWsConnection.emit("board:stroke", {
+    boardId,
+    stroke,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitBoardCanvasReplace(
   boardId: string,
   strokes: BoardCanvasStroke[],
 ): void {
-  boardWsConnection.emit("board:canvas_replace", { boardId, strokes });
+  boardWsConnection.emit("board:canvas_replace", {
+    boardId,
+    strokes,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitBoardClear(boardId: string): void {
-  boardWsConnection.emit("board:clear", { boardId });
+  boardWsConnection.emit("board:clear", {
+    boardId,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitBoardSurfaceStyle(
   boardId: string,
   surfaceStyle: BoardSurfaceStyle,
 ): void {
-  boardWsConnection.emit("board:surface", { boardId, surfaceStyle });
+  boardWsConnection.emit("board:surface", {
+    boardId,
+    surfaceStyle,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitBoardObjectUpsert(
   boardId: string,
   object: WhiteboardObject,
 ): void {
-  boardWsConnection.emit("board:object_upsert", { boardId, object });
+  boardWsConnection.emit("board:object_upsert", {
+    boardId,
+    object,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitBoardObjectDelete(boardId: string, objectId: string): void {
-  boardWsConnection.emit("board:object_delete", { boardId, objectId });
+  boardWsConnection.emit("board:object_delete", {
+    boardId,
+    objectId,
+    clientOpId: createClientOpId(),
+  });
 }
 
 export function emitGraphSliderUpdate(
