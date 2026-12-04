@@ -231,6 +231,8 @@ import type {
   MarketplaceListOrganizationsResponses,
   MarketplaceListOrganizationSubjectsData,
   MarketplaceListOrganizationSubjectsResponses,
+  MarketplaceListSupportedCountriesData,
+  MarketplaceListSupportedCountriesResponses,
   MasteryApplyMasteryOverrideData,
   MasteryApplyMasteryOverrideResponses,
   MasteryGetStudentMasteryData,
@@ -295,6 +297,8 @@ import type {
   OrganizationProvisionRolesResponses,
   OrganizationRejectApplicationData,
   OrganizationRejectApplicationResponses,
+  OrganizationRequestShowcaseImageUploadUrlData,
+  OrganizationRequestShowcaseImageUploadUrlResponses,
   OrganizationSelectActiveOrganizationData,
   OrganizationSelectActiveOrganizationResponses,
   OrganizationSendInvitationData,
@@ -993,6 +997,29 @@ export const organizationUpdateProfile = <ThrowOnError extends boolean = false>(
     },
   });
 
+export const organizationRequestShowcaseImageUploadUrl = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<OrganizationRequestShowcaseImageUploadUrlData, ThrowOnError>,
+): RequestResult<
+  OrganizationRequestShowcaseImageUploadUrlResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    OrganizationRequestShowcaseImageUploadUrlResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/organizations/{organizationId}/showcase-image/upload-url",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
 export const organizationDelistFromMarketplace = <
   ThrowOnError extends boolean = false,
 >(
@@ -1360,6 +1387,28 @@ export const organizationSuspendMember = <ThrowOnError extends boolean = false>(
   >({
     responseType: "json",
     url: "/organizations/{organizationId}/members/{userId}",
+    ...options,
+  });
+
+/**
+ * List supported countries for Eduvia organizations and marketplace listings
+ */
+export const marketplaceListSupportedCountries = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<MarketplaceListSupportedCountriesData, ThrowOnError>,
+): RequestResult<
+  MarketplaceListSupportedCountriesResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    MarketplaceListSupportedCountriesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/marketplace/countries",
     ...options,
   });
 

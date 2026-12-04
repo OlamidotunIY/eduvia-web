@@ -156,6 +156,18 @@ export type UpdateOrganizationDto = {
   timezone?: string;
 };
 
+export type RequestShowcaseUploadUrlDto = {
+  fileExtension: "jpg" | "jpeg" | "png" | "webp";
+  contentType: "image/jpeg" | "image/png" | "image/webp";
+};
+
+export type ShowcaseUploadUrlResponseDto = {
+  uploadUrl: string;
+  fileKey: string;
+  downloadUrl: string;
+  expiresAt: string;
+};
+
 export type UpdatePolicyDto = {
   minimumBookingNoticeHours?: number;
   cancellationWindowHours?: number;
@@ -608,6 +620,16 @@ export type ChangeMemberRoleDto = {
   role?:
     "OrgOwner" | "OrgAdmin" | "LeadTeacher" | "Teacher" | "TeachingAssistant";
   roleId?: string;
+};
+
+export type SupportedCountryDto = {
+  /**
+   * ISO 3166-1 alpha-2 country code
+   */
+  code: string;
+  name: string;
+  region: string;
+  currency: string;
 };
 
 export type MarketplaceSubjectDto = {
@@ -2293,6 +2315,22 @@ export type OrganizationUpdateProfileResponses = {
 export type OrganizationUpdateProfileResponse =
   OrganizationUpdateProfileResponses[keyof OrganizationUpdateProfileResponses];
 
+export type OrganizationRequestShowcaseImageUploadUrlData = {
+  body: RequestShowcaseUploadUrlDto;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: "/organizations/{organizationId}/showcase-image/upload-url";
+};
+
+export type OrganizationRequestShowcaseImageUploadUrlResponses = {
+  200: ShowcaseUploadUrlResponseDto;
+};
+
+export type OrganizationRequestShowcaseImageUploadUrlResponse =
+  OrganizationRequestShowcaseImageUploadUrlResponses[keyof OrganizationRequestShowcaseImageUploadUrlResponses];
+
 export type OrganizationDelistFromMarketplaceData = {
   body?: never;
   path: {
@@ -2651,6 +2689,20 @@ export type OrganizationSuspendMemberResponses = {
 
 export type OrganizationSuspendMemberResponse =
   OrganizationSuspendMemberResponses[keyof OrganizationSuspendMemberResponses];
+
+export type MarketplaceListSupportedCountriesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/marketplace/countries";
+};
+
+export type MarketplaceListSupportedCountriesResponses = {
+  200: Array<SupportedCountryDto>;
+};
+
+export type MarketplaceListSupportedCountriesResponse =
+  MarketplaceListSupportedCountriesResponses[keyof MarketplaceListSupportedCountriesResponses];
 
 export type MarketplaceListOrganizationsData = {
   body?: never;

@@ -9,6 +9,7 @@ export const TARGET_COVER_HEIGHT = 675;
  */
 export async function processShowcaseImage(file: File): Promise<{
   dataUrl: string;
+  blob: Blob | null;
   sourceWidth: number;
   sourceHeight: number;
 }> {
@@ -77,8 +78,14 @@ export async function processShowcaseImage(file: File): Promise<{
       TARGET_COVER_HEIGHT,
     );
 
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((result) => resolve(result), 'image/jpeg', 0.86),
+    );
+
     return {
-      dataUrl: canvas.toDataURL('image/jpeg', 0.86),
+      dataUrl,
+      blob,
       sourceWidth: img.naturalWidth,
       sourceHeight: img.naturalHeight,
     };

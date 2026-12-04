@@ -1,0 +1,129 @@
+import { ArrowLeft, Check, Loader2 } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from '@/shared/ui/button';
+import { HiringRolesCard } from './hiring-roles-card';
+import { HiringSubjectsCard } from './hiring-subjects-card';
+import { RecruitmentStatusCard } from './recruitment-status-card';
+import type { MarketplaceFieldHandle, RegisterMarketplaceField } from './types';
+
+interface FacultyRecruitmentStepProps {
+  organizationId: string;
+  slug?: string | null;
+  acceptingTeachers: boolean;
+  savedHiringSubjectIds: string[];
+  canManageMarketplace: boolean;
+  onStatusChange: (status: string | null, error: string | null) => void;
+}
+
+export function FacultyRecruitmentStep({
+  organizationId,
+  slug,
+  acceptingTeachers,
+  savedHiringSubjectIds,
+  canManageMarketplace,
+  onStatusChange,
+}: FacultyRecruitmentStepProps) {
+  const fieldsRef = useRef<Map<string, MarketplaceFieldHandle>>(new Map());
+  const [isSavingAll, setIsSavingAll] = useState(false);
+
+  const registerField: RegisterMarketplaceField = useCallback(
+    (fieldKey, handle) => {
+      if (handle) {
+        fieldsRef.current.set(fieldKey, handle);
+      } else {
+        fieldsRef.current.delete(fieldKey);
+      }
+    },
+    [],
+  );
+
+  const handleSavePending = async () => {
+    onStatusChange(null, null);
+    setIsSavingAll(true);
+    try {
+      let savedCount = 0;
+      for (const handle of fieldsRef.current.values()) {
+        if (!handle.isDirty()) {
+          continue;
+        }
+        const ok = await handle.save();
+        if (!ok) {
+          return;
+        }
+        savedCount += 1;
+      }
+
+      onStatusChange(
+        savedCount > 0
+          ? `Saved ${savedCount} updated recruitment setting${savedCount === 1 ? '' : 's'}.`
+          : 'All recruitment settings are already up to date.',
+        null,
+      );
+    } finally {
+      setIsSavingAll(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-start">
+        <div className="space-y-5">
+          <RecruitmentStatusCard
+            organizationId={organizationId}
+            slug={slug}
+            acceptingTeachers={acceptingTeachers}
+            savedHiringSubjectIds={savedHiringSubjectIds}
+            canEdit={canManageMarketplace}
+            registerField={registerField}
+            onStatusChange={onStatusChange}
+          />
+
+          <HiringSubjectsCard
+            organizationId={organizationId}
+            slug={slug}
+            savedSubjectIds={savedHiringSubjectIds}
+            canEdit={canManageMarketplace}
+            registerField={registerField}
+            onStatusChange={onStatusChange}
+          />
+        </div>
+
+        <div className="space-y-5">
+          <HiringRolesCard
+            organizationId={organizationId}
+            canEdit={canManageMarketplace}
+            registerField={registerField}
+            onStatusChange={onStatusChange}
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          render={<Link to="?step=identity" />}
+          className="gap-2"
+        >
+          <ArrowLeft className="size-4" />
+          <span>Back to Identity</span>
+        </Button>
+
+        <Button
+          type="button"
+          onClick={() => void handleSavePending()}
+          disabled={isSavingAll}
+          className="gap-2"
+        >
+          {isSavingAll ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Check className="size-4" />
+          )}
+          <span>Save Changes</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

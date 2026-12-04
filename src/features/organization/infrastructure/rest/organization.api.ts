@@ -10,7 +10,10 @@ import type {
   OrganizationPublicProfileDto,
   OrganizationRoleResponseDto,
   RejectApplicationDto,
+  RequestShowcaseUploadUrlDto,
   SendInvitationDto,
+  ShowcaseUploadUrlResponseDto,
+  SupportedCountryDto,
   TeacherApplicationDto,
   TeacherApplicationSettingsDto,
   UpdateOrganizationDto,
@@ -40,6 +43,22 @@ export const organizationApi = {
     apiClient
       .patch<void>(`/organizations/${organizationId}`, payload)
       .then(() => undefined),
+
+  listSupportedCountries: () =>
+    apiClient
+      .get<SupportedCountryDto[]>('/marketplace/countries')
+      .then((r) => r.data),
+
+  requestShowcaseImageUploadUrl: (
+    organizationId: string,
+    payload: RequestShowcaseUploadUrlDto,
+  ) =>
+    apiClient
+      .post<ShowcaseUploadUrlResponseDto>(
+        `/organizations/${organizationId}/showcase-image/upload-url`,
+        payload,
+      )
+      .then((r) => r.data),
 
   getApplicationSettings: (organizationId: string) =>
     apiClient
