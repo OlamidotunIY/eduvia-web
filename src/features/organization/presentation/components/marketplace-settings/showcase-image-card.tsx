@@ -124,24 +124,25 @@ export function ShowcaseImageCard({
       let finalUrl = processed.dataUrl;
 
       if (processed.blob) {
-        try {
-          const uploadSpec = await organizationApi.requestShowcaseImageUploadUrl(
-            organizationId,
-            {
-              fileExtension: 'jpg',
-              contentType: 'image/jpeg',
-            },
-          );
+        const uploadSpec = await organizationApi.requestShowcaseImageUploadUrl(
+          organizationId,
+          {
+            fileExtension: 'jpg',
+            contentType: 'image/jpeg',
+          },
+        );
+        if (uploadSpec.isConfigured) {
           const putResponse = await fetch(uploadSpec.uploadUrl, {
             method: 'PUT',
             headers: { 'Content-Type': 'image/jpeg' },
             body: processed.blob,
           });
-          if (putResponse.ok) {
-            finalUrl = uploadSpec.downloadUrl;
+          if (!putResponse.ok) {
+            throw new Error(
+              `Firebase Storage upload failed (HTTP ${putResponse.status}).`,
+            );
           }
-        } catch {
-          // Fall back to processed JPEG data URL when Firebase credentials are unavailable locally.
+          finalUrl = uploadSpec.downloadUrl;
         }
       }
 
