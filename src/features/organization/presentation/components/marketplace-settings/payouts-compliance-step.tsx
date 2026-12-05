@@ -7,12 +7,13 @@ import {
   Loader2,
   Wallet,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useOrgPayoutProfileQuery,
   useUpsertOrgPayoutProfileMutation,
   type OrgPayoutMethod,
+  type OrgPayoutProfile,
   type OrgPayoutSchedule,
 } from '@/features/billing';
 import { extractErrorMessage } from '@/shared/lib/errors';
@@ -89,31 +90,6 @@ export function PayoutsComplianceStep({
   onStatusChange,
 }: PayoutsComplianceStepProps) {
   const profileQuery = useOrgPayoutProfileQuery(organizationId);
-  const saveMutation = useUpsertOrgPayoutProfileMutation(organizationId);
-
-  const [method, setMethod] = useState<OrgPayoutMethod>('bank_transfer');
-  const [country, setCountry] = useState('CA');
-  const [currency, setCurrency] = useState('CAD');
-  const [accountHolderName, setAccountHolderName] = useState('');
-  const [payoutEmail, setPayoutEmail] = useState('');
-  const [bankName, setBankName] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [routingCode, setRoutingCode] = useState('');
-  const [swiftBic, setSwiftBic] = useState('');
-  const [payoutSchedule, setPayoutSchedule] =
-    useState<OrgPayoutSchedule>('on_demand');
-
-  useEffect(() => {
-    const data = profileQuery.data;
-    if (!data) return;
-    setMethod(data.method);
-    setCountry(data.country || 'CA');
-    setCurrency(data.currency || 'USD');
-    setAccountHolderName(data.accountHolderName || '');
-    setPayoutEmail(data.payoutEmail || '');
-    setBankName(data.bankName || '');
-    setPayoutSchedule(data.payoutSchedule || 'on_demand');
-  }, [profileQuery.data]);
 
   if (profileQuery.isLoading) {
     return (
@@ -127,6 +103,51 @@ export function PayoutsComplianceStep({
   }
 
   const profile = profileQuery.data;
+  const formKey = `${organizationId}:${profile?.updatedAt ?? 'new'}:${profile?.method ?? 'bank'}`;
+
+  return (
+    <PayoutsProfileForm
+      key={formKey}
+      organizationId={organizationId}
+      profile={profile}
+      canManageMarketplace={canManageMarketplace}
+      onStatusChange={onStatusChange}
+    />
+  );
+}
+
+interface PayoutsProfileFormProps {
+  organizationId: string;
+  profile?: OrgPayoutProfile;
+  canManageMarketplace: boolean;
+  onStatusChange: (status: string | null, error: string | null) => void;
+}
+
+function PayoutsProfileForm({
+  organizationId,
+  profile,
+  canManageMarketplace,
+  onStatusChange,
+}: PayoutsProfileFormProps) {
+  const saveMutation = useUpsertOrgPayoutProfileMutation(organizationId);
+
+  const [method, setMethod] = useState<OrgPayoutMethod>(
+    profile?.method ?? 'bank_transfer',
+  );
+  const [country, setCountry] = useState(profile?.country || 'CA');
+  const [currency, setCurrency] = useState(profile?.currency || 'CAD');
+  const [accountHolderName, setAccountHolderName] = useState(
+    profile?.accountHolderName || '',
+  );
+  const [payoutEmail, setPayoutEmail] = useState(profile?.payoutEmail || '');
+  const [bankName, setBankName] = useState(profile?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [routingCode, setRoutingCode] = useState('');
+  const [swiftBic, setSwiftBic] = useState('');
+  const [payoutSchedule, setPayoutSchedule] = useState<OrgPayoutSchedule>(
+    profile?.payoutSchedule || 'on_demand',
+  );
+
   const isBank = method === 'bank_transfer';
   const isEmailMethod =
     method === 'paypal' || method === 'wise' || method === 'interac';
