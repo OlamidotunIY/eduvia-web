@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import useEmblaCarousel from 'embla-carousel-react';
 import { Check, Loader2, Sparkles, Users, X } from 'lucide-react';
 import { useState } from 'react';
+import { apiClient } from '@/shared/api';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { cn } from '@/shared/lib/utils';
 import { sessionStore, useTeacherPlansDialog } from '@/shared/store';
@@ -144,18 +145,32 @@ export function TeacherPlansDialog() {
     }
   };
 
-  const handleCheckoutSuccess = () => {
+  const handleCheckoutSuccess = async () => {
     setPendingCheckout(null);
-    setStatusMessage(
-      'Payment confirmed! Your organization plan and AI token quota are being activated.',
-    );
+    setStatusMessage('Payment confirmed! Activating your plan and AI token quota…');
     if (orgId) {
-      void queryClient.invalidateQueries({
-        queryKey: ['billing', 'org-account', orgId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['billing', 'org-invoices', orgId],
-      });
+      try {
+        await apiClient.post(`/orgs/${orgId}/billing/platform-subscription/confirm`);
+      } catch {
+        // Webhook will still activate if confirm fails transiently
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['billing', 'org-account', orgId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['billing', 'org-invoices', orgId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['organizations', orgId, 'ai', 'quota'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['auth', 'me'],
+        }),
+      ]);
+      setStatusMessage(
+        'Your organization plan and AI token quota are now active!',
+      );
     }
   };
 

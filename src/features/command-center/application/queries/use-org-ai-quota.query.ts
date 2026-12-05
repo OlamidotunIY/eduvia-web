@@ -14,5 +14,7 @@ export function useOrgAiQuotaQuery(orgId: string | undefined, enabled = true) {
       return summary;
     },
     enabled: Boolean(orgId) && enabled,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }

@@ -1,5 +1,5 @@
 import { Cpu, Sparkles, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useOrgAiQuotaQuery } from "@/features/command-center/application";
 import { useSettingsDialog } from "@/features/settings";
 import {
@@ -27,13 +27,7 @@ export function TokenUsagePopover({
 
   const [open, setOpen] = useState(false);
   const quota = aiQuotaStore((s) => (orgId ? s.quotasByOrg[orgId] : undefined));
-  const quotaQuery = useOrgAiQuotaQuery(orgId);
-
-  useEffect(() => {
-    if (open && orgId) {
-      void quotaQuery.refetch();
-    }
-  }, [open, orgId, quotaQuery]);
+  const { isError, refetch } = useOrgAiQuotaQuery(orgId);
 
   if (!orgId) return null;
 
@@ -42,8 +36,15 @@ export function TokenUsagePopover({
   const statusLabel = activePlan?.status;
   const remaining = quota?.tokensRemaining;
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && orgId) {
+      void refetch();
+    }
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -93,8 +94,8 @@ export function TokenUsagePopover({
 
         <QuotaMeter
           quota={quota}
-          isError={quotaQuery.isError}
-          onRetry={() => void quotaQuery.refetch()}
+          isError={isError}
+          onRetry={() => void refetch()}
         />
 
         <div className="grid grid-cols-2 gap-2 pt-1">
