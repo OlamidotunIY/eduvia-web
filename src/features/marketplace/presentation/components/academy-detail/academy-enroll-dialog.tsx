@@ -194,9 +194,6 @@ export function AcademyEnrollDialog({
 
   useEffect(() => {
     if (open) {
-      setStripeCheckout(null);
-      setStripeError(null);
-      setStripePaid(false);
       const plan =
         org.plans.find((p) => p.id === initialPlanId) ?? org.plans[0] ?? null;
       const subj =
@@ -213,10 +210,19 @@ export function AcademyEnrollDialog({
     }
   }, [open, initialPlanId, initialChildId, org.plans, org.subjects, childrenList, form]);
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setStripeCheckout(null);
+      setStripeError(null);
+      setStripePaid(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
   const busy = isSubmitting || createTuitionIntent.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg bg-background text-foreground max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg font-bold">
