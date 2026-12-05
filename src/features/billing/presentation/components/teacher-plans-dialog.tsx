@@ -88,6 +88,9 @@ export function TeacherPlansDialog() {
     tierName: string,
     isEnterprise: boolean,
   ) => {
+    if (createIntentMutation.isPending || changePlanMutation.isPending) {
+      return;
+    }
     setStatusMessage(null);
     setActionError(null);
 
