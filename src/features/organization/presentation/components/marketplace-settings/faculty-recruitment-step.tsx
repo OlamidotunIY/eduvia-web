@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/shared/ui/button';
@@ -14,6 +14,7 @@ interface FacultyRecruitmentStepProps {
   savedHiringSubjectIds: string[];
   canManageMarketplace: boolean;
   onStatusChange: (status: string | null, error: string | null) => void;
+  onNextStep?: () => void;
 }
 
 export function FacultyRecruitmentStep({
@@ -23,6 +24,7 @@ export function FacultyRecruitmentStep({
   savedHiringSubjectIds,
   canManageMarketplace,
   onStatusChange,
+  onNextStep,
 }: FacultyRecruitmentStepProps) {
   const fieldsRef = useRef<Map<string, MarketplaceFieldHandle>>(new Map());
   const [isSavingAll, setIsSavingAll] = useState(false);
@@ -110,21 +112,35 @@ export function FacultyRecruitmentStep({
           <span>Back to Tuition &amp; Enrollment</span>
         </Button>
 
-        {canManageMarketplace ? (
-          <Button
-            type="button"
-            onClick={() => void handleSavePending()}
-            disabled={isSavingAll}
-            className="gap-2"
-          >
-            {isSavingAll ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Check className="size-4" />
-            )}
-            <span>Save Changes</span>
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-2.5">
+          {canManageMarketplace ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleSavePending()}
+              disabled={isSavingAll}
+              className="gap-2"
+            >
+              {isSavingAll ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Check className="size-4" />
+              )}
+              <span>Save Changes</span>
+            </Button>
+          ) : null}
+
+          {onNextStep ? (
+            <Button
+              type="button"
+              onClick={onNextStep}
+              className="gap-2"
+            >
+              <span>Continue to Payouts</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

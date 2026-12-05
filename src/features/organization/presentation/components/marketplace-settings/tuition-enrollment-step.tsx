@@ -11,7 +11,6 @@ interface TuitionEnrollmentStepProps {
   organizationId: string;
   marketplaceListed: boolean;
   identityComplete: boolean;
-  payoutsVerified: boolean;
   canManageMarketplace: boolean;
   onStatusChange: (status: string | null, error: string | null) => void;
   onNextStep: () => void;
@@ -21,7 +20,6 @@ export function TuitionEnrollmentStep({
   organizationId,
   marketplaceListed,
   identityComplete,
-  payoutsVerified,
   canManageMarketplace,
   onStatusChange,
   onNextStep,
@@ -67,7 +65,6 @@ export function TuitionEnrollmentStep({
             organizationId={organizationId}
             marketplaceListed={marketplaceListed}
             identityComplete={identityComplete}
-            payoutsVerified={payoutsVerified}
             hasActivePlan={hasActivePlan}
             canEdit={canManageMarketplace}
             onStatusChange={onStatusChange}
@@ -87,11 +84,11 @@ export function TuitionEnrollmentStep({
         <Button
           type="button"
           variant="outline"
-          render={<Link to="?step=payouts" />}
+          render={<Link to="?step=identity" />}
           className="gap-2"
         >
           <ArrowLeft className="size-4" />
-          <span>Back to Payouts &amp; Compliance</span>
+          <span>Back to Identity</span>
         </Button>
 
         <Button

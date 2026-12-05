@@ -27,10 +27,9 @@ export function MarketplaceStepBreadcrumbs({
   recruitmentComplete,
   recruitmentProgress,
 }: MarketplaceStepBreadcrumbsProps) {
+  const tuitionUnlocked = identityComplete;
+  const recruitmentUnlocked = identityComplete && tuitionComplete;
   const payoutsUnlocked = identityComplete;
-  const tuitionUnlocked = identityComplete && payoutsComplete;
-  const recruitmentUnlocked =
-    identityComplete && payoutsComplete && tuitionComplete;
 
   const steps: Array<{
     key: MarketplaceSettingsStep;
@@ -50,31 +49,31 @@ export function MarketplaceStepBreadcrumbs({
       progress: identityProgress,
     },
     {
-      key: 'payouts',
-      number: 2,
-      label: 'Payouts & Compliance',
-      complete: payoutsComplete,
-      unlocked: payoutsUnlocked,
-      progress: payoutsProgress,
-      lockHint: 'Complete all required Identity fields first to unlock Payouts & Compliance',
-    },
-    {
       key: 'tuition',
-      number: 3,
+      number: 2,
       label: 'Tuition & Enrollment',
       complete: tuitionComplete,
       unlocked: tuitionUnlocked,
       progress: tuitionProgress,
-      lockHint: 'Complete Payouts & Compliance verification first to unlock Tuition & Enrollment',
+      lockHint: 'Complete all required Identity fields first to unlock Tuition & Enrollment',
     },
     {
       key: 'recruitment',
-      number: 4,
+      number: 3,
       label: 'Faculty Recruitment',
       complete: recruitmentComplete,
       unlocked: recruitmentUnlocked,
       progress: recruitmentProgress,
       lockHint: 'Complete Tuition & Enrollment first to unlock Faculty Recruitment',
+    },
+    {
+      key: 'payouts',
+      number: 4,
+      label: 'Payouts',
+      complete: payoutsComplete,
+      unlocked: payoutsUnlocked,
+      progress: payoutsProgress,
+      lockHint: 'Complete Identity first to configure Payouts',
     },
   ];
 

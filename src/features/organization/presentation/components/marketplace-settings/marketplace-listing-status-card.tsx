@@ -8,7 +8,6 @@ interface MarketplaceListingStatusCardProps {
   organizationId: string;
   marketplaceListed: boolean;
   identityComplete: boolean;
-  payoutsVerified: boolean;
   hasActivePlan: boolean;
   canEdit: boolean;
   onStatusChange: (status: string | null, error: string | null) => void;
@@ -18,7 +17,6 @@ export function MarketplaceListingStatusCard({
   organizationId,
   marketplaceListed,
   identityComplete,
-  payoutsVerified,
   hasActivePlan,
   canEdit,
   onStatusChange,
@@ -26,13 +24,13 @@ export function MarketplaceListingStatusCard({
   const updateSettingsMutation =
     useUpdateApplicationSettingsMutation(organizationId);
 
-  const canGoLive = identityComplete && payoutsVerified && hasActivePlan;
+  const canGoLive = identityComplete && hasActivePlan;
 
   const handleToggle = async (next: boolean) => {
     if (next && !canGoLive) {
       onStatusChange(
         null,
-        'Complete Identity, Payouts Verification, and at least 1 active Tuition Plan before publishing publicly.',
+        'Complete Identity and at least 1 active Tuition Plan before publishing publicly.',
       );
       return;
     }
@@ -55,7 +53,6 @@ export function MarketplaceListingStatusCard({
 
   const checklist = [
     { label: 'Identity profile complete', done: identityComplete },
-    { label: 'Stripe Connect KYC & payouts verified', done: payoutsVerified },
     { label: 'At least 1 active tuition plan', done: hasActivePlan },
   ];
 

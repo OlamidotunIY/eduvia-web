@@ -21,8 +21,8 @@ export function useNotificationsQuery(status?: NotificationStatus) {
       }
       return [];
     },
-    staleTime: 1000 * 30, // 30 seconds
-    refetchInterval: 1000 * 60, // Poll every 60 seconds as fallback
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -40,8 +40,8 @@ export function useUnreadNotificationCountQuery(enabled = true) {
       }
     },
     enabled,
-    staleTime: 1000 * 30,
-    refetchInterval: 1000 * 60,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }
 
