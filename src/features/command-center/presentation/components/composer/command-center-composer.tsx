@@ -1,5 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import { ArrowUpIcon, MicIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, Loader2Icon, MicIcon, SquareIcon } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -74,14 +74,14 @@ export function CommandCenterComposer({
   const [files, setFiles] = useState<ComposerFileAttachment[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const dictationDisplayRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const draftBeforeDictationRef = useRef("");
 
   const {
     isDictating: isVoiceActive,
     isTranscribing,
-    audioLevels,
+    recordingSeconds,
+    waveformBars,
     startDictation,
     stopDictation,
   } = useVoiceDictation();
