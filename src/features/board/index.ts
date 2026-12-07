@@ -1,4 +1,4 @@
-export * from "./application/engine";
-export * from "./application/store/board-session.store";
+export * from "./infrastructure";
+export * from "./application";
 export * from "./presentation/components";
-export { LessonBoardPage } from "@/features/classroom/presentation/pages/lesson-board.page";
+export { LessonBoardPage } from "./presentation/pages/lesson-board.page";
