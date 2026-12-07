@@ -17,37 +17,17 @@ interface StartDictationOptions {
   onError?: (message: string) => void;
 }
 
-const IDLE_AUDIO_LEVELS: [number, number, number] = [0.12, 0.12, 0.12];
-const NOISE_FLOOR_RMS = 0.018;
+const WAVEFORM_BAR_COUNT = 44;
+const IDLE_WAVEFORM_BARS: number[] = Array.from(
+  { length: WAVEFORM_BAR_COUNT },
+  () => 0.08,
+);
+const NOISE_FLOOR_RMS = 0.016;
 const MIN_VALID_AUDIO_BYTES = 1024;
 
 type WebkitAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
-
-/**
- * Applies fast, deterministic contextual self-corrections to dictated text
- * (e.g. "16 minutes, which is like an hour" -> "60 minutes, which is like an hour").
- */
-function refineTranscript(raw: string): string {
-  let text = raw.replace(/\s+/g, ' ').trim();
-  if (!text) return '';
-
-  text = text.replace(
-    /\b(?:16|sixteen)\s*(min(?:ute)?s?)\b([^.!?]{0,40}\b(?:an|one|1)\s+hour\b)/gi,
-    '60 $1$2',
-  );
-  text = text.replace(
-    /\b(?:13|thirteen)\s*(min(?:ute)?s?)\b([^.!?]{0,40}\bhalf\s+(?:an\s+)?hour\b)/gi,
-    '30 $1$2',
-  );
-  text = text.replace(
-    /\b(?:50|fifty)\s*(min(?:ute)?s?)\b([^.!?]{0,40}\bquarter\s+(?:of\s+an\s+)?hour\b)/gi,
-    '15 $1$2',
-  );
-
-  return text;
-}
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const buffer = await blob.arrayBuffer();
@@ -61,18 +41,17 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * Single-shot Groq Whisper dictation hook.
+ * Single-shot Groq Whisper + Stage-2 LLM dictation hook.
  *
- * Records a complete audio utterance locally (with real-time 3-bar RMS metering)
- * and sends ONE complete WebM file on stop — avoiding Groq's 20 RPM rate limit
- * and preventing invalid partial WebM chunk errors.
+ * Records a complete audio utterance locally while driving a full-width
+ * rolling RMS waveform, then sends ONE complete WebM file on stop.
  */
 export function useVoiceDictation() {
   const [isDictating, setIsDictating] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [audioLevels, setAudioLevels] = useState<[number, number, number]>(
-    IDLE_AUDIO_LEVELS,
-  );
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [waveformBars, setWaveformBars] =
+    useState<number[]>(IDLE_WAVEFORM_BARS);
 
   const sessionIdRef = useRef<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -83,15 +62,22 @@ export function useVoiceDictation() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const meterFrameRef = useRef<number | null>(null);
-  const smoothedLevelsRef = useRef<[number, number, number]>([
-    ...IDLE_AUDIO_LEVELS,
-  ]);
+  const waveformBufferRef = useRef<number[]>([...IDLE_WAVEFORM_BARS]);
+  const elapsedTimerRef = useRef<number | null>(null);
+  const startedAtMsRef = useRef<number>(0);
   const releaseSocketRef = useRef<(() => void) | null>(null);
   const unsubUpdateRef = useRef<(() => void) | null>(null);
   const unsubErrorRef = useRef<(() => void) | null>(null);
   const stopFallbackTimerRef = useRef<number | null>(null);
   const stoppingRef = useRef(false);
   const onErrorRef = useRef<((message: string) => void) | null>(null);
+
+  const stopElapsedTimer = useCallback(() => {
+    if (elapsedTimerRef.current !== null) {
+      window.clearInterval(elapsedTimerRef.current);
+      elapsedTimerRef.current = null;
+    }
+  }, []);
 
   const stopAudioMeter = useCallback(() => {
     if (meterFrameRef.current !== null) {
@@ -114,8 +100,8 @@ export function useVoiceDictation() {
       void audioContextRef.current.close().catch(() => undefined);
       audioContextRef.current = null;
     }
-    smoothedLevelsRef.current = [...IDLE_AUDIO_LEVELS];
-    setAudioLevels(IDLE_AUDIO_LEVELS);
+    waveformBufferRef.current = [...IDLE_WAVEFORM_BARS];
+    setWaveformBars(IDLE_WAVEFORM_BARS);
   }, []);
 
   const startAudioMeter = useCallback(
@@ -133,7 +119,7 @@ export function useVoiceDictation() {
         }
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.65;
+        analyser.smoothingTimeConstant = 0.55;
 
         const source = ctx.createMediaStreamSource(stream);
         source.connect(analyser);
@@ -143,13 +129,13 @@ export function useVoiceDictation() {
         sourceNodeRef.current = source;
 
         const timeData = new Uint8Array(analyser.fftSize);
-        let lastUpdateMs = 0;
+        let lastSampleMs = 0;
 
         const tick = (nowMs: number) => {
           if (!analyserRef.current) return;
           meterFrameRef.current = window.requestAnimationFrame(tick);
-          if (nowMs - lastUpdateMs < 40) return;
-          lastUpdateMs = nowMs;
+          if (nowMs - lastSampleMs < 65) return;
+          lastSampleMs = nowMs;
 
           analyserRef.current.getByteTimeDomainData(timeData);
           let sumSq = 0;
@@ -159,25 +145,14 @@ export function useVoiceDictation() {
           }
           const rms = Math.sqrt(sumSq / timeData.length);
           const gated = Math.max(0, rms - NOISE_FLOOR_RMS);
-          const normalized = Math.min(1, gated * 7.5);
+          const amplitude = Math.min(1, Math.max(0.08, gated * 8.0));
 
-          const targets: [number, number, number] =
-            normalized < 0.03
-              ? [0.12, 0.12, 0.12]
-              : [
-                  Math.min(1, Math.max(0.16, normalized * 0.78)),
-                  Math.min(1, Math.max(0.2, normalized * 1.0)),
-                  Math.min(1, Math.max(0.16, normalized * 0.72)),
-                ];
-
-          const next = targets.map((target, i) => {
-            const prev = smoothedLevelsRef.current[i] ?? 0.12;
-            const alpha = target > prev ? 0.55 : 0.3;
-            return Number((prev * (1 - alpha) + target * alpha).toFixed(3));
-          }) as [number, number, number];
-
-          smoothedLevelsRef.current = next;
-          setAudioLevels(next);
+          const nextBuffer = [
+            ...waveformBufferRef.current.slice(1),
+            Number(amplitude.toFixed(3)),
+          ];
+          waveformBufferRef.current = nextBuffer;
+          setWaveformBars(nextBuffer);
         };
 
         meterFrameRef.current = window.requestAnimationFrame(tick);
@@ -196,6 +171,7 @@ export function useVoiceDictation() {
   }, []);
 
   const cleanup = useCallback(() => {
+    stopElapsedTimer();
     if (stopFallbackTimerRef.current !== null) {
       window.clearTimeout(stopFallbackTimerRef.current);
       stopFallbackTimerRef.current = null;
@@ -226,9 +202,10 @@ export function useVoiceDictation() {
     sessionIdRef.current = null;
     stoppingRef.current = false;
     onErrorRef.current = null;
+    setRecordingSeconds(0);
     setIsDictating(false);
     setIsTranscribing(false);
-  }, [stopAudioMeter, stopTracks]);
+  }, [stopAudioMeter, stopElapsedTimer, stopTracks]);
 
   useEffect(() => {
     return () => {
@@ -286,7 +263,7 @@ export function useVoiceDictation() {
           WsEventType.AI_DICTATE_UPDATE,
           (payload) => {
             if (payload.sessionId !== sessionIdRef.current) return;
-            const cleaned = refineTranscript(payload.transcript);
+            const cleaned = payload.transcript.trim();
             if (cleaned) {
               onTranscriptUpdate(cleaned, payload.isFinal);
             }
@@ -351,6 +328,7 @@ export function useVoiceDictation() {
         };
 
         recorder.onstop = () => {
+          stopElapsedTimer();
           stopAudioMeter();
           stopTracks();
 
@@ -392,9 +370,16 @@ export function useVoiceDictation() {
           })();
         };
 
+        startedAtMsRef.current = Date.now();
+        setRecordingSeconds(0);
+        elapsedTimerRef.current = window.setInterval(() => {
+          setRecordingSeconds(
+            Math.floor((Date.now() - startedAtMsRef.current) / 1000),
+          );
+        }, 500);
+
         startAudioMeter(stream);
         setIsDictating(true);
-        // Record locally as one complete valid WebM container; send once on stop.
         recorder.start();
       } catch (err) {
         cleanup();
@@ -411,6 +396,7 @@ export function useVoiceDictation() {
       isTranscribing,
       startAudioMeter,
       stopAudioMeter,
+      stopElapsedTimer,
       stopTracks,
     ],
   );
@@ -451,7 +437,8 @@ export function useVoiceDictation() {
   return {
     isDictating,
     isTranscribing,
-    audioLevels,
+    recordingSeconds,
+    waveformBars,
     startDictation,
     stopDictation,
     cancelDictation,

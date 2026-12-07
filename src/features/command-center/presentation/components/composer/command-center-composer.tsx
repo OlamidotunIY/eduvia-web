@@ -1,9 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import {
-  ArrowUpIcon,
-  MicIcon,
-  SquareIcon,
-} from "lucide-react";
+import { ArrowUpIcon, MicIcon, SquareIcon } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -239,27 +235,11 @@ export function CommandCenterComposer({
               <form.Field name="prompt">
                 {(field) =>
                   isVoiceLocked ? (
-                    <div
-                      ref={dictationDisplayRef}
-                      aria-live="polite"
-                      aria-label={
-                        isTranscribing
-                          ? "Transcribing voice input"
-                          : "Listening for voice dictation"
-                      }
-                      className="min-h-[40px] max-h-[420px] w-full overflow-y-auto px-4 pt-3 pb-1.5 text-sm leading-6 text-foreground whitespace-pre-wrap select-none cursor-default"
-                    >
-                      {field.state.value ? (
-                        <span>{field.state.value} </span>
-                      ) : null}
-                      <span className="text-muted-foreground">
-                        {isTranscribing ? "Transcribing…" : "Listening…"}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="ml-0.5 inline-block h-4 w-[2px] align-middle bg-primary animate-pulse"
-                      />
-                    </div>
+                    <VoiceVisualizer
+                      bars={waveformBars}
+                      elapsedSeconds={recordingSeconds}
+                      isTranscribing={isTranscribing}
+                    />
                   ) : (
                     <InputGroupTextarea
                       ref={textareaRef}
@@ -274,7 +254,7 @@ export function CommandCenterComposer({
                       onKeyDown={handleKeyDown}
                       aria-label="Prompt or instruction for Eduvia AI"
                       placeholder="Ask or instruct Eduvia AI..."
-                      className="min-h-[40px] max-h-[420px] px-4 pt-3 pb-1.5 text-sm leading-6"
+                      className="max-h-105 px-4 pt-3 pb-1.5 text-sm leading-6"
                     />
                   )
                 }
@@ -319,21 +299,25 @@ export function CommandCenterComposer({
                           className={cn(
                             "size-9 rounded-full",
                             isVoiceActive &&
-                              "text-emerald-500 bg-emerald-500/12",
+                              "bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive",
                           )}
                         />
                       }
                     >
-                      {isVoiceActive ? (
-                        <VoiceVisualizer levels={audioLevels} />
+                      {isTranscribing ? (
+                        <Loader2Icon className="size-4.5 animate-spin text-muted-foreground" />
+                      ) : isVoiceActive ? (
+                        <SquareIcon className="size-3.5 fill-current" />
                       ) : (
                         <MicIcon className="size-4.5" />
                       )}
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
-                      {isVoiceActive
-                        ? "Stop voice dictation"
-                        : "Voice dictation"}
+                      {isTranscribing
+                        ? "Transcribing…"
+                        : isVoiceActive
+                          ? "Stop recording"
+                          : "Voice dictation"}
                     </TooltipContent>
                   </Tooltip>
 
