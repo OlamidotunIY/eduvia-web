@@ -93,7 +93,16 @@ export function LessonBoardPage() {
   const historyRef = useRef<BoardHistoryManager<BoardCanvasStroke[]>>(
     new BoardHistoryManager([]),
   );
-  const [historyVersion, setHistoryVersion] = useState(0);
+  const [historyMeta, setHistoryMeta] = useState({
+    canUndo: false,
+    canRedo: false,
+  });
+  const syncHistoryMeta = useCallback(() => {
+    setHistoryMeta({
+      canUndo: historyRef.current.canUndo,
+      canRedo: historyRef.current.canRedo,
+    });
+  }, []);
   const saveTimerRef = useRef<number | null>(null);
   const hydratedBoardIdRef = useRef<string | null>(null);
 
@@ -113,9 +122,9 @@ export function LessonBoardPage() {
     queueMicrotask(() => {
       setStrokes(initialStrokes);
       setObjects(initialObjects);
-      setHistoryVersion((v) => v + 1);
+      syncHistoryMeta();
     });
-  }, [board, initSession]);
+  }, [board, initSession, syncHistoryMeta]);
 
   // Join WebSocket rooms & subscribe to remote board updates
   useEffect(() => {
@@ -136,12 +145,12 @@ export function LessonBoardPage() {
       onRemoteCanvasReplace: (nextStrokes) => {
         historyRef.current.reset(nextStrokes);
         setStrokes(nextStrokes);
-        setHistoryVersion((v) => v + 1);
+        syncHistoryMeta();
       },
       onRemoteClear: () => {
         historyRef.current.reset([]);
         setStrokes([]);
-        setHistoryVersion((v) => v + 1);
+        syncHistoryMeta();
       },
       onRemoteSurfaceChange: (style) => {
         setSurfaceStyle(style);
@@ -163,7 +172,7 @@ export function LessonBoardPage() {
       unsubscribe();
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
-  }, [boardId, setSurfaceStyle]);
+  }, [boardId, setSurfaceStyle, syncHistoryMeta]);
 
   const schedulePersist = useCallback(
     (
@@ -206,11 +215,11 @@ export function LessonBoardPage() {
       const next = [...strokes, stroke];
       historyRef.current.push(next);
       setStrokes(next);
-      setHistoryVersion((v) => v + 1);
+      syncHistoryMeta();
       emitBoardStroke(boardId, stroke);
       schedulePersist(next, objects, surfaceStyle);
     },
-    [boardId, objects, schedulePersist, strokes, surfaceStyle],
+    [boardId, objects, schedulePersist, strokes, surfaceStyle, syncHistoryMeta],
   );
 
   const handleStrokesReplaced = useCallback(
@@ -218,11 +227,11 @@ export function LessonBoardPage() {
       if (!boardId) return;
       historyRef.current.push(next);
       setStrokes(next);
-      setHistoryVersion((v) => v + 1);
+      syncHistoryMeta();
       emitBoardCanvasReplace(boardId, next);
       schedulePersist(next, objects, surfaceStyle);
     },
-    [boardId, objects, schedulePersist, surfaceStyle],
+    [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta],
   );
 
   const handleUndo = useCallback(() => {
@@ -230,29 +239,29 @@ export function LessonBoardPage() {
     const prev = historyRef.current.undo();
     if (!prev) return;
     setStrokes(prev);
-    setHistoryVersion((v) => v + 1);
+    syncHistoryMeta();
     emitBoardCanvasReplace(boardId, prev);
     schedulePersist(prev, objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle]);
+  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
 
   const handleRedo = useCallback(() => {
     if (!boardId || !historyRef.current.canRedo) return;
     const next = historyRef.current.redo();
     if (!next) return;
     setStrokes(next);
-    setHistoryVersion((v) => v + 1);
+    syncHistoryMeta();
     emitBoardCanvasReplace(boardId, next);
     schedulePersist(next, objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle]);
+  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
 
   const handleClearCanvas = useCallback(() => {
     if (!boardId) return;
     historyRef.current.push([]);
     setStrokes([]);
-    setHistoryVersion((v) => v + 1);
+    syncHistoryMeta();
     emitBoardClear(boardId);
     schedulePersist([], objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle]);
+  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
 
   const handleSurfaceStyleChange = useCallback(
     (style: BoardSurfaceStyle) => {
@@ -315,9 +324,7 @@ export function LessonBoardPage() {
     lessonQuery.data?.topic ||
     `Lesson Board`;
 
-  // Reference historyVersion so React re-evaluates undo/redo availability
-  const canUndo = historyVersion >= 0 && historyRef.current.canUndo;
-  const canRedo = historyVersion >= 0 && historyRef.current.canRedo;
+  const { canUndo, canRedo } = historyMeta;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background">
