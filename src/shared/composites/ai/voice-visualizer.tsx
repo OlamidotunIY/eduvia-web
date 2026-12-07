@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { LiveAudioVisualizer } from "react-audio-visualize";
+import { useEffect, useRef } from "react";
+import WaveSurfer from "wavesurfer.js";
+import RecordPlugin from "wavesurfer.js/dist/plugins/record.esm.js";
 import { cn } from "cn";
 
 interface VoiceVisualizerProps {
-  /** Active MediaRecorder instance being visualized in real time. */
+  /** Active MediaRecorder instance whose MediaStream is visualized in real time. */
   mediaRecorder: MediaRecorder | null;
   /** Elapsed recording time in whole seconds. */
   elapsedSeconds?: number;
@@ -19,7 +20,7 @@ function formatDuration(totalSeconds: number): string {
 }
 
 /**
- * Full-width real Canvas audio visualizer powered by `react-audio-visualize`,
+ * Full-width real-time scrolling audio waveform powered by `wavesurfer.js`,
  * rendered inside the composer input area during voice recording and transcription.
  */
 export function VoiceVisualizer({
@@ -28,21 +29,44 @@ export function VoiceVisualizer({
   isTranscribing = false,
   className,
 }: VoiceVisualizerProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [canvasWidth, setCanvasWidth] = useState(480);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const measure = () => {
-      const next = Math.max(120, Math.floor(el.getBoundingClientRect().width));
-      setCanvasWidth(next);
+    const container = containerRef.current;
+    const stream = mediaRecorder?.stream;
+    if (!container || !stream || isTranscribing) return;
+
+    const ws = WaveSurfer.create({
+      container,
+      waveColor: "#10b981",
+      progressColor: "#10b981",
+      cursorWidth: 0,
+      height: 40,
+      barWidth: 3,
+      barGap: 3,
+      barRadius: 3,
+      interact: false,
+    });
+
+    const record = ws.registerPlugin(
+      RecordPlugin.create({
+        scrollingWaveform: true,
+        scrollingWaveformWindow: 6,
+        renderRecordedAudio: false,
+      }),
+    );
+
+    const micStream = record.renderMicStream(stream);
+
+    return () => {
+      try {
+        micStream.onDestroy();
+      } catch {
+        // Ignore already destroyed mic stream
+      }
+      ws.destroy();
     };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  }, [mediaRecorder, isTranscribing]);
 
   return (
     <div
@@ -73,29 +97,14 @@ export function VoiceVisualizer({
         </span>
       </div>
 
-      <div
-        ref={trackRef}
-        className="flex h-10 min-w-0 flex-1 items-center overflow-hidden"
-      >
+      <div className="flex h-10 min-w-0 flex-1 items-center overflow-hidden">
         {isTranscribing ? (
           <span className="text-sm text-muted-foreground animate-pulse">
             Transcribing and refining…
           </span>
-        ) : mediaRecorder ? (
-          <LiveAudioVisualizer
-            mediaRecorder={mediaRecorder}
-            width={canvasWidth}
-            height={40}
-            barWidth={3}
-            gap={3}
-            barColor="#10b981"
-            backgroundColor="transparent"
-            fftSize={512}
-            minDecibels={-75}
-            maxDecibels={-15}
-            smoothingTimeConstant={0.65}
-          />
-        ) : null}
+        ) : (
+          <div ref={containerRef} className="w-full" />
+        )}
       </div>
     </div>
   );
