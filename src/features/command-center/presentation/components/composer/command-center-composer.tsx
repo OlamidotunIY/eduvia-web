@@ -182,13 +182,7 @@ export function CommandCenterComposer({
           "prompt",
           prefix ? `${prefix} ${cleanTranscript}` : cleanTranscript,
         );
-        window.requestAnimationFrame(() => {
-          if (dictationDisplayRef.current) {
-            dictationDisplayRef.current.scrollTop =
-              dictationDisplayRef.current.scrollHeight;
-          }
-          resizeTextarea();
-        });
+        window.requestAnimationFrame(resizeTextarea);
       },
       onError: (msg) => onNoticeError(msg),
     });
