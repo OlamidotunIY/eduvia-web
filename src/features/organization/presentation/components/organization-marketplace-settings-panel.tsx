@@ -1,10 +1,7 @@
 import { AlertCircle, Check, Loader2, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  useOrgPayoutProfileQuery,
-  useOrgSubscriptionPlansQuery,
-} from '@/features/billing';
+import { useOrgSubscriptionPlansQuery } from '@/features/billing';
 import { sessionStore } from '@/shared/store';
 import { stripRichTextToPlainText } from '@/shared/ui/rich-text-editor';
 import {
@@ -15,7 +12,6 @@ import {
   FacultyRecruitmentStep,
   IdentityStep,
   MarketplaceStepBreadcrumbs,
-  PayoutsComplianceStep,
   TuitionEnrollmentStep,
   type MarketplaceSettingsStep,
 } from './marketplace-settings';
@@ -35,7 +31,6 @@ export function OrganizationMarketplaceSettingsPanel() {
   const [searchParams, setSearchParams] = useSearchParams();
   const profileQuery = useOrganizationPublicProfileQuery(slug);
   const appSettingsQuery = useTeacherApplicationSettingsQuery(organizationId);
-  const payoutProfileQuery = useOrgPayoutProfileQuery(organizationId);
   const plansQuery = useOrgSubscriptionPlansQuery(organizationId, false);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -112,21 +107,13 @@ export function OrganizationMarketplaceSettingsPanel() {
   const recruitmentComplete =
     acceptingTeachers && savedHiringSubjectIds.length > 0;
 
-  // Step 4: Payouts (1 optional/withdrawal-required item — never blocks setup)
-  const payoutsConfigured = Boolean(payoutProfileQuery.data?.isConfigured);
-  const payoutsDoneCount = payoutsConfigured ? 1 : 0;
-  const payoutsComplete = payoutsConfigured;
-
-  // Unblocked sequential flow: Tuition & Payouts unlock immediately after Identity
+  // Sequential flow: Tuition unlocks after Identity; Recruitment unlocks after Tuition
   const tuitionUnlocked = identityComplete;
   const recruitmentUnlocked = identityComplete && tuitionComplete;
-  const payoutsUnlocked = identityComplete;
 
   const requestedStep = searchParams.get('step');
   let activeStep: MarketplaceSettingsStep = 'identity';
-  if (requestedStep === 'payouts' && payoutsUnlocked) {
-    activeStep = 'payouts';
-  } else if (requestedStep === 'recruitment' && recruitmentUnlocked) {
+  if (requestedStep === 'recruitment' && recruitmentUnlocked) {
     activeStep = 'recruitment';
   } else if (requestedStep === 'tuition' && tuitionUnlocked) {
     activeStep = 'tuition';
@@ -146,8 +133,6 @@ export function OrganizationMarketplaceSettingsPanel() {
         activeStep={activeStep}
         identityComplete={identityComplete}
         identityProgress={`${identityDoneCount} of 6`}
-        payoutsComplete={payoutsComplete}
-        payoutsProgress={`${payoutsDoneCount} of 1`}
         tuitionComplete={tuitionComplete}
         tuitionProgress={`${tuitionDoneCount} of 2`}
         recruitmentComplete={recruitmentComplete}
@@ -197,19 +182,12 @@ export function OrganizationMarketplaceSettingsPanel() {
           onStatusChange={handleStatusChange}
           onNextStep={() => setSearchParams({ step: 'recruitment' })}
         />
-      ) : activeStep === 'recruitment' ? (
+      ) : (
         <FacultyRecruitmentStep
           organizationId={organizationId}
           slug={slug}
           acceptingTeachers={acceptingTeachers}
           savedHiringSubjectIds={savedHiringSubjectIds}
-          canManageMarketplace={canManageMarketplace}
-          onStatusChange={handleStatusChange}
-          onNextStep={() => setSearchParams({ step: 'payouts' })}
-        />
-      ) : (
-        <PayoutsComplianceStep
-          organizationId={organizationId}
           canManageMarketplace={canManageMarketplace}
           onStatusChange={handleStatusChange}
         />

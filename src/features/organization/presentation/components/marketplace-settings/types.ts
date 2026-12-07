@@ -1,6 +1,5 @@
 export type MarketplaceSettingsStep =
   | 'identity'
-  | 'payouts'
   | 'tuition'
   | 'recruitment';
 

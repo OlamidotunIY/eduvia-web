@@ -8,8 +8,6 @@ interface MarketplaceStepBreadcrumbsProps {
   activeStep: MarketplaceSettingsStep;
   identityComplete: boolean;
   identityProgress: string;
-  payoutsComplete: boolean;
-  payoutsProgress: string;
   tuitionComplete: boolean;
   tuitionProgress: string;
   recruitmentComplete: boolean;
@@ -20,8 +18,6 @@ export function MarketplaceStepBreadcrumbs({
   activeStep,
   identityComplete,
   identityProgress,
-  payoutsComplete,
-  payoutsProgress,
   tuitionComplete,
   tuitionProgress,
   recruitmentComplete,
@@ -29,7 +25,6 @@ export function MarketplaceStepBreadcrumbs({
 }: MarketplaceStepBreadcrumbsProps) {
   const tuitionUnlocked = identityComplete;
   const recruitmentUnlocked = identityComplete && tuitionComplete;
-  const payoutsUnlocked = identityComplete;
 
   const steps: Array<{
     key: MarketplaceSettingsStep;
@@ -65,15 +60,6 @@ export function MarketplaceStepBreadcrumbs({
       unlocked: recruitmentUnlocked,
       progress: recruitmentProgress,
       lockHint: 'Complete Tuition & Enrollment first to unlock Faculty Recruitment',
-    },
-    {
-      key: 'payouts',
-      number: 4,
-      label: 'Payouts',
-      complete: payoutsComplete,
-      unlocked: payoutsUnlocked,
-      progress: payoutsProgress,
-      lockHint: 'Complete Identity first to configure Payouts',
     },
   ];
 

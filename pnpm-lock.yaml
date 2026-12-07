@@ -35,12 +35,6 @@ importers:
       '@streamdown/mermaid':
         specifier: ^1.0.4
         version: 1.0.4(react@19.3.1)
-      '@stripe/connect-js':
-        specifier: ^3.5.1
-        version: 3.5.1
-      '@stripe/react-connect-js':
-        specifier: ^3.5.2
-        version: 3.5.2(@stripe/connect-js@3.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@stripe/react-stripe-js':
         specifier: ^8.0.0
         version: 8.0.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -805,16 +799,6 @@ packages:
     resolution: {integrity: sha512-27Ggo/h/onTDal4hhspNpNVQHdCcbykd31not+7YcFur7ImdY8y56N2GZzj1OdnRzG9eu6SUqRwFd3BKsMu25Q==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
-
-  '@stripe/connect-js@3.5.1':
-    resolution: {integrity: sha512-dO1jekavdc8nklD2vemd5Ysu8sAmnjHKNyGQE3nApDs1UsYLplsQSjHgCq8c/3lCVPBvgbR3Me9NOz/Nb78VHw==}
-
-  '@stripe/react-connect-js@3.5.2':
-    resolution: {integrity: sha512-NrAVT4J/zWjyfgfvIMHdUT2tSHoLvGJiUrhygFXTYYNoNK4b8Z9WETA/1xpr1WiDZCzazWl68+mKM638l/dHGQ==}
-    peerDependencies:
-      '@stripe/connect-js': '>=3.5.1'
-      react: '>=16.8.0'
-      react-dom: '>=16.8.0'
 
   '@stripe/react-stripe-js@8.0.0':
     resolution: {integrity: sha512-8ygdInpm78TRcndxOtz1jCncXcqwrIDfS18G+WHDC2oIePVyrDqUlKqKe+1nC947E2j3C0mPI6Ilbsxd6UNHIA==}
@@ -4320,14 +4304,6 @@ snapshots:
     dependencies:
       mermaid: 11.17.2
       react: 19.3.1
-
-  '@stripe/connect-js@3.5.1': {}
-
-  '@stripe/react-connect-js@3.5.2(@stripe/connect-js@3.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@stripe/connect-js': 3.5.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
 
   '@stripe/react-stripe-js@8.0.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/shared/ui/button';
@@ -14,7 +14,6 @@ interface FacultyRecruitmentStepProps {
   savedHiringSubjectIds: string[];
   canManageMarketplace: boolean;
   onStatusChange: (status: string | null, error: string | null) => void;
-  onNextStep?: () => void;
 }
 
 export function FacultyRecruitmentStep({
@@ -24,7 +23,6 @@ export function FacultyRecruitmentStep({
   savedHiringSubjectIds,
   canManageMarketplace,
   onStatusChange,
-  onNextStep,
 }: FacultyRecruitmentStepProps) {
   const fieldsRef = useRef<Map<string, MarketplaceFieldHandle>>(new Map());
   const [isSavingAll, setIsSavingAll] = useState(false);
@@ -116,7 +114,6 @@ export function FacultyRecruitmentStep({
           {canManageMarketplace ? (
             <Button
               type="button"
-              variant="outline"
               onClick={() => void handleSavePending()}
               disabled={isSavingAll}
               className="gap-2"
@@ -127,17 +124,6 @@ export function FacultyRecruitmentStep({
                 <Check className="size-4" />
               )}
               <span>Save Changes</span>
-            </Button>
-          ) : null}
-
-          {onNextStep ? (
-            <Button
-              type="button"
-              onClick={onNextStep}
-              className="gap-2"
-            >
-              <span>Continue to Payouts</span>
-              <ArrowRight className="size-4" />
             </Button>
           ) : null}
         </div>

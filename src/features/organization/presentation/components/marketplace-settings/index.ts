@@ -10,7 +10,6 @@ export * from './public-contact-email-card';
 export * from './website-url-card';
 export * from './academic-faqs-card';
 export * from './identity-step';
-export * from './payouts-compliance-step';
 export * from './default-tuition-plan-card';
 export * from './subject-tuition-overrides-card';
 export * from './marketplace-listing-status-card';
