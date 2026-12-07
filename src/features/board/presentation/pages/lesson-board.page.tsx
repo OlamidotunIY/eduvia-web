@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useParams } from "react-router-dom";
 import {
   boardWsConnection,
@@ -17,8 +23,10 @@ import { useLessonQuery } from "@/features/classroom/application";
 import { BoardPlanDrawerContent } from "@/features/classroom/presentation/components/board-plan-panel";
 import {
   boardRealtimeService,
-  BoardHistoryManager,
   boardSessionStore,
+  canRedo,
+  canUndo,
+  createHistory,
   emitBoardCanvasReplace,
   emitBoardClear,
   emitBoardObjectDelete,
@@ -27,6 +35,9 @@ import {
   emitBoardSurfaceStyle,
   joinBoardRoom,
   joinLessonRoom,
+  pushSnapshot,
+  redoSnapshot,
+  undoSnapshot,
   useAddBoardSectionMutation,
   useAttachBoardQuestionMutation,
   useBoardByLessonQuery,
@@ -37,8 +48,9 @@ import {
   useSwitchBoardModeMutation,
   useToggleBoardLockMutation,
   useUploadBoardMaterialMutation,
+  type HistoryStack,
 } from "../../application";
-import { lessonBoardRepository } from "../../infrastructure";
+import { lessonBoardApi } from "../../infrastructure";
 import { BoardMaterialsPanel } from "../components/board-materials-panel";
 import { BoardSectionTabs } from "../components/board-section-tabs";
 import { BoardSideDrawer } from "../components/board-side-drawer";
@@ -54,28 +66,70 @@ export function LessonBoardPage() {
   const { lessonId = "" } = useParams<{ lessonId: string }>();
   const currentUser = sessionStore((s) => s.currentUser);
   const userType = currentUser?.user?.userType;
+  const orgId = currentUser?.activeOrganization?.id;
   const canManageBoard = userType !== "student" && userType !== "parent";
 
-  const lessonQuery = useLessonQuery(lessonId);
   const boardQuery = useBoardByLessonQuery(lessonId);
   const board = boardQuery.data;
   const boardId = board?.id;
+  const resolvedOrgId = board?.orgId || orgId;
 
-  const isBoardWsConnected = useScopedWsConnection(
-    boardWsConnection,
-    Boolean(boardId),
+  const lessonQuery = useLessonQuery(resolvedOrgId, lessonId);
+
+  useScopedWsConnection(boardWsConnection, "/board", Boolean(boardId));
+  useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
+
+  const isBoardWsConnected = useSyncExternalStore(
+    (cb) => boardWsConnection.subscribeConnectionChange(cb),
+    () => boardWsConnection.isConnected,
+    () => false,
   );
-  useScopedWsConnection(lessonWsConnection, Boolean(lessonId));
 
-  const switchModeMutation = useSwitchBoardModeMutation(lessonId);
-  const toggleLockMutation = useToggleBoardLockMutation(lessonId);
-  const savePlanMutation = useSaveBoardPlanMutation(lessonId);
-  const completePlanMutation = useCompleteBoardPlanMutation(lessonId);
-  const addSectionMutation = useAddBoardSectionMutation(lessonId);
-  const removeSectionMutation = useRemoveBoardSectionMutation(lessonId);
-  const attachQuestionMutation = useAttachBoardQuestionMutation(lessonId);
-  const removeQuestionMutation = useRemoveBoardQuestionMutation(lessonId);
-  const uploadMaterialMutation = useUploadBoardMaterialMutation(lessonId);
+  const switchModeMutation = useSwitchBoardModeMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const toggleLockMutation = useToggleBoardLockMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const savePlanMutation = useSaveBoardPlanMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const completePlanMutation = useCompleteBoardPlanMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const addSectionMutation = useAddBoardSectionMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const removeSectionMutation = useRemoveBoardSectionMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const attachQuestionMutation = useAttachBoardQuestionMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const removeQuestionMutation = useRemoveBoardQuestionMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
+  const uploadMaterialMutation = useUploadBoardMaterialMutation(
+    resolvedOrgId,
+    boardId,
+    lessonId,
+  );
 
   const surfaceStyle = boardSessionStore((s) => s.surfaceStyle);
   const saveStatus = boardSessionStore((s) => s.saveStatus);
@@ -85,24 +139,14 @@ export function LessonBoardPage() {
   const setSaveStatus = boardSessionStore((s) => s.setSaveStatus);
   const setActiveDrawerTab = boardSessionStore((s) => s.setActiveDrawerTab);
 
-  const [strokes, setStrokes] = useState<BoardCanvasStroke[]>([]);
+  const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
+    createHistory([]),
+  );
   const [objects, setObjects] = useState<WhiteboardObject[]>([]);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const historyRef = useRef<BoardHistoryManager<BoardCanvasStroke[]>>(
-    new BoardHistoryManager([]),
-  );
-  const [historyMeta, setHistoryMeta] = useState({
-    canUndo: false,
-    canRedo: false,
-  });
-  const syncHistoryMeta = useCallback(() => {
-    setHistoryMeta({
-      canUndo: historyRef.current.canUndo,
-      canRedo: historyRef.current.canRedo,
-    });
-  }, []);
+  const strokes = history.present;
   const saveTimerRef = useRef<number | null>(null);
   const hydratedBoardIdRef = useRef<string | null>(null);
 
@@ -112,19 +156,16 @@ export function LessonBoardPage() {
     hydratedBoardIdRef.current = board.id;
 
     const initialStrokes = board.canvasState?.strokes ?? [];
-    const initialObjects = board.canvasState?.objects ?? [];
     const initialSurface =
       (board.canvasState?.surfaceStyle as BoardSurfaceStyle | undefined) ??
       "blank";
 
     initSession(board.id, initialSurface);
-    historyRef.current.reset(initialStrokes);
     queueMicrotask(() => {
-      setStrokes(initialStrokes);
-      setObjects(initialObjects);
-      syncHistoryMeta();
+      setHistory(createHistory(initialStrokes));
+      setObjects([]);
     });
-  }, [board, initSession, syncHistoryMeta]);
+  }, [board, initSession]);
 
   // Join WebSocket rooms & subscribe to remote board updates
   useEffect(() => {
@@ -138,19 +179,17 @@ export function LessonBoardPage() {
 
     const unsubscribe = boardRealtimeService.subscribeCanvas(boardId, {
       onRemoteStroke: (stroke) => {
-        setStrokes((prev) =>
-          prev.some((s) => s.id === stroke.id) ? prev : [...prev, stroke],
+        setHistory((prev) =>
+          prev.present.some((s) => s.id === stroke.id)
+            ? prev
+            : { ...prev, present: [...prev.present, stroke] },
         );
       },
       onRemoteCanvasReplace: (nextStrokes) => {
-        historyRef.current.reset(nextStrokes);
-        setStrokes(nextStrokes);
-        syncHistoryMeta();
+        setHistory(createHistory(nextStrokes));
       },
       onRemoteClear: () => {
-        historyRef.current.reset([]);
-        setStrokes([]);
-        syncHistoryMeta();
+        setHistory(createHistory([]));
       },
       onRemoteSurfaceChange: (style) => {
         setSurfaceStyle(style);
@@ -172,25 +211,19 @@ export function LessonBoardPage() {
       unsubscribe();
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
-  }, [boardId, setSurfaceStyle, syncHistoryMeta]);
+  }, [boardId, setSurfaceStyle]);
 
   const schedulePersist = useCallback(
-    (
-      nextStrokes: BoardCanvasStroke[],
-      nextObjects: WhiteboardObject[],
-      nextSurface: BoardSurfaceStyle,
-    ) => {
+    (nextStrokes: BoardCanvasStroke[], nextSurface: BoardSurfaceStyle) => {
       if (!boardId) return;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       setSaveStatus("saving");
 
       saveTimerRef.current = window.setTimeout(async () => {
         try {
-          await lessonBoardRepository.saveCanvasState(boardId, {
+          await lessonBoardApi.saveCanvasState(boardId, {
             strokes: nextStrokes,
-            objects: nextObjects,
             surfaceStyle: nextSurface,
-            version: 2,
           });
           setSaveStatus("saved");
         } catch {
@@ -213,70 +246,60 @@ export function LessonBoardPage() {
     (stroke: BoardCanvasStroke) => {
       if (!boardId) return;
       const next = [...strokes, stroke];
-      historyRef.current.push(next);
-      setStrokes(next);
-      syncHistoryMeta();
+      setHistory((prev) => pushSnapshot(prev, next));
       emitBoardStroke(boardId, stroke);
-      schedulePersist(next, objects, surfaceStyle);
+      schedulePersist(next, surfaceStyle);
     },
-    [boardId, objects, schedulePersist, strokes, surfaceStyle, syncHistoryMeta],
+    [boardId, schedulePersist, strokes, surfaceStyle],
   );
 
   const handleStrokesReplaced = useCallback(
     (next: BoardCanvasStroke[]) => {
       if (!boardId) return;
-      historyRef.current.push(next);
-      setStrokes(next);
-      syncHistoryMeta();
+      setHistory((prev) => pushSnapshot(prev, next));
       emitBoardCanvasReplace(boardId, next);
-      schedulePersist(next, objects, surfaceStyle);
+      schedulePersist(next, surfaceStyle);
     },
-    [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta],
+    [boardId, schedulePersist, surfaceStyle],
   );
 
   const handleUndo = useCallback(() => {
-    if (!boardId || !historyRef.current.canUndo) return;
-    const prev = historyRef.current.undo();
-    if (!prev) return;
-    setStrokes(prev);
-    syncHistoryMeta();
-    emitBoardCanvasReplace(boardId, prev);
-    schedulePersist(prev, objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
+    if (!boardId || !canUndo(history)) return;
+    const nextStack = undoSnapshot(history);
+    setHistory(nextStack);
+    emitBoardCanvasReplace(boardId, nextStack.present);
+    schedulePersist(nextStack.present, surfaceStyle);
+  }, [boardId, history, schedulePersist, surfaceStyle]);
 
   const handleRedo = useCallback(() => {
-    if (!boardId || !historyRef.current.canRedo) return;
-    const next = historyRef.current.redo();
-    if (!next) return;
-    setStrokes(next);
-    syncHistoryMeta();
-    emitBoardCanvasReplace(boardId, next);
-    schedulePersist(next, objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
+    if (!boardId || !canRedo(history)) return;
+    const nextStack = redoSnapshot(history);
+    setHistory(nextStack);
+    emitBoardCanvasReplace(boardId, nextStack.present);
+    schedulePersist(nextStack.present, surfaceStyle);
+  }, [boardId, history, schedulePersist, surfaceStyle]);
 
   const handleClearCanvas = useCallback(() => {
     if (!boardId) return;
-    historyRef.current.push([]);
-    setStrokes([]);
-    syncHistoryMeta();
+    setHistory((prev) => pushSnapshot(prev, []));
     emitBoardClear(boardId);
-    schedulePersist([], objects, surfaceStyle);
-  }, [boardId, objects, schedulePersist, surfaceStyle, syncHistoryMeta]);
+    schedulePersist([], surfaceStyle);
+  }, [boardId, schedulePersist, surfaceStyle]);
 
   const handleSurfaceStyleChange = useCallback(
     (style: BoardSurfaceStyle) => {
       setSurfaceStyle(style);
       if (boardId) {
         emitBoardSurfaceStyle(boardId, style);
-        schedulePersist(strokes, objects, style);
+        schedulePersist(strokes, style);
       }
     },
-    [boardId, objects, schedulePersist, setSurfaceStyle, strokes],
+    [boardId, schedulePersist, setSurfaceStyle, strokes],
   );
 
   const handleAddStickyNote = (text: string) => {
     if (!boardId) return;
-    const obj: WhiteboardObject = {
+    const obj = {
       id: crypto.randomUUID(),
       type: "sticky",
       x: 120 + objects.length * 24,
@@ -285,19 +308,18 @@ export function LessonBoardPage() {
       height: 140,
       text,
       color: "#fef08a",
-    } as WhiteboardObject;
-    const nextObjects = [...objects, obj];
-    setObjects(nextObjects);
+      authorType: canManageBoard ? "teacher" : "student",
+      authorId: currentUser?.user?.id ?? "",
+      createdAt: new Date().toISOString(),
+    } as unknown as WhiteboardObject;
+    setObjects((prev) => [...prev, obj]);
     emitBoardObjectUpsert(boardId, obj);
-    schedulePersist(strokes, nextObjects, surfaceStyle);
   };
 
   const handleDeleteObject = (objectId: string) => {
     if (!boardId) return;
-    const nextObjects = objects.filter((o) => o.id !== objectId);
-    setObjects(nextObjects);
+    setObjects((prev) => prev.filter((o) => o.id !== objectId));
     emitBoardObjectDelete(boardId, objectId);
-    schedulePersist(strokes, nextObjects, surfaceStyle);
   };
 
   const handleToggleFullscreen = () => {
@@ -319,12 +341,9 @@ export function LessonBoardPage() {
     );
   }
 
-  const lessonTitle =
-    lessonQuery.data?.title ||
-    lessonQuery.data?.topic ||
-    `Lesson Board`;
-
-  const { canUndo, canRedo } = historyMeta;
+  const lessonTitle = lessonQuery.data?.scheduledAt
+    ? `Lesson Board · ${new Date(lessonQuery.data.scheduledAt).toLocaleDateString()}`
+    : "Lesson Board";
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background">
@@ -338,15 +357,8 @@ export function LessonBoardPage() {
         canManageBoard={canManageBoard}
         isFullscreen={isFullscreen}
         activeDrawerTab={activeDrawerTab}
-        onModeChange={(mode) =>
-          switchModeMutation.mutate({ boardId: board.id, mode })
-        }
-        onToggleLock={() =>
-          toggleLockMutation.mutate({
-            boardId: board.id,
-            locked: !board.isLocked,
-          })
-        }
+        onModeChange={(mode) => switchModeMutation.mutate({ mode })}
+        onToggleLock={() => toggleLockMutation.mutate(!board.isLocked)}
         onSelectDrawerTab={setActiveDrawerTab}
         onToggleFullscreen={handleToggleFullscreen}
       />
@@ -358,15 +370,11 @@ export function LessonBoardPage() {
         onSelectSection={setActiveSectionId}
         onAddSection={() =>
           addSectionMutation.mutate({
-            boardId: board.id,
-            type: "note",
-            title: `Section ${(board.sections?.length ?? 0) + 1}`,
-            content: "",
+            type: "text",
+            content: `Section ${(board.sections?.length ?? 0) + 1}`,
           })
         }
-        onRemoveSection={(sectionId) =>
-          removeSectionMutation.mutate({ boardId: board.id, sectionId })
-        }
+        onRemoveSection={(sectionId) => removeSectionMutation.mutate(sectionId)}
       />
 
       <main className="relative flex flex-1 min-h-0 overflow-hidden">
@@ -374,8 +382,8 @@ export function LessonBoardPage() {
           strokes={strokes}
           surfaceStyle={surfaceStyle}
           canEdit={canEditCanvas}
-          canUndo={canUndo}
-          canRedo={canRedo}
+          canUndo={canUndo(history)}
+          canRedo={canRedo(history)}
           onStrokeCommitted={handleStrokeCommitted}
           onStrokesReplaced={handleStrokesReplaced}
           onClearCanvas={handleClearCanvas}
@@ -400,32 +408,22 @@ export function LessonBoardPage() {
             canEdit={canManageBoard}
             isSaving={savePlanMutation.isPending}
             isCompleting={completePlanMutation.isPending}
-            onSavePlan={(input) =>
-              savePlanMutation.mutate({ boardId: board.id, ...input })
-            }
-            onCompletePlan={() => completePlanMutation.mutate(board.id)}
+            onSavePlan={(input) => savePlanMutation.mutate(input)}
+            onCompletePlan={() => completePlanMutation.mutate()}
           />
         }
         classworkContent={
           canManageBoard ? (
             <TeacherClassworkView
               boardId={board.id}
-              organizationId={
-                board.orgId || currentUser?.activeOrganization?.id || ""
-              }
+              organizationId={resolvedOrgId || ""}
               questions={board.questions ?? []}
               isAttaching={attachQuestionMutation.isPending}
               onAttachQuestion={async (input) => {
-                await attachQuestionMutation.mutateAsync({
-                  boardId: board.id,
-                  ...input,
-                });
+                await attachQuestionMutation.mutateAsync(input);
               }}
               onRemoveQuestion={(boardQuestionId) =>
-                removeQuestionMutation.mutate({
-                  boardId: board.id,
-                  boardQuestionId,
-                })
+                removeQuestionMutation.mutate(boardQuestionId)
               }
             />
           ) : (
@@ -443,10 +441,7 @@ export function LessonBoardPage() {
             canManageBoard={canManageBoard}
             isUploading={uploadMaterialMutation.isPending}
             onUploadFile={async (file) => {
-              await uploadMaterialMutation.mutateAsync({
-                boardId: board.id,
-                file,
-              });
+              await uploadMaterialMutation.mutateAsync({ file });
             }}
             onAddStickyNote={handleAddStickyNote}
           />

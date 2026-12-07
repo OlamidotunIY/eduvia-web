@@ -52,7 +52,7 @@ export function BoardSectionTabs({
               onClick={() => onSelectSection(section.id)}
               className="truncate max-w-36 cursor-pointer"
             >
-              {section.title?.trim() || `Section ${idx + 1}`}
+              {section.content?.trim().slice(0, 24) || `Section ${idx + 1}`}
             </button>
             {canManageBoard && onRemoveSection ? (
               <button

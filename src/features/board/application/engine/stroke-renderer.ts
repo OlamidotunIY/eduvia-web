@@ -82,10 +82,22 @@ export function renderSurfaceBackground(
   isDarkTheme: boolean,
 ): void {
   ctx.save();
-  ctx.fillStyle = isDarkTheme ? "#090d16" : "#ffffff";
+  const isBoardBlack = surfaceStyle === "blackboard";
+  const isBoardWhite = surfaceStyle === "whiteboard" || surfaceStyle === "notebook";
+  ctx.fillStyle = isBoardBlack
+    ? "#0b1512"
+    : isBoardWhite
+      ? "#ffffff"
+      : isDarkTheme
+        ? "#090d16"
+        : "#ffffff";
   ctx.fillRect(0, 0, width, height);
 
-  if (surfaceStyle === "blank") {
+  if (
+    surfaceStyle === "blank" ||
+    surfaceStyle === "whiteboard" ||
+    surfaceStyle === "blackboard"
+  ) {
     ctx.restore();
     return;
   }
@@ -99,15 +111,12 @@ export function renderSurfaceBackground(
   const offsetX = ((viewport.panX % step) + step) % step;
   const offsetY = ((viewport.panY % step) + step) % step;
 
-  ctx.strokeStyle = isDarkTheme
+  ctx.strokeStyle = isDarkTheme && !isBoardWhite
     ? "rgba(148, 163, 184, 0.14)"
-    : "rgba(100, 116, 139, 0.16)";
-  ctx.fillStyle = isDarkTheme
-    ? "rgba(148, 163, 184, 0.28)"
-    : "rgba(100, 116, 139, 0.30)";
+    : "rgba(100, 116, 139, 0.18)";
   ctx.lineWidth = 1;
 
-  if (surfaceStyle === "ruled") {
+  if (surfaceStyle === "notebook") {
     ctx.beginPath();
     for (let y = offsetY; y < height; y += step) {
       ctx.moveTo(0, y);
@@ -125,15 +134,6 @@ export function renderSurfaceBackground(
       ctx.lineTo(width, y);
     }
     ctx.stroke();
-  } else if (surfaceStyle === "dot") {
-    const radius = Math.max(1, Math.min(2, viewport.zoom * 1.2));
-    for (let x = offsetX; x < width; x += step) {
-      for (let y = offsetY; y < height; y += step) {
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
   }
 
   ctx.restore();
@@ -209,7 +209,7 @@ export function renderStroke(
     ctx.lineTo(last.x, last.y);
     ctx.stroke();
     drawArrowHead(ctx, first, last, stroke.strokeWidth);
-  } else if (kind === "rectangle") {
+  } else if (kind === "rect") {
     const w = last.x - first.x;
     const h = last.y - first.y;
     if (stroke.fill) {
@@ -219,7 +219,7 @@ export function renderStroke(
       ctx.restore();
     }
     ctx.strokeRect(first.x, first.y, w, h);
-  } else if (kind === "circle") {
+  } else if (kind === "ellipse") {
     const cx = (first.x + last.x) / 2;
     const cy = (first.y + last.y) / 2;
     const rx = Math.abs(last.x - first.x) / 2;

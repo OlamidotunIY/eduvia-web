@@ -15,8 +15,9 @@ interface TeacherClassworkViewProps {
   isAttaching: boolean;
   onAttachQuestion: (input: {
     questionId: string;
-    points?: number;
+    maxMarks: number;
     mode: "classwork" | "assignment";
+    showOptions?: boolean;
   }) => Promise<void> | void;
   onRemoveQuestion: (boardQuestionId: string) => void;
 }
@@ -81,14 +82,14 @@ export function TeacherClassworkView({
                     >
                       {q.mode}
                     </Badge>
-                    {q.points ? (
+                    {q.maxMarks ? (
                       <span className="text-[11px] text-muted-foreground">
-                        {q.points} pts
+                        {q.maxMarks} pts
                       </span>
                     ) : null}
                   </div>
                   <p className="text-xs text-foreground line-clamp-3">
-                    {q.questionText || q.questionId}
+                    {q.question?.stem || q.questionId}
                   </p>
                 </div>
 

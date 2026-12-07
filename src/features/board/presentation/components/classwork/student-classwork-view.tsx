@@ -61,15 +61,15 @@ export function StudentClassworkView({
             <Badge variant="secondary" className="text-[10px] capitalize">
               {q.mode}
             </Badge>
-            {q.points ? (
+            {q.maxMarks ? (
               <span className="text-[11px] text-muted-foreground">
-                {q.points} pts
+                {q.maxMarks} pts
               </span>
             ) : null}
           </div>
 
           <p className="text-xs text-foreground whitespace-pre-wrap">
-            {q.questionText || q.questionId}
+            {q.question?.stem || q.questionId}
           </p>
 
           <div className="flex justify-end">
@@ -95,7 +95,6 @@ export function StudentClassworkView({
           }}
           boardId={boardId}
           question={activeQuestion}
-          readOnly={!canSubmit}
         />
       ) : null}
     </div>

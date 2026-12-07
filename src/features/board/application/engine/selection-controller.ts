@@ -31,8 +31,8 @@ export function hitTestStroke(
   }
 
   if (
-    stroke.kind === "rectangle" ||
-    stroke.kind === "circle" ||
+    stroke.kind === "rect" ||
+    stroke.kind === "ellipse" ||
     stroke.kind === "text"
   ) {
     return true;

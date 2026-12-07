@@ -113,8 +113,8 @@ export function BoardMaterialsPanel({
               key={s.id}
               className="rounded-xl bg-secondary/40 px-3.5 py-2.5 text-xs space-y-1"
             >
-              <p className="font-medium text-foreground">
-                {s.title || s.type}
+              <p className="font-medium text-foreground capitalize">
+                {s.type}
               </p>
               {s.content ? (
                 <p className="text-[11px] text-muted-foreground line-clamp-3">

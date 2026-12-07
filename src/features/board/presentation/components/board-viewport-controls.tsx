@@ -46,9 +46,10 @@ export function BoardViewportControls({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="blank">Blank</SelectItem>
-            <SelectItem value="ruled">Ruled</SelectItem>
+            <SelectItem value="notebook">Notebook</SelectItem>
             <SelectItem value="grid">Grid</SelectItem>
-            <SelectItem value="dot">Dot</SelectItem>
+            <SelectItem value="whiteboard">Whiteboard</SelectItem>
+            <SelectItem value="blackboard">Blackboard</SelectItem>
           </SelectContent>
         </Select>
       ) : null}

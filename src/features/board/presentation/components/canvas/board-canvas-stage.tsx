@@ -297,16 +297,19 @@ export function BoardCanvasStage({
       BOARD_INK_PALETTE.indexOf(inkColor as (typeof BOARD_INK_PALETTE)[number]),
     );
     const kind =
-      effectiveTool === "line" ||
-      effectiveTool === "arrow" ||
-      effectiveTool === "rectangle" ||
-      effectiveTool === "circle"
-        ? effectiveTool
-        : "freehand";
+      effectiveTool === "line"
+        ? "line"
+        : effectiveTool === "arrow"
+          ? "arrow"
+          : effectiveTool === "rectangle"
+            ? "rect"
+            : effectiveTool === "circle"
+              ? "ellipse"
+              : "freehand";
 
     activeStrokeRef.current = {
       id: crypto.randomUUID(),
-      points: [{ x: worldPt.x, y: worldPt.y, pressure: e.pressure || 0.5 }],
+      points: [{ x: worldPt.x, y: worldPt.y }],
       colorIndex,
       color: inkColor,
       strokeWidth,
@@ -361,7 +364,7 @@ export function BoardCanvasStage({
     if (!active) return;
 
     if (active.kind === "freehand") {
-      active.points.push({ x: worldPt.x, y: worldPt.y, pressure: e.pressure || 0.5 });
+      active.points.push({ x: worldPt.x, y: worldPt.y });
     } else {
       active.points = [active.points[0], { x: worldPt.x, y: worldPt.y }];
     }
