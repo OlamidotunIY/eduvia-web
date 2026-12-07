@@ -1,8 +1,10 @@
+import { useEffect, useRef, useState } from "react";
+import { LiveAudioVisualizer } from "react-audio-visualize";
 import { cn } from "cn";
 
 interface VoiceVisualizerProps {
-  /** Normalized 0..1 audio RMS samples scrolling left-to-right. */
-  bars: readonly number[];
+  /** Active MediaRecorder instance being visualized in real time. */
+  mediaRecorder: MediaRecorder | null;
   /** Elapsed recording time in whole seconds. */
   elapsedSeconds?: number;
   /** True after recording stops while audio is being transcribed. */
@@ -17,15 +19,31 @@ function formatDuration(totalSeconds: number): string {
 }
 
 /**
- * Full-width live audio waveform visualization rendered inside the composer
- * input area during voice recording and transcription.
+ * Full-width real Canvas audio visualizer powered by `react-audio-visualize`,
+ * rendered inside the composer input area during voice recording and transcription.
  */
 export function VoiceVisualizer({
-  bars,
+  mediaRecorder,
   elapsedSeconds = 0,
   isTranscribing = false,
   className,
 }: VoiceVisualizerProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canvasWidth, setCanvasWidth] = useState(480);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.max(120, Math.floor(el.getBoundingClientRect().width));
+      setCanvasWidth(next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
       role="status"
@@ -55,31 +73,30 @@ export function VoiceVisualizer({
         </span>
       </div>
 
-      {isTranscribing ? (
-        <div className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
-          <span className="animate-pulse">Transcribing and refining…</span>
-        </div>
-      ) : (
-        <div
-          aria-hidden="true"
-          className="flex h-8 flex-1 items-center justify-between gap-[3px] overflow-hidden"
-        >
-          {bars.map((level, index) => {
-            const clamped = Math.max(0.08, Math.min(1, level));
-            const heightPx = Math.round(4 + clamped * 26);
-            return (
-              <span
-                key={index}
-                className="w-[3px] shrink-0 rounded-full bg-primary transition-[height,opacity] duration-75 ease-out"
-                style={{
-                  height: `${heightPx}px`,
-                  opacity: Number((0.3 + clamped * 0.7).toFixed(2)),
-                }}
-              />
-            );
-          })}
-        </div>
-      )}
+      <div
+        ref={trackRef}
+        className="flex h-10 min-w-0 flex-1 items-center overflow-hidden"
+      >
+        {isTranscribing ? (
+          <span className="text-sm text-muted-foreground animate-pulse">
+            Transcribing and refining…
+          </span>
+        ) : mediaRecorder ? (
+          <LiveAudioVisualizer
+            mediaRecorder={mediaRecorder}
+            width={canvasWidth}
+            height={40}
+            barWidth={3}
+            gap={3}
+            barColor="#10b981"
+            backgroundColor="transparent"
+            fftSize={512}
+            minDecibels={-75}
+            maxDecibels={-15}
+            smoothingTimeConstant={0.65}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

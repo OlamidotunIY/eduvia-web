@@ -19,7 +19,6 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupTextarea,
 } from "@/shared/ui/input-group";
 import {
   Tooltip,
@@ -81,7 +80,7 @@ export function CommandCenterComposer({
     isDictating: isVoiceActive,
     isTranscribing,
     recordingSeconds,
-    waveformBars,
+    mediaRecorder,
     startDictation,
     stopDictation,
   } = useVoiceDictation();
@@ -125,13 +124,11 @@ export function CommandCenterComposer({
   }, [onHeightChange]);
 
   const resizeTextarea = () => {
-    if (!textareaRef.current) return;
-    textareaRef.current.style.height = "auto";
-    const nextHeight = Math.min(
-      textareaRef.current.scrollHeight,
-      COMPOSER_MAX_HEIGHT_PX,
-    );
-    textareaRef.current.style.height = `${nextHeight}px`;
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT_PX);
+    el.style.height = `${nextHeight}px`;
   };
 
   useEffect(() => {
@@ -230,13 +227,14 @@ export function CommandCenterComposer({
                 {(field) =>
                   isVoiceLocked ? (
                     <VoiceVisualizer
-                      bars={waveformBars}
+                      mediaRecorder={mediaRecorder}
                       elapsedSeconds={recordingSeconds}
                       isTranscribing={isTranscribing}
                     />
                   ) : (
-                    <InputGroupTextarea
+                    <textarea
                       ref={textareaRef}
+                      data-slot="input-group-control"
                       rows={1}
                       name={field.name}
                       value={field.state.value}
@@ -248,7 +246,8 @@ export function CommandCenterComposer({
                       onKeyDown={handleKeyDown}
                       aria-label="Prompt or instruction for Eduvia AI"
                       placeholder="Ask or instruct Eduvia AI..."
-                      className="max-h-105 px-4 pt-3 pb-1.5 text-sm leading-6"
+                      style={{ maxHeight: COMPOSER_MAX_HEIGHT_PX }}
+                      className="flex-none w-full resize-none overflow-y-auto border-0 bg-transparent px-4 pt-3 pb-1.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground outline-none shadow-none"
                     />
                   )
                 }
