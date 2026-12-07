@@ -84,10 +84,12 @@ export function CommandCenterComposer({
 
   const {
     isDictating: isVoiceActive,
+    isTranscribing,
     audioLevels,
     startDictation,
     stopDictation,
   } = useVoiceDictation();
+  const isVoiceLocked = isVoiceActive || isTranscribing;
 
   const form = useForm({
     defaultValues: { prompt: "" },
@@ -144,10 +146,10 @@ export function CommandCenterComposer({
   }, [form, prefillPrompt]);
 
   useEffect(() => {
-    if (!isVoiceActive) {
+    if (!isVoiceLocked) {
       window.requestAnimationFrame(resizeTextarea);
     }
-  }, [isVoiceActive]);
+  }, [isVoiceLocked]);
 
   const handleAttachFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
@@ -236,20 +238,23 @@ export function CommandCenterComposer({
 
               <form.Field name="prompt">
                 {(field) =>
-                  isVoiceActive ? (
+                  isVoiceLocked ? (
                     <div
                       ref={dictationDisplayRef}
                       aria-live="polite"
-                      aria-label="Live voice dictation"
+                      aria-label={
+                        isTranscribing
+                          ? "Transcribing voice input"
+                          : "Listening for voice dictation"
+                      }
                       className="min-h-[40px] max-h-[420px] w-full overflow-y-auto px-4 pt-3 pb-1.5 text-sm leading-6 text-foreground whitespace-pre-wrap select-none cursor-default"
                     >
                       {field.state.value ? (
-                        <span>{field.state.value}</span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          Listening…
-                        </span>
-                      )}
+                        <span>{field.state.value} </span>
+                      ) : null}
+                      <span className="text-muted-foreground">
+                        {isTranscribing ? "Transcribing…" : "Listening…"}
+                      </span>
                       <span
                         aria-hidden="true"
                         className="ml-0.5 inline-block h-4 w-[2px] align-middle bg-primary animate-pulse"
@@ -301,12 +306,15 @@ export function CommandCenterComposer({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          disabled={isTranscribing}
                           onClick={() => void handleToggleVoice()}
                           aria-pressed={isVoiceActive}
                           aria-label={
-                            isVoiceActive
-                              ? "Stop voice dictation"
-                              : "Start voice dictation"
+                            isTranscribing
+                              ? "Transcribing voice"
+                              : isVoiceActive
+                                ? "Stop voice dictation"
+                                : "Start voice dictation"
                           }
                           className={cn(
                             "size-9 rounded-full",
@@ -356,7 +364,7 @@ export function CommandCenterComposer({
                           type="submit"
                           variant="default"
                           size="icon-sm"
-                          disabled={isVoiceActive || prompt.trim().length === 0}
+                          disabled={isVoiceLocked || prompt.trim().length === 0}
                           aria-label="Send message"
                           className="size-9 rounded-full"
                         >
