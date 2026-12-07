@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiClient, getApiErrorMessage } from '@/shared/api';
+import { apiClient } from '@/shared/api';
+
+function extractErrorMessage(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const maybeResp = (err as { response?: { data?: { message?: unknown } } })
+      .response;
+    const msg = maybeResp?.data?.message;
+    if (typeof msg === 'string' && msg.trim()) return msg;
+    if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0];
+  }
+  if (err instanceof Error && err.message.trim()) return err.message;
+  return 'Voice transcription failed. Please try again.';
+}
 
 interface StartDictationOptions {
   orgId: string;
@@ -172,10 +184,7 @@ export function useVoiceDictation() {
                 onTranscriptUpdate(cleaned, true);
               }
             } catch (err) {
-              onError?.(
-                getApiErrorMessage(err) ||
-                  'Voice transcription failed. Please try again.',
-              );
+              onError?.(extractErrorMessage(err));
             } finally {
               cleanup();
             }
