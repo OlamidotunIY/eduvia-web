@@ -145,11 +145,11 @@ export function useCommandCenterSession() {
     [selectedThreadId, threads],
   );
 
-  const contextUsage = useMemo<ComposerContextUsage>(() => {
+  const contextUsage = useMemo<ComposerContextUsage | null>(() => {
     const messages = activeThread?.messages ?? [];
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const u = messages[i]?.usage;
-      if (u) {
+      if (u && typeof u.contextLimit === "number" && u.contextLimit > 0) {
         const input = u.inputTokens ?? 0;
         const output = u.outputTokens ?? 0;
         const reasoning = u.reasoningTokens ?? 0;
@@ -158,17 +158,11 @@ export function useCommandCenterSession() {
           output,
           reasoning,
           used: u.totalTokens ?? input + output + reasoning,
-          limit: u.contextLimit ?? 128_000,
+          limit: u.contextLimit,
         };
       }
     }
-    return {
-      input: 0,
-      output: 0,
-      reasoning: 0,
-      used: 0,
-      limit: 128_000,
-    };
+    return null;
   }, [activeThread?.messages]);
 
   const loadThreadDetail = useCallback(

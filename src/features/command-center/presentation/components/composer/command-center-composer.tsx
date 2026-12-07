@@ -46,7 +46,7 @@ interface CommandCenterComposerProps {
   uiContext: UiContextSnapshotDto;
   effort: AiEffortLevel;
   selectedContexts: ContextAttachment[];
-  contextUsage: ComposerContextUsage;
+  contextUsage: ComposerContextUsage | null;
   isGenerating?: boolean;
   prefillPrompt?: { id: number; text: string } | null;
   onEffortChange: (effort: AiEffortLevel) => void;

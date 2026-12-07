@@ -31,10 +31,18 @@ export function TokenUsagePopover({
 
   if (!orgId) return null;
 
-  const planLabel = activePlan?.name ?? quota?.planTier;
-  const tierLabel = activePlan?.maxAiModelTier ?? quota?.maxAiModelTier;
+  const planLabel = quota?.planTier ?? activePlan?.name;
+  const tierLabel = quota?.maxAiModelTier ?? activePlan?.maxAiModelTier;
   const statusLabel = activePlan?.status;
   const remaining = quota?.tokensRemaining;
+  const totalBudget =
+    quota !== undefined
+      ? Math.max(0, quota.monthlyLimit + quota.purchasedBalance)
+      : 0;
+  const isQuotaLow =
+    quota !== undefined &&
+    (quota.tokensRemaining <= 0 ||
+      (totalBudget > 0 && quota.tokensRemaining / totalBudget <= 0.2));
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -98,33 +106,33 @@ export function TokenUsagePopover({
           onRetry={() => void refetch()}
         />
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            className="gap-1"
-            onClick={() => {
-              setOpen(false);
-              aiDrawerStore.getState().close();
-              useSettingsDialog.getState().openSettings("ai-tokens");
-            }}
-          >
-            <Zap className="size-3" /> Buy Tokens
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            className="gap-1"
-            onClick={() => {
-              setOpen(false);
-              aiDrawerStore.getState().close();
-              useTeacherPlansDialog.getState().open();
-            }}
-          >
-            <Sparkles className="size-3" /> Upgrade
-          </Button>
-        </div>
+        {isQuotaLow ? (
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 gap-1.5 text-xs font-medium"
+              onClick={() => {
+                setOpen(false);
+                aiDrawerStore.getState().close();
+                useSettingsDialog.getState().openSettings("ai-tokens");
+              }}
+            >
+              <Zap className="size-3.5" /> Buy Tokens
+            </Button>
+            <Button
+              type="button"
+              className="h-9 gap-1.5 text-xs font-medium"
+              onClick={() => {
+                setOpen(false);
+                aiDrawerStore.getState().close();
+                useTeacherPlansDialog.getState().open();
+              }}
+            >
+              <Sparkles className="size-3.5" /> Upgrade
+            </Button>
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

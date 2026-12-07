@@ -8,7 +8,7 @@ import {
 import { Progress } from "@/shared/ui/progress";
 
 interface ComposerContextMeterProps {
-  usage: ComposerContextUsage;
+  usage: ComposerContextUsage | null;
 }
 
 function formatTokenCount(count: number): string {
@@ -21,7 +21,9 @@ function formatTokenCount(count: number): string {
 
 /** Context window progress indicator with token breakdown hover card. */
 export function ComposerContextMeter({ usage }: ComposerContextMeterProps) {
-  const safeLimit = Math.max(usage.limit || 128_000, 1);
+  if (!usage || usage.limit <= 0) return null;
+
+  const safeLimit = usage.limit;
   const percent = Math.min(100, Math.round((usage.used / safeLimit) * 100));
 
   return (
