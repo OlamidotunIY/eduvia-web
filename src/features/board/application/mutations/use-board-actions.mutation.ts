@@ -1,11 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { BoardMode, BoardSectionType } from "@/shared/domain";
+import { sessionStore } from "@/shared/store";
 import { lessonBoardApi, lessonBoardRepository } from "../../infrastructure";
 import {
   boardByLessonQueryKey,
   boardQuestionResponsesQueryKey,
   myBoardResponseQueryKey,
 } from "../queries/use-board.query";
+
+function useActiveOrganizationId(): string | undefined {
+  return sessionStore((s) => s.currentUser?.activeOrganization?.id);
+}
 
 function useInvalidateBoard(lessonId: string | undefined) {
   const queryClient = useQueryClient();
@@ -18,10 +23,10 @@ function useInvalidateBoard(lessonId: string | undefined) {
 }
 
 export function useSaveBoardPlanMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (input: {
@@ -35,10 +40,10 @@ export function useSaveBoardPlanMutation(
 }
 
 export function useCompleteBoardPlanMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: () => lessonBoardApi.completePlan(organizationId!, boardId!),
@@ -47,10 +52,10 @@ export function useCompleteBoardPlanMutation(
 }
 
 export function useSwitchBoardModeMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (input: { mode: BoardMode; lessonStatus?: string }) =>
@@ -60,10 +65,10 @@ export function useSwitchBoardModeMutation(
 }
 
 export function useToggleBoardLockMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (lock: boolean) =>
@@ -75,10 +80,10 @@ export function useToggleBoardLockMutation(
 }
 
 export function useImportBoardContentMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (sourceBoardId: string) =>
@@ -88,10 +93,10 @@ export function useImportBoardContentMutation(
 }
 
 export function useAddBoardSectionMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (input: {
@@ -105,10 +110,10 @@ export function useAddBoardSectionMutation(
 }
 
 export function useUpdateBoardSectionMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (input: { sectionId: string; content: string }) =>
@@ -123,10 +128,10 @@ export function useUpdateBoardSectionMutation(
 }
 
 export function useRemoveBoardSectionMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (sectionId: string) =>
@@ -136,10 +141,10 @@ export function useRemoveBoardSectionMutation(
 }
 
 export function useUploadBoardMaterialMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: async (input: { file: File; isTeacherOnly?: boolean }) => {
@@ -147,7 +152,8 @@ export function useUploadBoardMaterialMutation(
         boardId!,
         input.file,
       );
-      const isImage = input.file.type.startsWith("image/") ||
+      const isImage =
+        input.file.type.startsWith("image/") ||
         /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(input.file.name);
       return lessonBoardApi.addSection(organizationId!, boardId!, {
         type: isImage ? "image" : "text",
@@ -160,10 +166,10 @@ export function useUploadBoardMaterialMutation(
 }
 
 export function useAttachBoardQuestionMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (input: {
@@ -178,10 +184,10 @@ export function useAttachBoardQuestionMutation(
 }
 
 export function useRemoveBoardQuestionMutation(
-  organizationId: string | undefined,
   boardId: string | undefined,
   lessonId: string | undefined,
 ) {
+  const organizationId = useActiveOrganizationId();
   const invalidate = useInvalidateBoard(lessonId);
   return useMutation({
     mutationFn: (boardQuestionId: string) =>

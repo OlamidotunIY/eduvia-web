@@ -19,8 +19,7 @@ import type {
 } from "@/shared/domain";
 import { sessionStore } from "@/shared/store";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { useLessonQuery } from "@/features/classroom/application";
-import { BoardPlanDrawerContent } from "@/features/classroom/presentation/components/board-plan-panel";
+import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import {
   boardRealtimeService,
   boardSessionStore,
@@ -72,9 +71,6 @@ export function LessonBoardPage() {
   const boardQuery = useBoardByLessonQuery(lessonId);
   const board = boardQuery.data;
   const boardId = board?.id;
-  const resolvedOrgId = board?.orgId || orgId;
-
-  const lessonQuery = useLessonQuery(resolvedOrgId, lessonId);
 
   useScopedWsConnection(boardWsConnection, "/board", Boolean(boardId));
   useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
@@ -85,48 +81,21 @@ export function LessonBoardPage() {
     () => false,
   );
 
-  const switchModeMutation = useSwitchBoardModeMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
-  const toggleLockMutation = useToggleBoardLockMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
-  const savePlanMutation = useSaveBoardPlanMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
-  const completePlanMutation = useCompleteBoardPlanMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
-  const addSectionMutation = useAddBoardSectionMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
-  const removeSectionMutation = useRemoveBoardSectionMutation(
-    resolvedOrgId,
-    boardId,
-    lessonId,
-  );
+  const switchModeMutation = useSwitchBoardModeMutation(boardId, lessonId);
+  const toggleLockMutation = useToggleBoardLockMutation(boardId, lessonId);
+  const savePlanMutation = useSaveBoardPlanMutation(boardId, lessonId);
+  const completePlanMutation = useCompleteBoardPlanMutation(boardId, lessonId);
+  const addSectionMutation = useAddBoardSectionMutation(boardId, lessonId);
+  const removeSectionMutation = useRemoveBoardSectionMutation(boardId, lessonId);
   const attachQuestionMutation = useAttachBoardQuestionMutation(
-    resolvedOrgId,
     boardId,
     lessonId,
   );
   const removeQuestionMutation = useRemoveBoardQuestionMutation(
-    resolvedOrgId,
     boardId,
     lessonId,
   );
   const uploadMaterialMutation = useUploadBoardMaterialMutation(
-    resolvedOrgId,
     boardId,
     lessonId,
   );
@@ -341,9 +310,7 @@ export function LessonBoardPage() {
     );
   }
 
-  const lessonTitle = lessonQuery.data?.scheduledAt
-    ? `Lesson Board · ${new Date(lessonQuery.data.scheduledAt).toLocaleDateString()}`
-    : "Lesson Board";
+  const lessonTitle = "Lesson Board";
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background">
@@ -416,7 +383,7 @@ export function LessonBoardPage() {
           canManageBoard ? (
             <TeacherClassworkView
               boardId={board.id}
-              organizationId={resolvedOrgId || ""}
+              organizationId={orgId || ""}
               questions={board.questions ?? []}
               isAttaching={attachQuestionMutation.isPending}
               onAttachQuestion={async (input) => {

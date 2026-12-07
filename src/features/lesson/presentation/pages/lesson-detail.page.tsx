@@ -1,10 +1,9 @@
 import { AlertTriangle, ArrowLeft, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { joinLessonRoom, useBoardByLessonQuery } from "@/features/board";
 import {
-  joinLessonRoom,
   useAssignCoverTeacherMutation,
-  useBoardByLessonQuery,
   useCancelLessonMutation,
   useClassroomDetailQuery,
   useClassroomStudentsQuery,

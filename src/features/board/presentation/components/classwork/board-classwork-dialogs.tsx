@@ -53,7 +53,7 @@ import {
   useMarkBoardResponseMutation,
   useMyBoardResponseQuery,
   useSubmitBoardResponseMutation,
-} from "../../application";
+} from "../../../application";
 
 export function AttachQuestionBankDialog({
   open,

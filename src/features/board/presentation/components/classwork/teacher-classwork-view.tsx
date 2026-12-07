@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   AttachQuestionBankDialog,
   TeacherResponsesSheet,
-} from "@/features/classroom/presentation/components/board-classwork-panel";
+} from "./board-classwork-dialogs";
 import type { BoardQuestion } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";

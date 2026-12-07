@@ -1,6 +1,6 @@
 import { ClipboardCheck, PenLine } from "lucide-react";
 import { useState } from "react";
-import { StudentAnswerDialog } from "@/features/classroom/presentation/components/board-classwork-panel";
+import { StudentAnswerDialog } from "./board-classwork-dialogs";
 import type { BoardMode, BoardQuestion } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";

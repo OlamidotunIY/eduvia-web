@@ -1,4 +1,2 @@
-export {
-  lessonBoardApi,
-  lessonBoardRepository,
-} from "@/features/classroom/infrastructure";
+export * from "./rest/lesson-board.api";
+export * from "./repository/lesson-board.repository";
