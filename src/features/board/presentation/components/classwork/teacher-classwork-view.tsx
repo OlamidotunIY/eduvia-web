@@ -124,7 +124,7 @@ export function TeacherClassworkView({
         open={attachOpen}
         onOpenChange={setAttachOpen}
         organizationId={organizationId}
-        attachedQuestionIds={questions.map((q) => q.questionId)}
+        attachedQuestionIds={new Set(questions.map((q) => q.questionId))}
         isSubmitting={isAttaching}
         onAttach={async (payload) => {
           await onAttachQuestion(payload);

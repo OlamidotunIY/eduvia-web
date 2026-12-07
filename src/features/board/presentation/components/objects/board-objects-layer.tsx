@@ -47,20 +47,17 @@ export function BoardObjectsLayer({
               </Button>
             ) : null}
 
-            {obj.type === "sticky" && "text" in obj ? (
+            {obj.type === "text" ? (
               <p className="whitespace-pre-wrap text-xs text-foreground">
-                {String(obj.text ?? "")}
+                {obj.content}
               </p>
-            ) : obj.type === "image" && "url" in obj ? (
-              <img
-                src={String(obj.url ?? "")}
-                alt="Board visual"
-                className="w-full rounded-lg object-contain"
-                draggable={false}
-              />
+            ) : obj.type === "math_expression" ? (
+              <code className="block font-mono text-xs text-foreground">
+                {obj.latex}
+              </code>
             ) : (
               <div className="text-xs text-muted-foreground capitalize">
-                {obj.type} object
+                {obj.type.replace("_", " ")}
               </div>
             )}
           </div>

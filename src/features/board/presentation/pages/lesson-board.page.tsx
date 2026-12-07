@@ -80,8 +80,8 @@ export function LessonBoardPage() {
   useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
 
   const isBoardWsConnected = useSyncExternalStore(
-    (cb) => boardWsConnection.subscribeConnectionChange(cb),
-    () => boardWsConnection.isConnected,
+    boardWsConnection.subscribeStatus,
+    boardWsConnection.isConnected,
     () => false,
   );
 
@@ -301,12 +301,12 @@ export function LessonBoardPage() {
     if (!boardId) return;
     const obj = {
       id: crypto.randomUUID(),
-      type: "sticky",
+      type: "text",
       x: 120 + objects.length * 24,
       y: 120 + objects.length * 24,
       width: 220,
       height: 140,
-      text,
+      content: text,
       color: "#fef08a",
       authorType: canManageBoard ? "teacher" : "student",
       authorId: currentUser?.user?.id ?? "",
