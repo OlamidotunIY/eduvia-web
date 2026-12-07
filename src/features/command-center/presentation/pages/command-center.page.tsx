@@ -25,6 +25,7 @@ import {
 export function CommandCenterPage() {
   const session = useCommandCenterSession();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(124);
   const [prefillPrompt, setPrefillPrompt] = useState<{
     id: number;
     text: string;
@@ -93,6 +94,7 @@ export function CommandCenterPage() {
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <CommandCenterThreadView
           thread={session.activeThread}
+          composerHeight={composerHeight}
           isLoadingThread={Boolean(
             session.selectedThreadId &&
               session.isLoadingThread &&
@@ -133,6 +135,7 @@ export function CommandCenterPage() {
           }
           onStop={session.handleStopGeneration}
           onNoticeError={session.setNoticeBanner}
+          onHeightChange={setComposerHeight}
         />
       </div>
 

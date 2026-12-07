@@ -54,7 +54,10 @@ interface CommandCenterComposerProps {
   onSend: (text: string, attachments?: AiAttachmentDto[]) => void;
   onStop?: () => void;
   onNoticeError: (message: string | null) => void;
+  onHeightChange?: (height: number) => void;
 }
+
+const COMPOSER_MAX_HEIGHT_PX = 420;
 
 /** Command Center prompt composer built on shadcn InputGroup primitives. */
 export function CommandCenterComposer({
@@ -70,9 +73,12 @@ export function CommandCenterComposer({
   onSend,
   onStop,
   onNoticeError,
+  onHeightChange,
 }: CommandCenterComposerProps) {
   const [files, setFiles] = useState<ComposerFileAttachment[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictationDisplayRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const draftBeforeDictationRef = useRef("");
 
@@ -109,20 +115,39 @@ export function CommandCenterComposer({
   });
 
   useEffect(() => {
-    if (!prefillPrompt) return;
-    form.setFieldValue("prompt", prefillPrompt.text);
-    textareaRef.current?.focus();
-  }, [form, prefillPrompt]);
+    const el = containerRef.current;
+    if (!el || !onHeightChange) return;
+    const report = () => {
+      onHeightChange(Math.ceil(el.getBoundingClientRect().height));
+    };
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [onHeightChange]);
 
   const resizeTextarea = () => {
     if (!textareaRef.current) return;
     textareaRef.current.style.height = "auto";
-    const nextHeight = Math.max(116, Math.min(textareaRef.current.scrollHeight, 280));
+    const nextHeight = Math.min(
+      textareaRef.current.scrollHeight,
+      COMPOSER_MAX_HEIGHT_PX,
+    );
     textareaRef.current.style.height = `${nextHeight}px`;
-    if (isVoiceActive) {
-      textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-    }
   };
+
+  useEffect(() => {
+    if (!prefillPrompt) return;
+    form.setFieldValue("prompt", prefillPrompt.text);
+    textareaRef.current?.focus();
+    window.requestAnimationFrame(resizeTextarea);
+  }, [form, prefillPrompt]);
+
+  useEffect(() => {
+    if (!isVoiceActive) {
+      window.requestAnimationFrame(resizeTextarea);
+    }
+  }, [isVoiceActive]);
 
   const handleAttachFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
@@ -159,7 +184,13 @@ export function CommandCenterComposer({
           "prompt",
           prefix ? `${prefix} ${cleanTranscript}` : cleanTranscript,
         );
-        window.requestAnimationFrame(resizeTextarea);
+        window.requestAnimationFrame(() => {
+          if (dictationDisplayRef.current) {
+            dictationDisplayRef.current.scrollTop =
+              dictationDisplayRef.current.scrollHeight;
+          }
+          resizeTextarea();
+        });
       },
       onError: (msg) => onNoticeError(msg),
     });
@@ -174,7 +205,10 @@ export function CommandCenterComposer({
 
   return (
     <TooltipProvider delay={250}>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/85 to-transparent px-4 sm:px-6 md:px-8 pt-6 pb-3">
+      <div
+        ref={containerRef}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/85 to-transparent px-4 sm:px-6 md:px-8 pt-6 pb-3"
+      >
         <div className="pointer-events-auto mx-auto max-w-3xl lg:max-w-4xl xl:max-w-5xl">
           <form
             onSubmit={(e) => {
@@ -204,9 +238,10 @@ export function CommandCenterComposer({
                 {(field) =>
                   isVoiceActive ? (
                     <div
+                      ref={dictationDisplayRef}
                       aria-live="polite"
                       aria-label="Live voice dictation"
-                      className="min-h-[116px] max-h-[280px] w-full overflow-y-auto px-4 pt-3.5 pb-2 text-sm leading-6 text-foreground whitespace-pre-wrap select-none cursor-default"
+                      className="min-h-[40px] max-h-[420px] w-full overflow-y-auto px-4 pt-3 pb-1.5 text-sm leading-6 text-foreground whitespace-pre-wrap select-none cursor-default"
                     >
                       {field.state.value ? (
                         <span>{field.state.value}</span>
@@ -223,7 +258,7 @@ export function CommandCenterComposer({
                   ) : (
                     <InputGroupTextarea
                       ref={textareaRef}
-                      rows={4}
+                      rows={1}
                       name={field.name}
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -234,7 +269,7 @@ export function CommandCenterComposer({
                       onKeyDown={handleKeyDown}
                       aria-label="Prompt or instruction for Eduvia AI"
                       placeholder="Ask or instruct Eduvia AI..."
-                      className="min-h-[116px] max-h-[280px] px-4 pt-3.5 pb-2 text-sm leading-6"
+                      className="min-h-[40px] max-h-[420px] px-4 pt-3 pb-1.5 text-sm leading-6"
                     />
                   )
                 }

@@ -10,6 +10,7 @@ import { ThreadLoadingSkeleton } from "./thread-loading-skeleton";
 
 interface CommandCenterThreadProps {
   thread: AiConversation | null;
+  composerHeight?: number;
   isLoadingThread?: boolean;
   quickPrompts: QuickCommandPrompt[];
   onNewSession: () => void;
@@ -27,6 +28,7 @@ interface CommandCenterThreadProps {
 
 export function CommandCenterThreadView({
   thread,
+  composerHeight = 124,
   isLoadingThread = false,
   quickPrompts,
   onNewSession,
@@ -72,7 +74,10 @@ export function CommandCenterThreadView({
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-8 py-5 sm:py-6 scrollbar-thin"
       >
-        <div className="mx-auto max-w-3xl lg:max-w-4xl xl:max-w-5xl space-y-6 pb-28">
+        <div
+          className="mx-auto max-w-3xl lg:max-w-4xl xl:max-w-5xl space-y-6"
+          style={{ paddingBottom: composerHeight + 24 }}
+        >
           {isLoadingThread ? (
             <ThreadLoadingSkeleton />
           ) : !thread || thread.messages.length === 0 ? (
@@ -105,9 +110,10 @@ export function CommandCenterThreadView({
           type="button"
           onClick={scrollToBottom}
           aria-label="Scroll to latest message"
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 flex size-7 items-center justify-center rounded-full border border-border/80 bg-background/95 hover:bg-muted text-muted-foreground hover:text-foreground shadow-md transition-all cursor-pointer backdrop-blur-xs z-10 animate-in fade-in-50 zoom-in-95"
+          style={{ bottom: composerHeight + 12 }}
+          className="absolute left-1/2 -translate-x-1/2 flex size-8 items-center justify-center rounded-full border border-border/80 bg-background/95 hover:bg-muted text-muted-foreground hover:text-foreground shadow-md transition-all cursor-pointer backdrop-blur-xs z-30 animate-in fade-in-50 zoom-in-95"
         >
-          <ArrowDown className="size-3" />
+          <ArrowDown className="size-4" />
         </button>
       )}
     </div>
