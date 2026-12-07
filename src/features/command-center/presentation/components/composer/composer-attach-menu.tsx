@@ -33,13 +33,13 @@ export function ComposerAttachMenu({
           <InputGroupButton
             type="button"
             variant="ghost"
-            size="icon-xs"
-            className="rounded-full"
+            size="icon-sm"
+            className="size-9 rounded-full"
             aria-label="Add file or context"
           />
         }
       >
-        <PlusIcon className="size-4" />
+        <PlusIcon className="size-5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-48">
         <DropdownMenuItem onClick={onPickFiles} className="gap-2">

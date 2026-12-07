@@ -17,11 +17,10 @@ interface StartDictationOptions {
   onError?: (message: string) => void;
 }
 
-const CHUNK_TIMESLICE_MS = 450;
+const CHUNK_TIMESLICE_MS = 900;
 const SEGMENT_ROTATION_MS = 22000;
-const IDLE_AUDIO_LEVELS: [number, number, number, number] = [
-  0.2, 0.26, 0.22, 0.18,
-];
+const IDLE_AUDIO_LEVELS: [number, number, number] = [0.12, 0.12, 0.12];
+const NOISE_FLOOR_RMS = 0.018;
 
 type WebkitWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
@@ -40,9 +39,9 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 export function useVoiceDictation() {
   const [isDictating, setIsDictating] = useState(false);
-  const [audioLevels, setAudioLevels] = useState<
-    [number, number, number, number]
-  >(IDLE_AUDIO_LEVELS);
+  const [audioLevels, setAudioLevels] = useState<[number, number, number]>(
+    IDLE_AUDIO_LEVELS,
+  );
 
   const sessionIdRef = useRef<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -51,9 +50,11 @@ export function useVoiceDictation() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const meterFrameRef = useRef<number | null>(null);
-  const smoothedLevelsRef = useRef<[number, number, number, number]>([
+  const smoothedLevelsRef = useRef<[number, number, number]>([
     ...IDLE_AUDIO_LEVELS,
   ]);
+  const lockedWordsRef = useRef<string[]>([]);
+  const prevWordsRef = useRef<string[]>([]);
   const emitChainRef = useRef<Promise<void>>(Promise.resolve());
   const releaseSocketRef = useRef<(() => void) | null>(null);
   const unsubUpdateRef = useRef<(() => void) | null>(null);
@@ -104,8 +105,8 @@ export function useVoiceDictation() {
           void ctx.resume().catch(() => undefined);
         }
         const analyser = ctx.createAnalyser();
-        analyser.fftSize = 64;
-        analyser.smoothingTimeConstant = 0.8;
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.65;
 
         const source = ctx.createMediaStreamSource(stream);
         source.connect(analyser);
@@ -114,36 +115,40 @@ export function useVoiceDictation() {
         analyserRef.current = analyser;
         sourceNodeRef.current = source;
 
-        const data = new Uint8Array(analyser.frequencyBinCount);
+        const timeData = new Uint8Array(analyser.fftSize);
         let lastUpdateMs = 0;
 
         const tick = (nowMs: number) => {
           if (!analyserRef.current) return;
           meterFrameRef.current = window.requestAnimationFrame(tick);
-          if (nowMs - lastUpdateMs < 48) return;
+          if (nowMs - lastUpdateMs < 40) return;
           lastUpdateMs = nowMs;
 
-          analyserRef.current.getByteFrequencyData(data);
+          analyserRef.current.getByteTimeDomainData(timeData);
+          let sumSq = 0;
+          for (let i = 0; i < timeData.length; i += 1) {
+            const centered = (timeData[i] - 128) / 128;
+            sumSq += centered * centered;
+          }
+          const rms = Math.sqrt(sumSq / timeData.length);
+          const gated = Math.max(0, rms - NOISE_FLOOR_RMS);
+          const normalized = Math.min(1, gated * 7.5);
 
-          // Sample 4 vocal-range FFT buckets into smooth [0.2 .. 1.0] bar heights
-          const buckets: [number, number][] = [
-            [1, 3],
-            [3, 6],
-            [6, 10],
-            [10, Math.min(16, data.length)],
-          ];
-          const next = buckets.map(([start, end], i) => {
-            let sum = 0;
-            const span = Math.max(1, end - start);
-            for (let b = start; b < end; b += 1) {
-              sum += data[b] ?? 0;
-            }
-            const avg = sum / span / 255;
-            const boosted = Math.min(1, Math.max(0.2, 0.2 + avg * 1.45));
-            const prev = smoothedLevelsRef.current[i] ?? 0.2;
-            const smoothed = prev * 0.45 + boosted * 0.55;
-            return Number(smoothed.toFixed(3));
-          }) as [number, number, number, number];
+          // 3 bars: center responds strongest, side bars follow with subtle organic offset
+          const targets: [number, number, number] =
+            normalized < 0.03
+              ? [0.12, 0.12, 0.12]
+              : [
+                  Math.min(1, Math.max(0.16, normalized * 0.78)),
+                  Math.min(1, Math.max(0.2, normalized * 1.0)),
+                  Math.min(1, Math.max(0.16, normalized * 0.72)),
+                ];
+
+          const next = targets.map((target, i) => {
+            const prev = smoothedLevelsRef.current[i] ?? 0.12;
+            const alpha = target > prev ? 0.55 : 0.3;
+            return Number((prev * (1 - alpha) + target * alpha).toFixed(3));
+          }) as [number, number, number];
 
           smoothedLevelsRef.current = next;
           setAudioLevels(next);
@@ -322,13 +327,45 @@ export function useVoiceDictation() {
         rotatingRef.current = false;
         pendingResetRef.current = false;
 
+        lockedWordsRef.current = [];
+        prevWordsRef.current = [];
+
         unsubUpdateRef.current = eventBus.subscribe<AiDictateUpdatePayload>(
           WsEventType.AI_DICTATE_UPDATE,
           (payload) => {
             if (payload.sessionId !== sessionIdRef.current) return;
-            onTranscriptUpdate(payload.transcript, payload.isFinal);
+            const raw = payload.transcript.trim();
             if (payload.isFinal) {
+              lockedWordsRef.current = [];
+              prevWordsRef.current = [];
+              if (raw) {
+                onTranscriptUpdate(raw, true);
+              }
               cleanup();
+              return;
+            }
+
+            // Stabilize partial transcripts so earlier confirmed words never flicker
+            const words = raw ? raw.split(/\s+/) : [];
+            const prev = prevWordsRef.current;
+            let commonLen = 0;
+            while (
+              commonLen < words.length &&
+              commonLen < prev.length &&
+              words[commonLen].toLowerCase() === prev[commonLen].toLowerCase()
+            ) {
+              commonLen += 1;
+            }
+            if (commonLen > lockedWordsRef.current.length) {
+              lockedWordsRef.current = words.slice(0, commonLen);
+            }
+            prevWordsRef.current = words;
+
+            const locked = lockedWordsRef.current;
+            const tail = words.slice(locked.length);
+            const stabilized = [...locked, ...tail].join(' ').trim();
+            if (stabilized) {
+              onTranscriptUpdate(stabilized, false);
             }
           },
         );

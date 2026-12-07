@@ -117,7 +117,7 @@ export function CommandCenterComposer({
   const resizeTextarea = () => {
     if (!textareaRef.current) return;
     textareaRef.current.style.height = "auto";
-    const nextHeight = Math.min(textareaRef.current.scrollHeight, 224);
+    const nextHeight = Math.max(116, Math.min(textareaRef.current.scrollHeight, 280));
     textareaRef.current.style.height = `${nextHeight}px`;
     if (isVoiceActive) {
       textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
@@ -201,28 +201,48 @@ export function CommandCenterComposer({
               />
 
               <form.Field name="prompt">
-                {(field) => (
-                  <InputGroupTextarea
-                    ref={textareaRef}
-                    rows={1}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value);
-                      resizeTextarea();
-                    }}
-                    onKeyDown={handleKeyDown}
-                    aria-label="Prompt or instruction for Eduvia AI"
-                    placeholder="Ask or instruct Eduvia AI..."
-                    className="min-h-10 max-h-56 px-3.5 pt-3 pb-1 text-sm leading-5 scrollbar-thin"
-                  />
-                )}
+                {(field) =>
+                  isVoiceActive ? (
+                    <div
+                      aria-live="polite"
+                      aria-label="Live voice dictation"
+                      className="min-h-[116px] max-h-[280px] w-full overflow-y-auto px-4 pt-3.5 pb-2 text-sm leading-6 text-foreground whitespace-pre-wrap select-none cursor-default"
+                    >
+                      {field.state.value ? (
+                        <span>{field.state.value}</span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          Listening…
+                        </span>
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className="ml-0.5 inline-block h-4 w-[2px] align-middle bg-primary animate-pulse"
+                      />
+                    </div>
+                  ) : (
+                    <InputGroupTextarea
+                      ref={textareaRef}
+                      rows={4}
+                      name={field.name}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => {
+                        field.handleChange(e.target.value);
+                        resizeTextarea();
+                      }}
+                      onKeyDown={handleKeyDown}
+                      aria-label="Prompt or instruction for Eduvia AI"
+                      placeholder="Ask or instruct Eduvia AI..."
+                      className="min-h-[116px] max-h-[280px] px-4 pt-3.5 pb-2 text-sm leading-6"
+                    />
+                  )
+                }
               </form.Field>
 
               <InputGroupAddon
                 align="block-end"
-                className="w-full gap-1 px-2.5 pb-2 pt-1"
+                className="w-full gap-1.5 px-3 pb-2.5 pt-1.5"
               >
                 <ComposerAttachMenu
                   orgId={orgId}
@@ -236,7 +256,7 @@ export function CommandCenterComposer({
                   onEffortChange={onEffortChange}
                 />
 
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-1.5">
                   <ComposerContextMeter usage={contextUsage} />
 
                   <Tooltip>
@@ -245,7 +265,7 @@ export function CommandCenterComposer({
                         <InputGroupButton
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
                           onClick={() => void handleToggleVoice()}
                           aria-pressed={isVoiceActive}
                           aria-label={
@@ -254,9 +274,9 @@ export function CommandCenterComposer({
                               : "Start voice dictation"
                           }
                           className={cn(
-                            "rounded-full",
+                            "size-9 rounded-full",
                             isVoiceActive &&
-                              "text-emerald-500 bg-emerald-500/10",
+                              "text-emerald-500 bg-emerald-500/12",
                           )}
                         />
                       }
@@ -264,7 +284,7 @@ export function CommandCenterComposer({
                       {isVoiceActive ? (
                         <VoiceVisualizer levels={audioLevels} />
                       ) : (
-                        <MicIcon className="size-4" />
+                        <MicIcon className="size-4.5" />
                       )}
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
@@ -281,14 +301,14 @@ export function CommandCenterComposer({
                           <InputGroupButton
                             type="button"
                             variant="default"
-                            size="icon-xs"
+                            size="icon-sm"
                             onClick={onStop}
                             aria-label="Stop response"
-                            className="rounded-full bg-foreground text-background hover:bg-foreground/90"
+                            className="size-9 rounded-full bg-foreground text-background hover:bg-foreground/90"
                           />
                         }
                       >
-                        <SquareIcon className="size-3.5 fill-current" />
+                        <SquareIcon className="size-4 fill-current" />
                       </TooltipTrigger>
                       <TooltipContent side="top" className="text-xs">
                         Stop response
@@ -300,12 +320,12 @@ export function CommandCenterComposer({
                         <InputGroupButton
                           type="submit"
                           variant="default"
-                          size="icon-xs"
-                          disabled={prompt.trim().length === 0}
+                          size="icon-sm"
+                          disabled={isVoiceActive || prompt.trim().length === 0}
                           aria-label="Send message"
-                          className="rounded-full"
+                          className="size-9 rounded-full"
                         >
-                          <ArrowUpIcon className="size-4" />
+                          <ArrowUpIcon className="size-4.5" />
                         </InputGroupButton>
                       )}
                     </form.Subscribe>

@@ -8,6 +8,7 @@ import { AuthSessionProvider } from "@/app/providers/auth-session-provider";
 import { BoardSettingsProvider } from "@/app/providers/board-settings-provider";
 import { router } from "@/app/router/route";
 import { queryClient } from "@/shared/api";
+import { Toaster } from "@/shared/ui/toast";
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
@@ -15,7 +16,9 @@ createRoot(document.getElementById("root")!).render(
       <AuthSessionProvider>
         <UserSocketProvider>
           <BoardSettingsProvider>
-            <RouterProvider router={router} />
+            <Toaster>
+              <RouterProvider router={router} />
+            </Toaster>
           </BoardSettingsProvider>
         </UserSocketProvider>
       </AuthSessionProvider>

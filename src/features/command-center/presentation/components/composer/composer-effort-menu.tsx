@@ -37,14 +37,14 @@ export function ComposerEffortMenu({
           <InputGroupButton
             type="button"
             variant="ghost"
-            size="xs"
-            className="gap-1.5 text-muted-foreground hover:text-foreground"
+            size="sm"
+            className="h-9 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground"
             aria-label={`Effort level: ${currentEffort.name}`}
           />
         }
       >
         <span>{currentEffort.name}</span>
-        <ChevronDownIcon className="size-3.5" />
+        <ChevronDownIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-40">
         <DropdownMenuGroup>

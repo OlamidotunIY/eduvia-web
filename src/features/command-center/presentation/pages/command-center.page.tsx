@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { PanelRightOpen } from "lucide-react";
+import { toast } from "@/shared/ui/toast";
 import { MainHeaderTailPortal } from "@/app/shell/main/header/main-header-slot";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import { Button } from "@/shared/ui/button";
@@ -16,7 +17,6 @@ import { useCommandCenterSession } from "../../application";
 import {
   CommandCenterComposer,
   CommandCenterHistory,
-  CommandCenterNoticeBanner,
   CommandCenterThreadView,
   getPromptsForRole,
   type QuickCommandPrompt,
@@ -45,6 +45,17 @@ export function CommandCenterPage() {
       setPrefillPrompt({ id: Date.now(), text: prompt.prompt });
     }
   };
+
+  const { noticeBanner, setNoticeBanner } = session;
+
+  useEffect(() => {
+    if (!noticeBanner) return;
+    toast.add({
+      title: noticeBanner,
+      type: "error",
+    });
+    setNoticeBanner(null);
+  }, [noticeBanner, setNoticeBanner]);
 
   if (!session.conversationId && session.orgId && session.rememberedThreadId) {
     return (
@@ -80,8 +91,6 @@ export function CommandCenterPage() {
       </MainHeaderTailPortal>
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <CommandCenterNoticeBanner message={session.noticeBanner} />
-
         <CommandCenterThreadView
           thread={session.activeThread}
           isLoadingThread={Boolean(
