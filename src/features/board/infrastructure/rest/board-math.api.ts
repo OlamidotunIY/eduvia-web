@@ -9,8 +9,19 @@ export type BoardMathOperation =
   | "integrate"
   | "stats";
 
+export type BoardSelectionCategory =
+  | "math"
+  | "chemistry"
+  | "physics"
+  | "english"
+  | "diagram"
+  | "unknown";
+
 export interface RecognizeMathResponse {
   recognizedLatex: string;
+  category: BoardSelectionCategory;
+  canPlotGraph: boolean;
+  suggestedOperations: BoardMathOperation[];
   confidence: number;
   needsTeacherConfirmation: boolean;
 }
@@ -48,14 +59,16 @@ export interface AnalyzeGraphResponse {
 }
 
 export const boardMathApi = {
-  recognize: (
-    strokes: Array<Array<{ x: number; y: number }>>,
-    hintText?: string | null,
-  ) =>
+  recognize: (input: {
+    imageBase64?: string | null;
+    strokes?: Array<Record<string, unknown>>;
+    hintText?: string | null;
+  }) =>
     apiClient
       .post<RecognizeMathResponse>("/ai/math/recognize", {
-        strokes,
-        hintText: hintText ?? null,
+        imageBase64: input.imageBase64 ?? null,
+        strokes: input.strokes ?? [],
+        hintText: input.hintText ?? null,
       })
       .then((res) => res.data),
 

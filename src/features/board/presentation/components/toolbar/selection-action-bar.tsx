@@ -1,5 +1,4 @@
 import {
-  Calculator,
   Copy,
   CopyPlus,
   LineChart,
@@ -14,7 +13,10 @@ import { useState } from "react";
 import type { BoardDiagramMeta } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import type { RecognizedSymbolCandidate } from "../../../application/engine";
-import type { BoardMathOperation } from "../../../infrastructure/rest/board-math.api";
+import type {
+  BoardMathOperation,
+  RecognizeMathResponse,
+} from "../../../infrastructure/rest/board-math.api";
 
 export interface ScreenSelectionBounds {
   minX: number;
@@ -29,6 +31,8 @@ interface SelectionActionBarProps {
   canEdit: boolean;
   symbolCandidates: RecognizedSymbolCandidate[];
   selectedDiagramMeta: BoardDiagramMeta | null;
+  isAnalyzingSelection: boolean;
+  selectionRecognition: RecognizeMathResponse | null;
   onDuplicate: () => void;
   onCopy: () => void;
   onCut: () => void;
@@ -36,21 +40,31 @@ interface SelectionActionBarProps {
   onSnapSymbol: (symbol: string) => void;
   onUpdateDiagramVariables: (variables: Record<string, string>) => void;
   onToggleDiagramLabels: (show: boolean) => void;
-  onRecognizeMath: () => Promise<string>;
   onPlotGraph: (expression: string) => Promise<void>;
-  onSolveMath: (expression: string, operation: BoardMathOperation) => Promise<void>;
+  onSolveMath: (
+    expression: string,
+    operation: BoardMathOperation,
+  ) => Promise<void>;
   onDelete: () => void;
 }
 
-const MATH_OPERATIONS: Array<{ id: BoardMathOperation; label: string }> = [
-  { id: "solve", label: "Solve" },
-  { id: "simplify", label: "Simplify" },
-  { id: "factor", label: "Factor" },
-  { id: "expand", label: "Expand" },
-  { id: "differentiate", label: "d/dx" },
-  { id: "integrate", label: "∫ dx" },
-  { id: "stats", label: "Stats" },
-];
+const MATH_OP_LABELS: Record<BoardMathOperation, string> = {
+  solve: "Solve",
+  simplify: "Simplify",
+  factor: "Factor",
+  expand: "Expand",
+  differentiate: "d/dx",
+  integrate: "∫ dx",
+  stats: "Stats",
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  math: "Math",
+  chemistry: "Chemistry",
+  physics: "Physics",
+  english: "English",
+  diagram: "Diagram",
+};
 
 function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
   if (meta.diagramType === "rightTriangle") {
@@ -65,8 +79,9 @@ function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
 }
 
 /**
- * Contextual floating toolbar that appears only when a board area with content is selected.
- * Includes Duplicate, Copy, Cut, Beautify, $Q Symbol Snap, and Per-Diagram Scoped Variables.
+ * Contextual floating toolbar that appears when a board area with content is selected.
+ * Automatically classifies selected ink (Math / Chemistry / Physics / English / Diagram)
+ * and surfaces ONLY relevant one-click actions directly — zero manual equation re-typing.
  */
 export function SelectionActionBar({
   bounds,
@@ -74,6 +89,8 @@ export function SelectionActionBar({
   canEdit,
   symbolCandidates,
   selectedDiagramMeta,
+  isAnalyzingSelection,
+  selectionRecognition,
   onDuplicate,
   onCopy,
   onCut,
@@ -81,84 +98,37 @@ export function SelectionActionBar({
   onSnapSymbol,
   onUpdateDiagramVariables,
   onToggleDiagramLabels,
-  onRecognizeMath,
   onPlotGraph,
   onSolveMath,
   onDelete,
 }: SelectionActionBarProps) {
-  const [openSubPanel, setOpenSubPanel] = useState<
-    "symbol" | "vars" | "math" | null
-  >(null);
-  const [mathExpr, setMathExpr] = useState("");
-  const [mathBusy, setMathBusy] = useState(false);
-  const [mathError, setMathError] = useState<string | null>(null);
-
-  const handleOpenMathPanel = async () => {
-    if (openSubPanel === "math") {
-      setOpenSubPanel(null);
-      return;
-    }
-    setOpenSubPanel("math");
-    setMathError(null);
-    if (!mathExpr.trim()) {
-      setMathBusy(true);
-      try {
-        const recognized = await onRecognizeMath();
-        if (recognized) setMathExpr(recognized);
-      } catch {
-        // Teacher can still type/edit expression directly
-      } finally {
-        setMathBusy(false);
-      }
-    }
-  };
-
-  const handleRunGraph = async () => {
-    const expr = mathExpr.trim();
-    if (!expr) {
-      setMathError("Enter or confirm an equation first.");
-      return;
-    }
-    setMathBusy(true);
-    setMathError(null);
-    try {
-      await onPlotGraph(expr);
-      setOpenSubPanel(null);
-    } catch {
-      setMathError("Could not plot graph. Check the expression syntax.");
-    } finally {
-      setMathBusy(false);
-    }
-  };
-
-  const handleRunMathOp = async (op: BoardMathOperation) => {
-    const expr = mathExpr.trim();
-    if (!expr) {
-      setMathError("Enter or confirm an expression first.");
-      return;
-    }
-    setMathBusy(true);
-    setMathError(null);
-    try {
-      await onSolveMath(expr, op);
-      setOpenSubPanel(null);
-    } catch {
-      setMathError(`Could not run ${op}. Check the expression syntax.`);
-    } finally {
-      setMathBusy(false);
-    }
-  };
+  const [openSubPanel, setOpenSubPanel] = useState<"symbol" | "vars" | null>(
+    null,
+  );
+  const [runningAction, setRunningAction] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const centerX = (bounds.minX + bounds.maxX) / 2;
-  const clampedX = Math.max(200, Math.min(containerSize.width - 200, centerX));
-  const preferAbove = bounds.minY > 74;
+  const clampedX = Math.max(210, Math.min(containerSize.width - 210, centerX));
+  const preferAbove = bounds.minY > 96;
   const topY = preferAbove
-    ? Math.max(12, bounds.minY - 54)
-    : Math.min(containerSize.height - 110, bounds.maxY + 12);
+    ? Math.max(12, bounds.minY - 88)
+    : Math.min(containerSize.height - 120, bounds.maxY + 12);
 
   const diagramFields = selectedDiagramMeta
     ? getDiagramVariableFields(selectedDiagramMeta)
     : [];
+
+  const isMathDetected =
+    selectionRecognition?.category === "math" &&
+    Boolean(selectionRecognition.recognizedLatex.trim());
+  const extractedExpr = selectionRecognition?.recognizedLatex?.trim() ?? "";
+  const suggestedOps: BoardMathOperation[] =
+    selectionRecognition?.suggestedOperations?.length
+      ? selectionRecognition.suggestedOperations
+      : isMathDetected
+        ? ["solve", "simplify"]
+        : [];
 
   const handleVariableInput = (key: string, raw: string) => {
     if (!selectedDiagramMeta) return;
@@ -167,7 +137,6 @@ export function SelectionActionBar({
       [key]: raw,
     };
 
-    // Smart trig convenience: when entering θ on a right triangle, auto-fill φ = 90° - θ if φ is blank
     if (selectedDiagramMeta.diagramType === "rightTriangle") {
       const [symA, symB] = selectedDiagramMeta.angleSymbols ?? ["θ", "φ"];
       if (key === symA && !selectedDiagramMeta.variables[symB]) {
@@ -181,12 +150,44 @@ export function SelectionActionBar({
     onUpdateDiagramVariables(nextVars);
   };
 
+  const handleRunGraph = async () => {
+    if (!extractedExpr) return;
+    setRunningAction("graph");
+    setActionError(null);
+    try {
+      await onPlotGraph(extractedExpr);
+    } catch {
+      setActionError("Could not plot this equation.");
+    } finally {
+      setRunningAction(null);
+    }
+  };
+
+  const handleRunMathOp = async (op: BoardMathOperation) => {
+    if (!extractedExpr) return;
+    setRunningAction(op);
+    setActionError(null);
+    try {
+      await onSolveMath(extractedExpr, op);
+    } catch {
+      setActionError(`Could not run ${MATH_OP_LABELS[op]}.`);
+    } finally {
+      setRunningAction(null);
+    }
+  };
+
+  const categoryBadge =
+    selectionRecognition &&
+    selectionRecognition.category !== "unknown" &&
+    CATEGORY_LABELS[selectionRecognition.category];
+
   return (
     <div
       className="pointer-events-auto absolute z-25 flex -translate-x-1/2 flex-col items-center gap-1.5"
       style={{ left: clampedX, top: topY }}
       onPointerDown={(e) => e.stopPropagation()}
     >
+      {/* Primary Contextual Selection Toolbar */}
       <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-popover/96 px-1.5 py-1 text-popover-foreground shadow-lg backdrop-blur-md">
         {canEdit ? (
           <Button
@@ -242,19 +243,7 @@ export function SelectionActionBar({
               <span>Beautify</span>
             </Button>
 
-            <Button
-              type="button"
-              variant={openSubPanel === "math" ? "secondary" : "ghost"}
-              size="xs"
-              onClick={() => void handleOpenMathPanel()}
-              title="Plot Graph & Solve Math (SymPy)"
-              className="h-7 gap-1 rounded-lg px-2 text-xs font-medium"
-            >
-              <Calculator className="size-3.5" />
-              <span>Math & Graph</span>
-            </Button>
-
-            {symbolCandidates.length > 0 ? (
+            {symbolCandidates.length > 0 && !isMathDetected ? (
               <Button
                 type="button"
                 variant={openSubPanel === "symbol" ? "secondary" : "ghost"}
@@ -262,7 +251,7 @@ export function SelectionActionBar({
                 onClick={() =>
                   setOpenSubPanel((p) => (p === "symbol" ? null : "symbol"))
                 }
-                title="Snap handwritten symbol (Math / Physics / Chemistry / Sets)"
+                title="Snap handwritten symbol"
                 className="h-7 gap-1 rounded-lg px-2 text-xs font-medium"
               >
                 <Sigma className="size-3.5" />
@@ -278,12 +267,23 @@ export function SelectionActionBar({
                 onClick={() =>
                   setOpenSubPanel((p) => (p === "vars" ? null : "vars"))
                 }
-                title="Edit scoped diagram variables (unique to this shape/question)"
+                title="Edit scoped diagram variables"
                 className="h-7 gap-1 rounded-lg px-2 text-xs font-medium"
               >
                 <Variable className="size-3.5" />
                 <span>Variables</span>
               </Button>
+            ) : null}
+
+            {isAnalyzingSelection ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" />
+                <span>Detecting...</span>
+              </span>
+            ) : categoryBadge && !isMathDetected ? (
+              <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {categoryBadge}
+              </span>
             ) : null}
 
             <div className="mx-0.5 h-4 w-px bg-border/70" />
@@ -303,53 +303,49 @@ export function SelectionActionBar({
         ) : null}
       </div>
 
-      {/* Math & Graph Engine Panel (HMER + SymPy + Plot Graph) */}
-      {openSubPanel === "math" ? (
-        <div className="w-[340px] space-y-2 rounded-xl border border-border/80 bg-popover/98 p-2.5 shadow-xl backdrop-blur-md">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={mathExpr}
-              onChange={(e) => setMathExpr(e.target.value)}
-              placeholder={
-                mathBusy
-                  ? "Recognizing handwriting..."
-                  : "e.g. x^2 - 4x + 3 or 2x + 5 = 17"
-              }
-              className="h-7 flex-1 rounded-lg border border-border/80 bg-background px-2 font-mono text-xs text-foreground focus:border-primary focus:outline-none"
-            />
+      {/* Automatic Math Context Bar — appears ONLY when selected ink is recognized as Math! */}
+      {canEdit && isMathDetected ? (
+        <div className="flex flex-wrap items-center justify-center gap-1 rounded-xl border border-primary/35 bg-popover/98 px-2 py-1.5 shadow-xl backdrop-blur-md">
+          <span className="max-w-[180px] truncate rounded-md bg-muted/70 px-2 py-0.5 font-mono text-[11px] font-medium text-foreground">
+            {extractedExpr}
+          </span>
+
+          {selectionRecognition.canPlotGraph ? (
             <Button
               type="button"
               size="xs"
-              disabled={mathBusy}
+              disabled={runningAction !== null}
               onClick={() => void handleRunGraph()}
-              className="h-7 shrink-0 gap-1 rounded-lg px-2.5 text-xs"
+              className="h-6.5 gap-1 rounded-lg px-2 text-[11px]"
             >
-              {mathBusy ? (
-                <Loader2 className="size-3.5 animate-spin" />
+              {runningAction === "graph" ? (
+                <Loader2 className="size-3 animate-spin" />
               ) : (
-                <LineChart className="size-3.5" />
+                <LineChart className="size-3" />
               )}
               <span>Plot Graph</span>
             </Button>
-          </div>
+          ) : null}
 
-          <div className="flex flex-wrap items-center gap-1">
-            {MATH_OPERATIONS.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                disabled={mathBusy}
-                onClick={() => void handleRunMathOp(op.id)}
-                className="rounded-md border border-border/70 bg-background/70 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/12 hover:text-primary disabled:opacity-50 cursor-pointer"
-              >
-                {op.label}
-              </button>
-            ))}
-          </div>
+          {suggestedOps.map((op) => (
+            <button
+              key={op}
+              type="button"
+              disabled={runningAction !== null}
+              onClick={() => void handleRunMathOp(op)}
+              className="inline-flex h-6.5 items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/12 hover:text-primary disabled:opacity-50 cursor-pointer"
+            >
+              {runningAction === op ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : null}
+              <span>{MATH_OP_LABELS[op] ?? op}</span>
+            </button>
+          ))}
 
-          {mathError ? (
-            <p className="text-[11px] text-destructive">{mathError}</p>
+          {actionError ? (
+            <span className="w-full text-center text-[10px] text-destructive">
+              {actionError}
+            </span>
           ) : null}
         </div>
       ) : null}
@@ -378,7 +374,9 @@ export function SelectionActionBar({
       ) : null}
 
       {/* Scoped Per-Diagram Variable Editor */}
-      {openSubPanel === "vars" && selectedDiagramMeta && diagramFields.length > 0 ? (
+      {openSubPanel === "vars" &&
+      selectedDiagramMeta &&
+      diagramFields.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-popover/98 px-2.5 py-2 shadow-lg backdrop-blur-md">
           <button
             type="button"

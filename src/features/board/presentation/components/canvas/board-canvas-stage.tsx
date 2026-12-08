@@ -15,6 +15,7 @@ import {
   evaluateInkGesture,
   recognizeHandwrittenSymbol,
   renderBoardFrame,
+  renderStroke,
   translateStroke,
   tryAutoRecognizeAsterisk,
   worldToScreen,
@@ -25,6 +26,7 @@ import {
 import {
   boardMathApi,
   type BoardMathOperation,
+  type RecognizeMathResponse,
 } from "../../../infrastructure/rest/board-math.api";
 import {
   boardSessionStore,
@@ -44,6 +46,46 @@ import { useBoardKeyboardShortcuts } from "./use-board-keyboard-shortcuts";
 import { useCanvasPointerController } from "./use-canvas-pointer-controller";
 
 const STYLUS_TIP_STORAGE_KEY = "eduvia.board.stylusTipDismissed.v1";
+
+/**
+ * Render only the selected strokes in crisp dark ink on a white padded canvas
+ * so Vision classification (Math / Chemistry / Physics / English) is razor-accurate
+ * regardless of blackboard/whiteboard theme or ink color.
+ */
+function rasterizeStrokesToPng(selectedStrokes: BoardCanvasStroke[]): string | null {
+  const bounds = computeAllBounds(selectedStrokes);
+  if (!bounds) return null;
+
+  const pad = 20;
+  const srcW = Math.max(24, bounds.maxX - bounds.minX + pad * 2);
+  const srcH = Math.max(24, bounds.maxY - bounds.minY + pad * 2);
+  const maxDim = 512;
+  const scale = Math.min(2, maxDim / Math.max(srcW, srcH));
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = Math.max(48, Math.round(srcW * scale));
+  offscreen.height = Math.max(48, Math.round(srcH * scale));
+  const ctx = offscreen.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.translate(-bounds.minX + pad, -bounds.minY + pad);
+  for (const s of selectedStrokes) {
+    renderStroke(
+      ctx,
+      { ...s, color: "#0f172a", strokeWidth: Math.max(2.5, s.strokeWidth) },
+      false,
+      false,
+      "whiteboard",
+    );
+  }
+  ctx.restore();
+  return offscreen.toDataURL("image/png");
+}
 
 interface BoardClipboard {
   strokes: BoardCanvasStroke[];
@@ -119,6 +161,9 @@ export function BoardCanvasStage({
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
+  const [isAnalyzingSelection, setIsAnalyzingSelection] = useState(false);
+  const [selectionRecognition, setSelectionRecognition] =
+    useState<RecognizeMathResponse | null>(null);
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
@@ -460,22 +505,63 @@ export function BoardCanvasStage({
     [canEdit, onStrokesReplaced, selectedDiagramStroke],
   );
 
-  const handleRecognizeSelectedMath = useCallback(async (): Promise<string> => {
+  // Automatically classify selected ink (Math / Chemistry / Physics / English) the instant a lasso finishes
+  useEffect(() => {
+    if (selectedIds.size === 0) {
+      setIsAnalyzingSelection(false);
+      setSelectionRecognition(null);
+      return;
+    }
+
     const selectedStrokes = strokesRef.current.filter((s) =>
       selectedIds.has(s.id),
     );
-    // If a text stroke is selected, use its text directly
-    const textStroke = selectedStrokes.find(
-      (s) => s.kind === "text" && s.text?.trim(),
+    const hasInkOrText = selectedStrokes.some(
+      (s) =>
+        (s.kind ?? "freehand") === "freehand" ||
+        s.kind === "text" ||
+        s.kind === "symbol",
     );
-    if (textStroke?.text) return textStroke.text.trim();
+    if (!hasInkOrText) {
+      setIsAnalyzingSelection(false);
+      setSelectionRecognition(null);
+      return;
+    }
 
-    const rawPolylines = selectedStrokes
-      .map((s) => s.points.map((pt) => ({ x: pt.x, y: pt.y })))
-      .filter((pts) => pts.length >= 2);
-    if (rawPolylines.length === 0) return "";
-    const res = await boardMathApi.recognize(rawPolylines);
-    return res.recognizedLatex ?? "";
+    let cancelled = false;
+    setIsAnalyzingSelection(true);
+    setSelectionRecognition(null);
+
+    const run = async () => {
+      try {
+        const textStroke = selectedStrokes.find(
+          (s) => s.kind === "text" && s.text?.trim(),
+        );
+        const imageBase64 = textStroke
+          ? null
+          : rasterizeStrokesToPng(selectedStrokes);
+        const res = await boardMathApi.recognize({
+          imageBase64,
+          hintText: textStroke?.text?.trim() ?? null,
+        });
+        if (!cancelled) {
+          setSelectionRecognition(res);
+        }
+      } catch {
+        if (!cancelled) {
+          setSelectionRecognition(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsAnalyzingSelection(false);
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedIds]);
 
   const handlePlotSelectedGraph = useCallback(
@@ -762,6 +848,8 @@ export function BoardCanvasStage({
           canEdit={canEdit}
           symbolCandidates={symbolCandidates}
           selectedDiagramMeta={selectedDiagramStroke?.diagramMeta ?? null}
+          isAnalyzingSelection={isAnalyzingSelection}
+          selectionRecognition={selectionRecognition}
           onDuplicate={handleDuplicateSelection}
           onCopy={handleCopySelection}
           onCut={handleCutSelection}
@@ -769,7 +857,6 @@ export function BoardCanvasStage({
           onSnapSymbol={handleSnapSelectedSymbol}
           onUpdateDiagramVariables={handleUpdateDiagramVariables}
           onToggleDiagramLabels={handleToggleDiagramLabels}
-          onRecognizeMath={handleRecognizeSelectedMath}
           onPlotGraph={handlePlotSelectedGraph}
           onSolveMath={handleSolveSelectedMath}
           onDelete={handleDeleteSelection}
