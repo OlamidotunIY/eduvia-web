@@ -763,20 +763,12 @@ export function BoardCanvasStage({
     if (!target?.diagramMeta) return null;
     const b = computeStrokeBounds(target);
     if (!b) return null;
-    // Anchor snugly right above the shape's top-most point (never floating in empty space!)
-    let topPt = { x: (b.minX + b.maxX) / 2, y: b.minY };
-    if (target.points.length >= 2) {
-      let best = target.points[0];
-      for (const pt of target.points) {
-        if (pt.y < best.y) best = pt;
-      }
-      topPt = { x: Math.max(b.minX + 20, best.x + 18), y: b.minY };
-    }
-    const anchorScreen = worldToScreen(topPt, viewport);
+    // Anchor at the top-start (left edge) of the shape, cleanly above the top border
+    const topStart = worldToScreen({ x: b.minX, y: b.minY }, viewport);
     return {
       stroke: target,
-      left: Math.max(16, Math.min(size.width - 72, anchorScreen.x)),
-      top: Math.max(8, anchorScreen.y - 26),
+      left: Math.max(12, Math.min(size.width - 72, topStart.x + 12)),
+      top: Math.max(8, topStart.y - 26),
     };
   }, [canEdit, effectiveTool, hoveredObjectId, size.width, strokes, viewport]);
 
