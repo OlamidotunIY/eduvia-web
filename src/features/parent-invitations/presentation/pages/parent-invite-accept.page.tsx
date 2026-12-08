@@ -258,8 +258,8 @@ export function ParentInviteAcceptPage() {
       });
 
       const params = new URLSearchParams({
-        request: res.requestId,
-        continuation: res.continuationToken,
+        request: res.registrationRequestId,
+        continuation: res.registrationContinuation,
         email: authEmail.trim().toLowerCase(),
       });
       navigate(`${APP_ROUTES.VERIFY_EMAIL}?${params.toString()}`);
@@ -376,8 +376,8 @@ export function ParentInviteAcceptPage() {
           incorrectly. Please ask your learning organization to send a fresh
           invitation.
         </p>
-        <Button asChild className="mt-6">
-          <Link to={APP_ROUTES.HOME}>Return to Eduvia</Link>
+        <Button className="mt-6" onClick={() => navigate(APP_ROUTES.HOME)}>
+          Return to Eduvia
         </Button>
       </div>
     );
@@ -419,10 +419,13 @@ export function ParentInviteAcceptPage() {
               ? `${preview.organization.name} revoked this enrollment offer. Please contact them if you believe this is a mistake.`
               : `This invitation from ${preview.organization.name} expired on ${new Date(preview.expiresAt).toLocaleDateString()}. Ask them to resend a fresh link.`}
         </p>
-        <Button asChild className="mt-6">
-          <Link to={isAuthenticated ? APP_ROUTES.CHILDREN : APP_ROUTES.HOME}>
-            {isAuthenticated ? "Go to My Children" : "Return to Eduvia"}
-          </Link>
+        <Button
+          className="mt-6"
+          onClick={() =>
+            navigate(isAuthenticated ? APP_ROUTES.CHILDREN : APP_ROUTES.HOME)
+          }
+        >
+          {isAuthenticated ? "Go to My Children" : "Return to Eduvia"}
         </Button>
       </div>
     );

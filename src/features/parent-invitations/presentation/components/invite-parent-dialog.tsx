@@ -191,8 +191,9 @@ export function InviteParentDialog({
       "UTC";
 
     try {
-      const created = await createClassroom.mutateAsync({
-        name: newClassName.trim(),
+      const createdName = newClassName.trim();
+      await createClassroom.mutateAsync({
+        name: createdName,
         subjectId: newClassSubjectId,
         primaryTeacherId: currentUser?.id,
         lessonDurationMins: Number(newClassDuration) || 60,
@@ -204,7 +205,13 @@ export function InviteParentDialog({
         recurrenceIntervalWeeks: 1,
         recurrenceEffectiveFrom: new Date().toISOString().slice(0, 10),
       });
-      setClassroomId(created.id);
+      const refreshed = await classroomsQuery.refetch();
+      const matched = (refreshed.data ?? []).find(
+        (c) => c.name.trim().toLowerCase() === createdName.toLowerCase(),
+      );
+      if (matched) {
+        setClassroomId(matched.id);
+      }
       setLessonsPerWeek(String(newClassDays.length));
       setSelectedFormat(
         Number(newClassMaxStudents) === 1 ? "one_on_one" : "group",
@@ -213,7 +220,7 @@ export function InviteParentDialog({
       setNewClassName("");
       toast.add({
         title: "Classroom created",
-        description: `"${created.name}" is ready and selected for this invitation.`,
+        description: `"${createdName}" is ready and selected for this invitation.`,
         type: "success",
       });
     } catch (err) {
