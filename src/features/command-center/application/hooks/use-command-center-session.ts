@@ -1088,10 +1088,11 @@ export function useCommandCenterSession() {
             } else if (evt.event === "done") {
               didComplete = true;
               const usage = parseTurnUsage(evt.data.usage);
+              const rawDoneText =
+                evt.data.assistant_message ?? evt.data.assistantMessage;
               const finalAssistantMessage =
-                typeof evt.data.assistantMessage === "string" &&
-                evt.data.assistantMessage.trim()
-                  ? evt.data.assistantMessage
+                typeof rawDoneText === "string" && rawDoneText.trim()
+                  ? rawDoneText
                   : resumedContent;
               setThreads((prev) =>
                 prev.map((t) =>
