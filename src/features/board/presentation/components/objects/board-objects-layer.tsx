@@ -1,4 +1,5 @@
-import { Trash2 } from "lucide-react";
+import { GripHorizontal, Trash2 } from "lucide-react";
+import { useState } from "react";
 import type { WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import { BoardGraphCard } from "./board-graph-card";
@@ -7,6 +8,13 @@ interface BoardObjectsLayerProps {
   objects: WhiteboardObject[];
   canEdit: boolean;
   onDeleteObject?: (objectId: string) => void;
+}
+
+interface ObjectBoxOverride {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /**
@@ -19,38 +27,138 @@ export function BoardObjectsLayer({
   canEdit,
   onDeleteObject,
 }: BoardObjectsLayerProps) {
+  const [boxOverrides, setBoxOverrides] = useState<
+    Record<string, ObjectBoxOverride>
+  >({});
+
   if (!objects.length) return null;
+
+  const startDragMove = (
+    e: React.PointerEvent,
+    objId: string,
+    initBox: ObjectBoxOverride,
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    // Detect current viewport CSS scale on parent transform layer
+    const parentEl = (e.currentTarget as HTMLElement).closest(
+      "[data-board-world-layer]",
+    ) as HTMLElement | null;
+    const scale = parentEl
+      ? parentEl.getBoundingClientRect().width /
+          (parentEl.offsetWidth || 1) || 1
+      : 1;
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = (ev.clientX - startX) / scale;
+      const dy = (ev.clientY - startY) / scale;
+      setBoxOverrides((prev) => ({
+        ...prev,
+        [objId]: {
+          ...initBox,
+          x: initBox.x + dx,
+          y: initBox.y + dy,
+        },
+      }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const startResize = (
+    e: React.PointerEvent,
+    objId: string,
+    initBox: ObjectBoxOverride,
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const parentEl = (e.currentTarget as HTMLElement).closest(
+      "[data-board-world-layer]",
+    ) as HTMLElement | null;
+    const scale = parentEl
+      ? parentEl.getBoundingClientRect().width /
+          (parentEl.offsetWidth || 1) || 1
+      : 1;
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = (ev.clientX - startX) / scale;
+      const dy = (ev.clientY - startY) / scale;
+      setBoxOverrides((prev) => ({
+        ...prev,
+        [objId]: {
+          ...initBox,
+          width: Math.max(460, Math.min(980, initBox.width + dx)),
+          height: Math.max(340, Math.min(740, initBox.height + dy)),
+        },
+      }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   return (
     <>
       {objects.map((obj) => {
-        const x =
+        const baseX =
           obj.type === "graph" || obj.type === "text"
             ? obj.position.x
             : obj.type === "math_expression"
               ? obj.boundingBox.x
               : 80;
-        const y =
+        const baseY =
           obj.type === "graph" || obj.type === "text"
             ? obj.position.y
             : obj.type === "math_expression"
               ? obj.boundingBox.y
               : 80;
-        const width =
+        const baseWidth =
           obj.type === "graph"
-            ? Math.max(320, obj.dimensions.width)
+            ? Math.max(620, obj.dimensions.width)
             : obj.type === "text"
               ? Math.max(200, obj.dimensions.width)
               : obj.type === "math_expression"
-                ? Math.max(260, obj.boundingBox.width)
+                ? Math.max(280, obj.boundingBox.width)
                 : 240;
+        const baseHeight =
+          obj.type === "graph" ? Math.max(460, obj.dimensions.height) : 0;
+
+        const box: ObjectBoxOverride = boxOverrides[obj.id] ?? {
+          x: baseX,
+          y: baseY,
+          width: baseWidth,
+          height: baseHeight,
+        };
 
         return (
           <div
             key={obj.id}
-            style={{ left: x, top: y, width }}
-            className="pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-lg backdrop-blur-md"
+            style={{ left: box.x, top: box.y, width: box.width }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
           >
+            {/* Subtle drag handle to reposition card anywhere on the board */}
+            {canEdit ? (
+              <div
+                onPointerDown={(e) => startDragMove(e, obj.id, box)}
+                title="Drag to move"
+                className="absolute -top-2.5 left-1/2 z-10 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border border-border/80 bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
+              >
+                <GripHorizontal className="size-3" />
+              </div>
+            ) : null}
+
             {canEdit && onDeleteObject ? (
               <Button
                 type="button"
@@ -65,7 +173,29 @@ export function BoardObjectsLayer({
             ) : null}
 
             {obj.type === "graph" ? (
-              <BoardGraphCard graph={obj} />
+              <>
+                <BoardGraphCard
+                  graph={obj}
+                  width={box.width}
+                  height={box.height}
+                />
+                {canEdit ? (
+                  <div
+                    onPointerDown={(e) => startResize(e, obj.id, box)}
+                    title="Drag to resize graph"
+                    className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
+                  >
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                      <path
+                        d="M9 1L1 9M9 5L5 9"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                ) : null}
+              </>
             ) : obj.type === "math_expression" ? (
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">

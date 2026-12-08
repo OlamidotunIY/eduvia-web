@@ -57,11 +57,11 @@ function rasterizeStrokesToPng(selectedStrokes: BoardCanvasStroke[]): string | n
   const bounds = computeAllBounds(selectedStrokes);
   if (!bounds) return null;
 
-  const pad = 20;
+  const pad = 28;
   const srcW = Math.max(24, bounds.maxX - bounds.minX + pad * 2);
   const srcH = Math.max(24, bounds.maxY - bounds.minY + pad * 2);
-  const maxDim = 512;
-  const scale = Math.min(2, maxDim / Math.max(srcW, srcH));
+  const maxDim = 768;
+  const scale = Math.min(2.5, maxDim / Math.max(srcW, srcH));
 
   const offscreen = document.createElement("canvas");
   offscreen.width = Math.max(48, Math.round(srcW * scale));
@@ -78,7 +78,7 @@ function rasterizeStrokesToPng(selectedStrokes: BoardCanvasStroke[]): string | n
   for (const s of selectedStrokes) {
     renderStroke(
       ctx,
-      { ...s, color: "#0f172a", strokeWidth: Math.max(2.5, s.strokeWidth) },
+      { ...s, color: "#0f172a", strokeWidth: Math.max(3.2, s.strokeWidth) },
       false,
       false,
       "whiteboard",
@@ -594,7 +594,7 @@ export function BoardCanvasStage({
         },
         showGrid: true,
         position: { x: posX, y: posY },
-        dimensions: { width: 360, height: 270 },
+        dimensions: { width: 620, height: 460 },
         createdAt: new Date().toISOString(),
       };
       onUpsertBoardObject(graphObj);
@@ -1166,6 +1166,7 @@ export function BoardCanvasStage({
 
       {children ? (
         <div
+          data-board-world-layer="true"
           className="pointer-events-none absolute inset-0 origin-top-left"
           style={{
             transform: `translate(${viewport.panX}px, ${viewport.panY}px) scale(${viewport.zoom})`,
