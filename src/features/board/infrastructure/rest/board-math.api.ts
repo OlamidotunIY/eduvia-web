@@ -58,6 +58,19 @@ export interface AnalyzeGraphResponse {
   };
 }
 
+function unwrapEnvelope<T>(payload: unknown): T {
+  if (
+    payload &&
+    typeof payload === "object" &&
+    "data" in payload &&
+    (payload as Record<string, unknown>).data &&
+    typeof (payload as Record<string, unknown>).data === "object"
+  ) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
+}
+
 export const boardMathApi = {
   recognize: (input: {
     imageBase64?: string | null;
@@ -65,12 +78,12 @@ export const boardMathApi = {
     hintText?: string | null;
   }) =>
     apiClient
-      .post<RecognizeMathResponse>("/ai/math/recognize", {
+      .post<unknown>("/ai/math/recognize", {
         imageBase64: input.imageBase64 ?? null,
         strokes: input.strokes ?? [],
         hintText: input.hintText ?? null,
       })
-      .then((res) => res.data),
+      .then((res) => unwrapEnvelope<RecognizeMathResponse>(res.data)),
 
   solve: (input: {
     expression: string;
@@ -79,8 +92,8 @@ export const boardMathApi = {
     displayMode?: "step_by_step" | "answer_only";
   }) =>
     apiClient
-      .post<SolveMathResponse>("/ai/math/solve", input)
-      .then((res) => res.data),
+      .post<unknown>("/ai/math/solve", input)
+      .then((res) => unwrapEnvelope<SolveMathResponse>(res.data)),
 
   analyzeGraph: (input: {
     expression: string;
@@ -92,6 +105,6 @@ export const boardMathApi = {
     tangentAtX?: number | null;
   }) =>
     apiClient
-      .post<AnalyzeGraphResponse>("/ai/math/analyze-graph", input)
-      .then((res) => res.data),
+      .post<unknown>("/ai/math/analyze-graph", input)
+      .then((res) => unwrapEnvelope<AnalyzeGraphResponse>(res.data)),
 };
