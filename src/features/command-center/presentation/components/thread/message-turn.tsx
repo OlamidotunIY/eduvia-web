@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
 import { Markdown } from "@/shared/composites/ai";
 import {
   ChatAiResponseFooter,
@@ -26,6 +26,7 @@ interface MessageTurnProps {
   onResumeOrchestration: (threadId: string) => void;
   onSpeakReply: (threadId: string, text: string) => void;
   onRetryMessage?: (threadId: string, message: AiMessage) => void;
+  onEditMessage?: (threadId: string, message: AiMessage) => void;
   onResumeInterrupt?: (
     threadId: string,
     messageId: string,
@@ -44,6 +45,7 @@ export function MessageTurn({
   onResumeOrchestration,
   onSpeakReply,
   onRetryMessage,
+  onEditMessage,
   onResumeInterrupt,
 }: MessageTurnProps) {
   const [copiedUser, setCopiedUser] = React.useState(false);
@@ -62,17 +64,37 @@ export function MessageTurn({
             <BubbleContent>{message.content}</BubbleContent>
           </Bubble>
           {message.sendError ? (
-            <ChatDeliveryFooter
-              errorLabel={message.sendError}
-              onRetry={
-                onRetryMessage
-                  ? () => onRetryMessage(threadId, message)
-                  : undefined
-              }
-            />
+            <div className="flex items-center justify-end gap-2">
+              {onEditMessage && (
+                <button
+                  type="button"
+                  onClick={() => onEditMessage(threadId, message)}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <PencilIcon className="size-3" />
+                  <span>Edit</span>
+                </button>
+              )}
+              <ChatDeliveryFooter
+                errorLabel={message.sendError}
+                onRetry={
+                  onRetryMessage
+                    ? () => onRetryMessage(threadId, message)
+                    : undefined
+                }
+              />
+            </div>
           ) : (
             <TooltipProvider delay={200}>
               <MessageFooter>
+                {onEditMessage && (
+                  <MessageAction
+                    label="Edit prompt"
+                    onClick={() => onEditMessage(threadId, message)}
+                  >
+                    <PencilIcon className="size-3.5" />
+                  </MessageAction>
+                )}
                 <MessageAction
                   label={copiedUser ? "Copied" : "Copy"}
                   onClick={() => {

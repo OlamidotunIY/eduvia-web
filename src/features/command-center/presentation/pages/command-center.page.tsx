@@ -47,7 +47,12 @@ export function CommandCenterPage() {
     }
   };
 
-  const { noticeBanner, setNoticeBanner } = session;
+  const { noticeBanner, setNoticeBanner, revertedDraft } = session;
+
+  useEffect(() => {
+    if (!revertedDraft) return;
+    setPrefillPrompt(revertedDraft);
+  }, [revertedDraft]);
 
   useEffect(() => {
     if (!noticeBanner) return;
@@ -110,6 +115,7 @@ export function CommandCenterPage() {
           onResumeOrchestration={() => undefined}
           onSpeakReply={session.handleSpeakReply}
           onRetryMessage={session.handleRetryMessage}
+          onEditMessage={session.handleEditMessage}
           onResumeInterrupt={(threadId, messageId, interruptId, decision) =>
             void session.handleResumeInterrupt(
               threadId,

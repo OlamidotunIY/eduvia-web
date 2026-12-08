@@ -136,17 +136,15 @@ export function useGlobalAiDrawer() {
     setActiveConversationId,
   ]);
 
-  const handleNewConversation = useCallback(async () => {
+  const handleNewConversation = useCallback(() => {
     if (!orgId) return;
-    const created = await createConversationMutation.mutateAsync({});
-    setCreatedConversations((prev) => [created, ...prev]);
-    setActiveConversationId(created.id);
+    setActiveConversationId(null);
     setMessages([]);
     setProposals([]);
     setStreamActions([]);
     setStreamingText("");
     setErrorMessage(null);
-  }, [createConversationMutation, orgId, setActiveConversationId]);
+  }, [orgId, setActiveConversationId]);
 
   const handleSendText = useCallback(
     async (text: string) => {

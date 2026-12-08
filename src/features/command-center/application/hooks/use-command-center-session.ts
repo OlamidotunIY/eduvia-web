@@ -101,6 +101,10 @@ export function useCommandCenterSession() {
   );
   const [isSending, setIsSending] = useState(false);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [revertedDraft, setRevertedDraft] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
 
   const skipNextUrlLoadRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -264,6 +268,7 @@ export function useCommandCenterSession() {
     if (orgId) {
       workspaceRouteMemoryStore.getState().setCommandCenterThread(orgId, null);
     }
+    setSelectedContexts([]);
     navigate(APP_ROUTES.COMMAND_CENTER);
     setNoticeBanner(null);
   }, [navigate, orgId]);
@@ -852,29 +857,97 @@ export function useCommandCenterSession() {
     sendingThreadIdRef.current = null;
     setIsSending(false);
     if (!activeId) return;
+
+    let restoredPrompt: { text: string; contexts: ContextAttachment[] } | null =
+      null;
+
     setThreads((prev) =>
-      prev.map((t) =>
-        t.id === activeId
-          ? t.withPatch({
-              isRunning: false,
-              messages: t.messages.map((m) =>
-                m.isStreaming
-                  ? m.withPatch({
-                      statusLabel: undefined,
-                      isStreaming: false,
-                      toolSteps: m.toolSteps.map((step) =>
-                        step.status === "running"
-                          ? { ...step, status: "failed" as const }
-                          : step,
-                      ),
-                    })
-                  : m,
-              ),
-            })
-          : t,
-      ),
+      prev.map((t) => {
+        if (t.id !== activeId) return t;
+        const msgs = t.messages;
+        const lastMsg = msgs[msgs.length - 1];
+        const prevMsg = msgs[msgs.length - 2];
+
+        // If stopped before any assistant text streamed, undo the send and
+        // restore the user prompt + contexts right back into the composer.
+        if (
+          lastMsg &&
+          !lastMsg.isUser() &&
+          lastMsg.isStreaming &&
+          !lastMsg.content.trim() &&
+          prevMsg?.isUser()
+        ) {
+          restoredPrompt = {
+            text: prevMsg.content,
+            contexts: prevMsg.contexts,
+          };
+          return t.withPatch({
+            isRunning: false,
+            messages: msgs.slice(0, -2),
+          });
+        }
+
+        return t.withPatch({
+          isRunning: false,
+          messages: msgs.map((m) =>
+            m.isStreaming
+              ? m.withPatch({
+                  statusLabel: undefined,
+                  isStreaming: false,
+                  toolSteps: m.toolSteps.map((step) =>
+                    step.status === "running"
+                      ? { ...step, status: "failed" as const }
+                      : step,
+                  ),
+                })
+              : m,
+          ),
+        });
+      }),
     );
+
+    if (restoredPrompt) {
+      const { text, contexts } = restoredPrompt;
+      setSelectedContexts(contexts);
+      setRevertedDraft({ id: Date.now(), text });
+    }
   }, [selectedThreadId, setThreads]);
+
+  const handleEditMessage = useCallback(
+    (threadId: string, targetMsg: AiMessage) => {
+      if (isSending) {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+        sendingThreadIdRef.current = null;
+        setIsSending(false);
+      }
+
+      setThreads((prev) =>
+        prev.map((t) => {
+          if (t.id !== threadId) return t;
+          const idx = t.messages.findIndex((m) => m.id === targetMsg.id);
+          if (idx < 0) return t;
+          const nextMessages = [...t.messages];
+          // If an assistant reply immediately follows as the last turn, drop both
+          // so editing & resending replaces that turn cleanly.
+          const nextMsg = nextMessages[idx + 1];
+          const removeCount =
+            nextMsg && !nextMsg.isUser() && idx + 1 === nextMessages.length - 1
+              ? 2
+              : 1;
+          nextMessages.splice(idx, removeCount);
+          return t.withPatch({
+            isRunning: false,
+            messages: nextMessages,
+          });
+        }),
+      );
+
+      setSelectedContexts(targetMsg.contexts);
+      setRevertedDraft({ id: Date.now(), text: targetMsg.content });
+    },
+    [isSending, setThreads],
+  );
 
   const handleSpeakReply = useCallback(
     (_threadId: string, spokenText: string) => {
@@ -1257,6 +1330,7 @@ export function useCommandCenterSession() {
     isSending,
     noticeBanner,
     setNoticeBanner,
+    revertedDraft,
     handleSelectThread,
     handleNewSession,
     handleDeleteThread,
@@ -1266,6 +1340,7 @@ export function useCommandCenterSession() {
     handleStopGeneration,
     handleSpeakReply,
     handleRetryMessage,
+    handleEditMessage,
     handleResumeInterrupt,
   };
 }
