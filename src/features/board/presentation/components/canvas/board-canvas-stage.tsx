@@ -161,9 +161,11 @@ export function BoardCanvasStage({
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
-  const [isAnalyzingSelection, setIsAnalyzingSelection] = useState(false);
-  const [selectionRecognition, setSelectionRecognition] =
-    useState<RecognizeMathResponse | null>(null);
+  const [recognitionState, setRecognitionState] = useState<{
+    selectionKey: string;
+    result: RecognizeMathResponse | null;
+    done: boolean;
+  } | null>(null);
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
@@ -505,32 +507,30 @@ export function BoardCanvasStage({
     [canEdit, onStrokesReplaced, selectedDiagramStroke],
   );
 
+  const selectionKey = useMemo(
+    () => Array.from(selectedIds).sort().join(","),
+    [selectedIds],
+  );
+
+  const hasRecognizableSelection = useMemo(() => {
+    if (selectedIds.size === 0) return false;
+    return strokes.some(
+      (s) =>
+        selectedIds.has(s.id) &&
+        ((s.kind ?? "freehand") === "freehand" ||
+          s.kind === "text" ||
+          s.kind === "symbol"),
+    );
+  }, [selectedIds, strokes]);
+
   // Automatically classify selected ink (Math / Chemistry / Physics / English) the instant a lasso finishes
   useEffect(() => {
-    if (selectedIds.size === 0) {
-      setIsAnalyzingSelection(false);
-      setSelectionRecognition(null);
-      return;
-    }
+    if (!selectionKey || !hasRecognizableSelection) return;
 
     const selectedStrokes = strokesRef.current.filter((s) =>
       selectedIds.has(s.id),
     );
-    const hasInkOrText = selectedStrokes.some(
-      (s) =>
-        (s.kind ?? "freehand") === "freehand" ||
-        s.kind === "text" ||
-        s.kind === "symbol",
-    );
-    if (!hasInkOrText) {
-      setIsAnalyzingSelection(false);
-      setSelectionRecognition(null);
-      return;
-    }
-
     let cancelled = false;
-    setIsAnalyzingSelection(true);
-    setSelectionRecognition(null);
 
     const run = async () => {
       try {
@@ -545,15 +545,11 @@ export function BoardCanvasStage({
           hintText: textStroke?.text?.trim() ?? null,
         });
         if (!cancelled) {
-          setSelectionRecognition(res);
+          setRecognitionState({ selectionKey, result: res, done: true });
         }
       } catch {
         if (!cancelled) {
-          setSelectionRecognition(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsAnalyzingSelection(false);
+          setRecognitionState({ selectionKey, result: null, done: true });
         }
       }
     };
@@ -562,7 +558,16 @@ export function BoardCanvasStage({
     return () => {
       cancelled = true;
     };
-  }, [selectedIds]);
+  }, [hasRecognizableSelection, selectedIds, selectionKey]);
+
+  const isAnalyzingSelection =
+    Boolean(selectionKey) &&
+    hasRecognizableSelection &&
+    recognitionState?.selectionKey !== selectionKey;
+  const selectionRecognition =
+    selectionKey && recognitionState?.selectionKey === selectionKey
+      ? recognitionState.result
+      : null;
 
   const handlePlotSelectedGraph = useCallback(
     async (expression: string) => {
