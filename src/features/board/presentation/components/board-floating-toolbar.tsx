@@ -123,46 +123,30 @@ export function BoardFloatingToolbar({
     }
   };
 
-  /**
-   * Exact UX rule:
-   * - Clicking an INACTIVE popover tool activates it AND opens its pop-up.
-   * - Clicking an ALREADY ACTIVE popover tool does NOT open its pop-up.
-   * - Long-pressing an ALREADY ACTIVE popover tool opens its pop-up.
-   */
-  const bindPopoverToolHandlers = (tool: PopoverTool) => ({
-    onPointerDown: () => {
-      longPressTriggeredRef.current = false;
-      clearLongPress();
-      if (activeTool === tool) {
-        longPressTimerRef.current = window.setTimeout(() => {
-          longPressTriggeredRef.current = true;
-          setOpenPopover(tool);
-        }, LONG_PRESS_MS);
-      }
-    },
-    onPointerUp: () => {
-      clearLongPress();
-    },
-    onPointerLeave: () => {
-      clearLongPress();
-    },
-    onPointerCancel: () => {
-      clearLongPress();
-    },
-    onClick: () => {
-      if (longPressTriggeredRef.current) {
-        longPressTriggeredRef.current = false;
-        return;
-      }
-      if (activeTool !== tool) {
-        onSelectTool(tool);
+  const handlePopoverToolPointerDown = (tool: PopoverTool) => {
+    longPressTriggeredRef.current = false;
+    clearLongPress();
+    if (activeTool === tool) {
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTriggeredRef.current = true;
         setOpenPopover(tool);
-      } else {
-        // Already active: normal click does NOT open the pop-up
-        setOpenPopover(null);
-      }
-    },
-  });
+      }, LONG_PRESS_MS);
+    }
+  };
+
+  const handlePopoverToolClick = (tool: PopoverTool) => {
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      return;
+    }
+    if (activeTool !== tool) {
+      onSelectTool(tool);
+      setOpenPopover(tool);
+    } else {
+      // Already active: normal click does NOT open the pop-up
+      setOpenPopover(null);
+    }
+  };
 
   const handleSimpleToolClick = (tool: BoardToolId) => {
     setOpenPopover(null);
@@ -264,7 +248,11 @@ export function BoardFloatingToolbar({
             title="Pen (P) — Long-press when active for options"
             aria-label="Pen"
             aria-expanded={openPopover === "pen"}
-            {...bindPopoverToolHandlers("pen")}
+            onPointerDown={() => handlePopoverToolPointerDown("pen")}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onClick={() => handlePopoverToolClick("pen")}
             className={cn(
               "relative size-8 rounded-xl",
               activeTool === "pen" &&
@@ -288,7 +276,11 @@ export function BoardFloatingToolbar({
             title="Eraser (E) — Long-press when active for options"
             aria-label="Eraser"
             aria-expanded={openPopover === "eraser"}
-            {...bindPopoverToolHandlers("eraser")}
+            onPointerDown={() => handlePopoverToolPointerDown("eraser")}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onClick={() => handlePopoverToolClick("eraser")}
             className={cn(
               "size-8 rounded-xl",
               activeTool === "eraser" &&
@@ -307,7 +299,11 @@ export function BoardFloatingToolbar({
             title="Shapes (S) — Long-press when active for options"
             aria-label="Shapes"
             aria-expanded={openPopover === "shape"}
-            {...bindPopoverToolHandlers("shape")}
+            onPointerDown={() => handlePopoverToolPointerDown("shape")}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onClick={() => handlePopoverToolClick("shape")}
             className={cn(
               "size-8 rounded-xl",
               activeTool === "shape" &&

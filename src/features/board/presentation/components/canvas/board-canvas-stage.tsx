@@ -175,7 +175,7 @@ export function BoardCanvasStage({
     return () => observer.disconnect();
   }, []);
 
-  const paint = useCallback(() => {
+  const paint = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -204,21 +204,12 @@ export function BoardCanvasStage({
       pointer.lassoRef.current,
       isDarkTheme,
     );
-  }, [
-    size.width,
-    size.height,
-    viewport,
-    surfaceStyle,
-    strokes,
-    selectedIds,
-    pointer.activeStrokeRef,
-    pointer.lassoRef,
-  ]);
+  };
 
   useEffect(() => {
     paintRef.current = paint;
     paint();
-  }, [paint]);
+  });
 
   useBoardKeyboardShortcuts({
     canEdit,
