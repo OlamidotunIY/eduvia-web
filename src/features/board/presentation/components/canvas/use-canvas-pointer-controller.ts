@@ -8,6 +8,7 @@ import {
   BOARD_INK_PALETTE,
   eraseStrokesPartially,
   findTopmostStrokeAt,
+  pointInPolygon,
   screenToWorld,
   selectStrokesInLasso,
   translateStroke,
@@ -24,7 +25,6 @@ import type {
 interface UseCanvasPointerControllerParams {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   cursorDotRef: React.RefObject<HTMLDivElement | null>;
-  strokes: BoardCanvasStroke[];
   strokesRef: React.RefObject<BoardCanvasStroke[]>;
   viewport: ViewportState;
   surfaceStyle: BoardSurfaceStyle;
@@ -38,7 +38,9 @@ interface UseCanvasPointerControllerParams {
   shapeFill: boolean;
   canEdit: boolean;
   selectedIds: Set<string>;
+  selectedLassoRef: React.RefObject<Point2D[] | null>;
   setSelectedIds: (ids: Set<string>) => void;
+  setSelectedLasso: (polygon: Point2D[] | null) => void;
   setViewport: (partial: Partial<ViewportState>) => void;
   onStartTextDraft: (world: Point2D) => void;
   onStrokeCommitted: (stroke: BoardCanvasStroke) => void;
@@ -53,7 +55,6 @@ type PressurePoint = { x: number; y: number; pressure?: number };
 export function useCanvasPointerController({
   canvasRef,
   cursorDotRef,
-  strokes,
   strokesRef,
   viewport,
   surfaceStyle,
@@ -67,7 +68,9 @@ export function useCanvasPointerController({
   shapeFill,
   canEdit,
   selectedIds,
+  selectedLassoRef,
   setSelectedIds,
+  setSelectedLasso,
   setViewport,
   onStartTextDraft,
   onStrokeCommitted,
@@ -234,20 +237,24 @@ export function useCanvasPointerController({
     }
 
     if (effectiveTool === "select") {
-      const hit = findTopmostStrokeAt(worldPt, strokes, 12 / viewport.zoom);
-      if (hit) {
-        const nextSet = selectedIds.has(hit.id)
-          ? selectedIds
-          : new Set([hit.id]);
-        setSelectedIds(nextSet);
+      const existingLasso = selectedLassoRef.current;
+      if (
+        existingLasso &&
+        existingLasso.length >= 3 &&
+        selectedIds.size > 0 &&
+        pointInPolygon(worldPt, existingLasso)
+      ) {
         if (canEdit) {
           dragSelectionRef.current = { lastWorld: worldPt, moved: false };
         }
-      } else {
-        setSelectedIds(new Set());
-        lassoRef.current = [worldPt];
-        paint();
+        return;
       }
+
+      // Clicking outside clears the current area selection and begins a new freehand lasso
+      setSelectedIds(new Set());
+      setSelectedLasso(null);
+      lassoRef.current = [worldPt];
+      paint();
       return;
     }
 
@@ -355,11 +362,19 @@ export function useCanvasPointerController({
       if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
         dragSelectionRef.current.lastWorld = worldPt;
         dragSelectionRef.current.moved = true;
-        onStrokesReplaced(
-          strokesRef.current.map((s) =>
-            selectedIds.has(s.id) ? translateStroke(s, dx, dy) : s,
-          ),
+        const nextStrokes = strokesRef.current.map((s) =>
+          selectedIds.has(s.id) ? translateStroke(s, dx, dy) : s,
         );
+        strokesRef.current = nextStrokes;
+        onStrokesReplaced(nextStrokes);
+        if (selectedLassoRef.current) {
+          const movedLasso = selectedLassoRef.current.map((pt) => ({
+            x: pt.x + dx,
+            y: pt.y + dy,
+          }));
+          selectedLassoRef.current = movedLasso;
+          setSelectedLasso(movedLasso);
+        }
       }
       return;
     }
@@ -428,7 +443,22 @@ export function useCanvasPointerController({
       const polygon = lassoRef.current;
       lassoRef.current = null;
       if (polygon.length >= 3) {
-        setSelectedIds(new Set(selectStrokesInLasso(polygon, strokesRef.current)));
+        const matched = selectStrokesInLasso(polygon, strokesRef.current);
+        if (matched.length > 0) {
+          // Keep the exact drawn area selected when it contains content
+          setSelectedIds(new Set(matched));
+          selectedLassoRef.current = polygon;
+          setSelectedLasso(polygon);
+        } else {
+          // Empty area with no content is ignored
+          setSelectedIds(new Set());
+          selectedLassoRef.current = null;
+          setSelectedLasso(null);
+        }
+      } else {
+        setSelectedIds(new Set());
+        selectedLassoRef.current = null;
+        setSelectedLasso(null);
       }
       paint();
       return;

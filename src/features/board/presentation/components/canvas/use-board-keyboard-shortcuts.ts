@@ -20,6 +20,11 @@ interface UseBoardKeyboardShortcutsParams {
   setActiveTool: (tool: BoardToolId) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onDuplicateSelection: () => void;
+  onCopySelection: () => void;
+  onCutSelection: () => void;
+  onPasteClipboard: () => void;
+  onClearSelection: () => void;
   onStrokesReplaced: (strokes: BoardCanvasStroke[]) => void;
 }
 
@@ -32,6 +37,11 @@ export function useBoardKeyboardShortcuts({
   setActiveTool,
   onUndo,
   onRedo,
+  onDuplicateSelection,
+  onCopySelection,
+  onCutSelection,
+  onPasteClipboard,
+  onClearSelection,
   onStrokesReplaced,
 }: UseBoardKeyboardShortcutsParams) {
   useEffect(() => {
@@ -49,16 +59,48 @@ export function useBoardKeyboardShortcuts({
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      if (e.key === "Escape" && selectedIds.size > 0) {
+        onClearSelection();
+        return;
+      }
+
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === "z") {
         e.preventDefault();
         if (e.shiftKey) onRedo();
         else onUndo();
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+      if (mod && key === "y") {
         e.preventDefault();
         onRedo();
+        return;
+      }
+
+      if (mod && key === "c" && selectedIds.size > 0) {
+        e.preventDefault();
+        onCopySelection();
+        return;
+      }
+
+      if (mod && key === "x" && canEdit && selectedIds.size > 0) {
+        e.preventDefault();
+        onCutSelection();
+        return;
+      }
+
+      if (mod && key === "v" && canEdit) {
+        e.preventDefault();
+        onPasteClipboard();
+        return;
+      }
+
+      if (mod && key === "d" && canEdit && selectedIds.size > 0) {
+        e.preventDefault();
+        onDuplicateSelection();
         return;
       }
 
@@ -70,12 +112,13 @@ export function useBoardKeyboardShortcuts({
         e.preventDefault();
         const next = strokesRef.current.filter((s) => !selectedIds.has(s.id));
         setSelectedIds(new Set());
+        onClearSelection();
         onStrokesReplaced(next);
         return;
       }
 
-      const mapped = KEY_TO_TOOL[e.key.toLowerCase()];
-      if (mapped && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const mapped = KEY_TO_TOOL[key];
+      if (mapped && !mod && !e.altKey) {
         setActiveTool(mapped);
       }
     };
@@ -92,6 +135,11 @@ export function useBoardKeyboardShortcuts({
     };
   }, [
     canEdit,
+    onClearSelection,
+    onCopySelection,
+    onCutSelection,
+    onDuplicateSelection,
+    onPasteClipboard,
     onRedo,
     onStrokesReplaced,
     onUndo,

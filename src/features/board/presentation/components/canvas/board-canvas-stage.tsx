@@ -1,12 +1,15 @@
 import { Info, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
   computeAllBounds,
   computeFitViewport,
   renderBoardFrame,
+  translateStroke,
+  worldToScreen,
   zoomAtPoint,
+  type Point2D,
 } from "../../../application/engine";
 import {
   boardSessionStore,
@@ -15,6 +18,10 @@ import {
 import { BoardFloatingToolbar } from "../board-floating-toolbar";
 import { BoardViewportControls } from "../board-viewport-controls";
 import {
+  SelectionActionBar,
+  type ScreenSelectionBounds,
+} from "../toolbar/selection-action-bar";
+import {
   BoardTextDraftOverlay,
   type BoardTextDraft,
 } from "./board-text-draft-overlay";
@@ -22,6 +29,11 @@ import { useBoardKeyboardShortcuts } from "./use-board-keyboard-shortcuts";
 import { useCanvasPointerController } from "./use-canvas-pointer-controller";
 
 const STYLUS_TIP_STORAGE_KEY = "eduvia.board.stylusTipDismissed.v1";
+
+interface BoardClipboard {
+  strokes: BoardCanvasStroke[];
+  lasso: Point2D[] | null;
+}
 
 interface BoardCanvasStageProps {
   strokes: BoardCanvasStroke[];
@@ -80,6 +92,9 @@ export function BoardCanvasStage({
 
   const [size, setSize] = useState({ width: 1200, height: 720 });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedLasso, setSelectedLasso] = useState<Point2D[] | null>(null);
+  const selectedLassoRef = useRef<Point2D[] | null>(null);
+  const clipboardRef = useRef<BoardClipboard | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
@@ -88,6 +103,26 @@ export function BoardCanvasStage({
   useEffect(() => {
     strokesRef.current = strokes;
   }, [strokes]);
+
+  useEffect(() => {
+    selectedLassoRef.current = selectedLasso;
+  }, [selectedLasso]);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    selectedLassoRef.current = null;
+    setSelectedLasso(null);
+  }, []);
+
+  const handleSelectTool = useCallback(
+    (tool: BoardToolId) => {
+      if (tool !== "select") {
+        clearSelection();
+      }
+      setActiveTool(tool);
+    },
+    [clearSelection, setActiveTool],
+  );
 
   // Prevent browser touch scrolling from hijacking stylus input on the canvas
   useEffect(() => {
@@ -126,6 +161,93 @@ export function BoardCanvasStage({
     }
   };
 
+  // Selection Area Actions (Duplicate / Copy / Cut / Paste / Delete)
+  const handleDuplicateSelection = useCallback(() => {
+    if (!canEdit || selectedIds.size === 0) return;
+    const offset = 24 / viewport.zoom;
+    const selectedStrokes = strokesRef.current.filter((s) =>
+      selectedIds.has(s.id),
+    );
+    if (selectedStrokes.length === 0) return;
+
+    const clones = selectedStrokes.map((s) => ({
+      ...translateStroke(s, offset, offset),
+      id: crypto.randomUUID(),
+    }));
+    const nextStrokes = [...strokesRef.current, ...clones];
+    strokesRef.current = nextStrokes;
+    onStrokesReplaced(nextStrokes);
+    setSelectedIds(new Set(clones.map((c) => c.id)));
+    if (selectedLassoRef.current) {
+      const shiftedLasso = selectedLassoRef.current.map((pt) => ({
+        x: pt.x + offset,
+        y: pt.y + offset,
+      }));
+      selectedLassoRef.current = shiftedLasso;
+      setSelectedLasso(shiftedLasso);
+    }
+  }, [canEdit, onStrokesReplaced, selectedIds, viewport.zoom]);
+
+  const handleCopySelection = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    const selectedStrokes = strokesRef.current.filter((s) =>
+      selectedIds.has(s.id),
+    );
+    if (selectedStrokes.length === 0) return;
+    clipboardRef.current = {
+      strokes: selectedStrokes.map((s) => ({
+        ...s,
+        points: s.points.map((pt) => ({ ...pt })),
+      })),
+      lasso: selectedLassoRef.current
+        ? selectedLassoRef.current.map((pt) => ({ ...pt }))
+        : null,
+    };
+  }, [selectedIds]);
+
+  const handleCutSelection = useCallback(() => {
+    if (!canEdit || selectedIds.size === 0) return;
+    handleCopySelection();
+    const nextStrokes = strokesRef.current.filter(
+      (s) => !selectedIds.has(s.id),
+    );
+    strokesRef.current = nextStrokes;
+    onStrokesReplaced(nextStrokes);
+    clearSelection();
+  }, [canEdit, clearSelection, handleCopySelection, onStrokesReplaced, selectedIds]);
+
+  const handlePasteClipboard = useCallback(() => {
+    const clip = clipboardRef.current;
+    if (!canEdit || !clip || clip.strokes.length === 0) return;
+    const offset = 28 / viewport.zoom;
+    const clones = clip.strokes.map((s) => ({
+      ...translateStroke(s, offset, offset),
+      id: crypto.randomUUID(),
+    }));
+    const nextStrokes = [...strokesRef.current, ...clones];
+    strokesRef.current = nextStrokes;
+    onStrokesReplaced(nextStrokes);
+
+    const shiftedLasso = clip.lasso
+      ? clip.lasso.map((pt) => ({ x: pt.x + offset, y: pt.y + offset }))
+      : null;
+    clipboardRef.current = { strokes: clones, lasso: shiftedLasso };
+    setActiveTool("select");
+    setSelectedIds(new Set(clones.map((c) => c.id)));
+    selectedLassoRef.current = shiftedLasso;
+    setSelectedLasso(shiftedLasso);
+  }, [canEdit, onStrokesReplaced, setActiveTool, viewport.zoom]);
+
+  const handleDeleteSelection = useCallback(() => {
+    if (!canEdit || selectedIds.size === 0) return;
+    const nextStrokes = strokesRef.current.filter(
+      (s) => !selectedIds.has(s.id),
+    );
+    strokesRef.current = nextStrokes;
+    onStrokesReplaced(nextStrokes);
+    clearSelection();
+  }, [canEdit, clearSelection, onStrokesReplaced, selectedIds]);
+
   const effectiveTool: BoardToolId = spacePressed
     ? "hand"
     : !canEdit && activeTool !== "select" && activeTool !== "hand"
@@ -136,7 +258,6 @@ export function BoardCanvasStage({
   const pointer = useCanvasPointerController({
     canvasRef,
     cursorDotRef,
-    strokes,
     strokesRef,
     viewport,
     surfaceStyle,
@@ -150,7 +271,9 @@ export function BoardCanvasStage({
     shapeFill,
     canEdit,
     selectedIds,
+    selectedLassoRef,
     setSelectedIds,
+    setSelectedLasso,
     setViewport,
     onStartTextDraft: (world) => setTextDraft({ world, value: "" }),
     onStrokeCommitted,
@@ -203,6 +326,7 @@ export function BoardCanvasStage({
       selectedIds,
       pointer.lassoRef.current,
       isDarkTheme,
+      selectedLassoRef.current,
     );
   };
 
@@ -217,11 +341,35 @@ export function BoardCanvasStage({
     strokesRef,
     setSpacePressed,
     setSelectedIds,
-    setActiveTool,
+    setActiveTool: handleSelectTool,
     onUndo,
     onRedo,
+    onDuplicateSelection: handleDuplicateSelection,
+    onCopySelection: handleCopySelection,
+    onCutSelection: handleCutSelection,
+    onPasteClipboard: handlePasteClipboard,
+    onClearSelection: clearSelection,
     onStrokesReplaced,
   });
+
+  const selectionScreenBounds: ScreenSelectionBounds | null = useMemo(() => {
+    if (!selectedLasso || selectedLasso.length < 3 || selectedIds.size === 0) {
+      return null;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const pt of selectedLasso) {
+      const screen = worldToScreen(pt, viewport);
+      if (screen.x < minX) minX = screen.x;
+      if (screen.y < minY) minY = screen.y;
+      if (screen.x > maxX) maxX = screen.x;
+      if (screen.y > maxY) maxY = screen.y;
+    }
+    if (!Number.isFinite(minX)) return null;
+    return { minX, minY, maxX, maxY };
+  }, [selectedIds.size, selectedLasso, viewport]);
 
   const commitTextDraft = () => {
     if (!textDraft) return;
@@ -294,6 +442,19 @@ export function BoardCanvasStage({
         }}
       />
 
+      {/* Contextual Selection Action Bar (only visible when an area with content is selected) */}
+      {selectionScreenBounds ? (
+        <SelectionActionBar
+          bounds={selectionScreenBounds}
+          containerSize={size}
+          canEdit={canEdit}
+          onDuplicate={handleDuplicateSelection}
+          onCopy={handleCopySelection}
+          onCut={handleCutSelection}
+          onDelete={handleDeleteSelection}
+        />
+      ) : null}
+
       {/* Silent Windows Ink Stylus Helper Tip (only appears if pen hovers without down) */}
       {showStylusTip ? (
         <div className="absolute top-3 left-1/2 z-20 flex max-w-md -translate-x-1/2 items-center gap-2.5 rounded-xl border border-amber-500/35 bg-background/95 px-3.5 py-2 text-xs text-foreground shadow-lg backdrop-blur-md">
@@ -302,8 +463,9 @@ export function BoardCanvasStage({
             <span className="font-medium text-foreground">
               Pen hovering but not writing?
             </span>{" "}
-            Turn off <span className="font-medium text-foreground">Windows Ink</span>{" "}
-            in your tablet driver for Chrome (or try Microsoft Edge).
+            Turn off{" "}
+            <span className="font-medium text-foreground">Windows Ink</span> in
+            your tablet driver for Chrome (or try Microsoft Edge).
           </p>
           <button
             type="button"
@@ -385,7 +547,7 @@ export function BoardCanvasStage({
             canUndo={canUndo}
             canRedo={canRedo}
             canEdit={canEdit}
-            onSelectTool={setActiveTool}
+            onSelectTool={handleSelectTool}
             onSelectPenVariant={setPenVariant}
             onSelectColor={setInkColor}
             onSelectWidth={setStrokeWidth}

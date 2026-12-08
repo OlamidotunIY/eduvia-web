@@ -470,8 +470,9 @@ export function renderBoardFrame(
   strokes: BoardCanvasStroke[],
   activeStroke: BoardCanvasStroke | null,
   selectedIds: ReadonlySet<string>,
-  lassoPoints: Point2D[] | null,
+  activeLassoPoints: Point2D[] | null,
   isDarkTheme: boolean,
+  committedLassoPoints: Point2D[] | null = null,
 ): void {
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -489,12 +490,17 @@ export function renderBoardFrame(
   ctx.translate(viewport.panX, viewport.panY);
   ctx.scale(viewport.zoom, viewport.zoom);
 
+  const hasCommittedLasso = Boolean(
+    committedLassoPoints && committedLassoPoints.length >= 3,
+  );
+
   for (const stroke of strokes) {
     renderStroke(
       ctx,
       stroke,
       isDarkTheme,
-      selectedIds.has(stroke.id),
+      // When a freehand area lasso is active, render the unified lasso area instead of per-stroke boxes
+      hasCommittedLasso ? false : selectedIds.has(stroke.id),
       surfaceStyle,
     );
   }
@@ -503,19 +509,28 @@ export function renderBoardFrame(
     renderStroke(ctx, activeStroke, isDarkTheme, false, surfaceStyle);
   }
 
-  if (lassoPoints && lassoPoints.length > 1) {
+  const lassoToDraw =
+    activeLassoPoints && activeLassoPoints.length > 1
+      ? activeLassoPoints
+      : hasCommittedLasso
+        ? committedLassoPoints
+        : null;
+
+  if (lassoToDraw && lassoToDraw.length > 1) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(lassoPoints[0].x, lassoPoints[0].y);
-    for (let i = 1; i < lassoPoints.length; i++) {
-      ctx.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+    ctx.moveTo(lassoToDraw[0].x, lassoToDraw[0].y);
+    for (let i = 1; i < lassoToDraw.length; i++) {
+      ctx.lineTo(lassoToDraw[i].x, lassoToDraw[i].y);
     }
     ctx.closePath();
-    ctx.fillStyle = "rgba(59, 130, 246, 0.12)";
+    ctx.fillStyle = hasCommittedLasso && !activeLassoPoints
+      ? "rgba(59, 130, 246, 0.09)"
+      : "rgba(59, 130, 246, 0.12)";
     ctx.fill();
     ctx.strokeStyle = "#3b82f6";
-    ctx.lineWidth = 1.5 / viewport.zoom;
-    ctx.setLineDash([5 / viewport.zoom, 4 / viewport.zoom]);
+    ctx.lineWidth = (hasCommittedLasso && !activeLassoPoints ? 1.75 : 1.5) / viewport.zoom;
+    ctx.setLineDash([6 / viewport.zoom, 4 / viewport.zoom]);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.stroke();
