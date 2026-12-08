@@ -79,6 +79,11 @@ export function BoardCanvasStage({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const blockTouch = (ev: TouchEvent) => {
+      if (ev.type === "touchstart") {
+        console.log("[EduviaBoard:Input] native touchstart", {
+          touches: ev.touches.length,
+        });
+      }
       ev.preventDefault();
     };
     canvas.addEventListener("touchstart", blockTouch, { passive: false });

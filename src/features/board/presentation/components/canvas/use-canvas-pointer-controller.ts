@@ -152,21 +152,19 @@ export function useCanvasPointerController({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const isPen = e.pointerType === "pen";
-    if (e.pointerType !== "mouse") {
-      penMoveLogCountRef.current = 0;
-      console.log("[EduviaBoard:Input] pointerdown", {
-        pointerId: e.pointerId,
-        pointerType: e.pointerType,
-        isPrimary: e.isPrimary,
-        button: e.button,
-        buttons: e.buttons,
-        pressure: e.pressure,
-        x: Math.round(e.clientX),
-        y: Math.round(e.clientY),
-        canEdit,
-        effectiveTool,
-      });
-    }
+    penMoveLogCountRef.current = 0;
+    console.log("[EduviaBoard:Input] pointerdown", {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      isPrimary: e.isPrimary,
+      button: e.button,
+      buttons: e.buttons,
+      pressure: e.pressure,
+      x: Math.round(e.clientX),
+      y: Math.round(e.clientY),
+      canEdit,
+      effectiveTool,
+    });
     if (!isPen && !e.isPrimary) return;
     if (
       !isPen &&

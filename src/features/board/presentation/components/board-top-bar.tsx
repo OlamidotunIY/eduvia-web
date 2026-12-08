@@ -68,6 +68,7 @@ export function BoardTopBar({
           type="button"
           variant="ghost"
           size="icon-xs"
+          nativeButton={false}
           render={<Link to={lessonRoute(lessonId)} />}
           aria-label="Back to lesson"
           className="size-8 shrink-0"
