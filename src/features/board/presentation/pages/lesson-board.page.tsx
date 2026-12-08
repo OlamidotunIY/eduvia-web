@@ -162,7 +162,7 @@ export function LessonBoardPage() {
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(document.fullscreenElement === boardRootRef.current);
+      setIsFullscreen(Boolean(document.fullscreenElement));
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
@@ -406,10 +406,8 @@ export function LessonBoardPage() {
   };
 
   const handleToggleFullscreen = () => {
-    const target = boardRootRef.current;
-    if (!target) return;
-    if (document.fullscreenElement !== target) {
-      void target.requestFullscreen?.();
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.();
     } else {
       void document.exitFullscreen?.();
     }
@@ -435,7 +433,12 @@ export function LessonBoardPage() {
   return (
     <div
       ref={boardRootRef}
-      className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background"
+      className={cn(
+        "flex flex-col overflow-hidden bg-background",
+        isFullscreen
+          ? "fixed inset-0 z-40 h-screen w-screen"
+          : "h-full min-h-0 w-full min-w-0 flex-1",
+      )}
     >
       <BoardTopBar
         lessonId={lessonId}

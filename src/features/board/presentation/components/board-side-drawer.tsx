@@ -54,7 +54,7 @@ export function BoardSideDrawer({
     >
       <SheetContent
         side="right"
-        className="w-full sm:max-w-2xl lg:max-w-3xl overflow-y-auto px-6 pb-8"
+        className="w-full data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-3xl overflow-y-auto px-6 pb-8"
       >
         {meta ? (
           <SheetHeader className="pb-4">

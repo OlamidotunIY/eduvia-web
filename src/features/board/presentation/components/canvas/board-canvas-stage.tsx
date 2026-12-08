@@ -256,21 +256,21 @@ export function BoardCanvasStage({
         }}
       />
 
-      {/* Solid glowing dot cursor for BOTH mouse & digital pen (no crosshair '+') */}
+      {/* Polished solid glowing dot cursor for BOTH mouse & digital pen (no '+' crosshair) */}
       <div
         ref={cursorDotRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-20 rounded-full"
+        className="pointer-events-none absolute top-0 left-0 z-20 rounded-full ring-1 ring-white/80 dark:ring-black/60"
         style={{
           opacity: 0,
           width:
             effectiveTool === "eraser"
-              ? 14
-              : Math.max(8, strokeWidth * 2 + 4),
+              ? 12
+              : Math.min(12, Math.max(6, strokeWidth + 4)),
           height:
             effectiveTool === "eraser"
-              ? 14
-              : Math.max(8, strokeWidth * 2 + 4),
+              ? 12
+              : Math.min(12, Math.max(6, strokeWidth + 4)),
           backgroundColor:
             effectiveTool === "eraser"
               ? "#ef4444"
@@ -279,11 +279,15 @@ export function BoardCanvasStage({
                 : inkColor,
           boxShadow:
             effectiveTool === "eraser"
-              ? "0 0 12px 3px rgba(239, 68, 68, 0.75)"
-              : `0 0 12px 3px ${
+              ? "0 0 8px 1px rgba(239, 68, 68, 0.9), 0 0 18px 3px rgba(239, 68, 68, 0.45)"
+              : `0 0 8px 1px ${
                   surfaceStyle === "blackboard" && inkColor === "#0f172a"
-                    ? "rgba(248, 250, 252, 0.75)"
+                    ? "rgba(248, 250, 252, 0.95)"
                     : inkColor
+                }, 0 0 18px 3px ${
+                  surfaceStyle === "blackboard" && inkColor === "#0f172a"
+                    ? "rgba(248, 250, 252, 0.45)"
+                    : `${inkColor}66`
                 }`,
         }}
       />
