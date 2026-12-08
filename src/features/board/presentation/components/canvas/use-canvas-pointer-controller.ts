@@ -1,17 +1,25 @@
 import { useRef } from "react";
-import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import type {
+  BoardCanvasStroke,
+  BoardEraserMode,
+  BoardSurfaceStyle,
+} from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
+  eraseStrokesPartially,
   findTopmostStrokeAt,
   screenToWorld,
-  selectStrokesInRect,
+  selectStrokesInLasso,
   translateStroke,
   zoomAtPoint,
-  type Bounds2D,
   type Point2D,
   type ViewportState,
 } from "../../../application/engine";
-import type { BoardToolId } from "../../../application/store/board-session.store";
+import type {
+  BoardPenVariant,
+  BoardShapeKind,
+  BoardToolId,
+} from "../../../application/store/board-session.store";
 
 interface UseCanvasPointerControllerParams {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -21,8 +29,13 @@ interface UseCanvasPointerControllerParams {
   viewport: ViewportState;
   surfaceStyle: BoardSurfaceStyle;
   effectiveTool: BoardToolId;
+  penVariant: BoardPenVariant;
   inkColor: string;
   strokeWidth: number;
+  eraserMode: BoardEraserMode;
+  eraserWidth: number;
+  activeShape: BoardShapeKind;
+  shapeFill: boolean;
   canEdit: boolean;
   selectedIds: Set<string>;
   setSelectedIds: (ids: Set<string>) => void;
@@ -30,6 +43,8 @@ interface UseCanvasPointerControllerParams {
   onStartTextDraft: (world: Point2D) => void;
   onStrokeCommitted: (stroke: BoardCanvasStroke) => void;
   onStrokesReplaced: (strokes: BoardCanvasStroke[]) => void;
+  onStylusBlockedDetected?: () => void;
+  onStylusWriteSucceeded?: () => void;
   paint: () => void;
 }
 
@@ -43,8 +58,13 @@ export function useCanvasPointerController({
   viewport,
   surfaceStyle,
   effectiveTool,
+  penVariant,
   inkColor,
   strokeWidth,
+  eraserMode,
+  eraserWidth,
+  activeShape,
+  shapeFill,
   canEdit,
   selectedIds,
   setSelectedIds,
@@ -52,12 +72,14 @@ export function useCanvasPointerController({
   onStartTextDraft,
   onStrokeCommitted,
   onStrokesReplaced,
+  onStylusBlockedDetected,
+  onStylusWriteSucceeded,
   paint,
 }: UseCanvasPointerControllerParams) {
   const activePointerIdRef = useRef<number | null>(null);
   const activeStrokeRef = useRef<BoardCanvasStroke | null>(null);
   const isErasingRef = useRef(false);
-  const marqueeRef = useRef<{ start: Point2D; current: Point2D } | null>(null);
+  const lassoRef = useRef<Point2D[] | null>(null);
   const panStartRef = useRef<{
     screen: Point2D;
     panX: number;
@@ -67,11 +89,17 @@ export function useCanvasPointerController({
     null,
   );
 
+  // Silent Windows Ink stylus detector state
+  const penHoverCountRef = useRef(0);
+  const penFirstHoverAtRef = useRef<number | null>(null);
+  const penPressedOnceRef = useRef(false);
+  const penTipTriggeredRef = useRef(false);
+
   const isNotebook = surfaceStyle === "notebook";
-  const isDrawingCursorTool =
-    effectiveTool !== "hand" &&
-    effectiveTool !== "select" &&
-    effectiveTool !== "text";
+  const isCustomCursorTool =
+    effectiveTool === "pen" ||
+    effectiveTool === "eraser" ||
+    effectiveTool === "shape";
 
   const getLocalScreenPoint = (clientX: number, clientY: number): Point2D => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -81,16 +109,39 @@ export function useCanvasPointerController({
     };
   };
 
-  // Ref-driven solid glowing dot cursor (120fps, zero React re-renders during writing)
-  const updateCursorDot = (screenPt: Point2D | null) => {
-    const dot = cursorDotRef.current;
-    if (!dot) return;
-    if (!screenPt || !isDrawingCursorTool) {
-      dot.style.opacity = "0";
+  // Ref-driven glowing dot / duster cursor (120fps, zero React re-renders during writing)
+  const updateCursorOverlay = (screenPt: Point2D | null) => {
+    const el = cursorDotRef.current;
+    if (!el) return;
+    if (!screenPt || !isCustomCursorTool) {
+      el.style.opacity = "0";
       return;
     }
-    dot.style.opacity = "1";
-    dot.style.transform = `translate3d(${screenPt.x}px, ${screenPt.y}px, 0) translate(-50%, -50%)`;
+    el.style.opacity = "1";
+    el.style.transform = `translate3d(${screenPt.x}px, ${screenPt.y}px, 0) translate(-50%, -50%)`;
+  };
+
+  const applyEraseAt = (worldPt: Point2D) => {
+    const worldRadius = Math.max(6, eraserWidth / (2 * viewport.zoom));
+    if (eraserMode === "partial") {
+      const { changed, nextStrokes } = eraseStrokesPartially(
+        worldPt,
+        worldRadius,
+        strokesRef.current,
+      );
+      if (changed) {
+        strokesRef.current = nextStrokes;
+        onStrokesReplaced(nextStrokes);
+      }
+      return;
+    }
+
+    const hit = findTopmostStrokeAt(worldPt, strokesRef.current, worldRadius);
+    if (hit) {
+      const next = strokesRef.current.filter((s) => s.id !== hit.id);
+      strokesRef.current = next;
+      onStrokesReplaced(next);
+    }
   };
 
   const startNewStroke = (worldPt: Point2D, pressure?: number) => {
@@ -98,19 +149,11 @@ export function useCanvasPointerController({
       0,
       BOARD_INK_PALETTE.indexOf(inkColor as (typeof BOARD_INK_PALETTE)[number]),
     );
-    const kind =
-      effectiveTool === "line"
-        ? "line"
-        : effectiveTool === "arrow"
-          ? "arrow"
-          : effectiveTool === "rectangle"
-            ? "rect"
-            : effectiveTool === "circle"
-              ? "ellipse"
-              : "freehand";
+    const isShape = effectiveTool === "shape";
+    const kind = isShape ? activeShape : "freehand";
 
     const firstPt: PressurePoint =
-      pressure !== undefined
+      pressure !== undefined && !isShape
         ? { x: worldPt.x, y: worldPt.y, pressure }
         : { x: worldPt.x, y: worldPt.y };
 
@@ -120,8 +163,10 @@ export function useCanvasPointerController({
       colorIndex,
       color: inkColor,
       strokeWidth,
-      isHighlighter: effectiveTool === "highlighter",
+      isHighlighter: false,
       kind,
+      penStyle: isShape ? undefined : penVariant,
+      fill: isShape ? shapeFill : undefined,
     };
     paint();
   };
@@ -151,6 +196,10 @@ export function useCanvasPointerController({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const isPen = e.pointerType === "pen";
+    if (isPen) {
+      penPressedOnceRef.current = true;
+      onStylusWriteSucceeded?.();
+    }
     if (!isPen && !e.isPrimary) return;
     if (
       !isPen &&
@@ -163,7 +212,6 @@ export function useCanvasPointerController({
     e.preventDefault();
     activePointerIdRef.current = e.pointerId;
 
-    // Only capture pointer for mouse/touch; some Windows Ink pen drivers cancel strokes on setPointerCapture
     if (!isPen) {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -174,7 +222,7 @@ export function useCanvasPointerController({
 
     const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
     const worldPt = screenToWorld(screenPt, viewport);
-    updateCursorDot(screenPt);
+    updateCursorOverlay(screenPt);
 
     if (effectiveTool === "hand" || e.button === 1) {
       panStartRef.current = {
@@ -197,7 +245,8 @@ export function useCanvasPointerController({
         }
       } else {
         setSelectedIds(new Set());
-        marqueeRef.current = { start: worldPt, current: worldPt };
+        lassoRef.current = [worldPt];
+        paint();
       }
       return;
     }
@@ -214,10 +263,7 @@ export function useCanvasPointerController({
       isPen && (e.button === 5 || (e.buttons & 32) !== 0);
     if (effectiveTool === "eraser" || isHardwareEraser) {
       isErasingRef.current = true;
-      const hit = findTopmostStrokeAt(worldPt, strokes, 16 / viewport.zoom);
-      if (hit) {
-        onStrokesReplaced(strokes.filter((s) => s.id !== hit.id));
-      }
+      applyEraseAt(worldPt);
       return;
     }
 
@@ -226,13 +272,34 @@ export function useCanvasPointerController({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
-    updateCursorDot(screenPt);
+    updateCursorOverlay(screenPt);
 
     const isPen = e.pointerType === "pen";
     const worldPt = screenToWorld(screenPt, viewport);
 
-    // Windows Ink resilience: if a pen is physically touching the tablet (pressure > 0 or primary button)
-    // and pointerdown was swallowed/cancelled by the driver, start the stroke seamlessly right here.
+    // Silent stylus hover-without-down detector (Windows Ink Chrome quirk)
+    if (
+      isPen &&
+      e.pressure === 0 &&
+      e.buttons === 0 &&
+      !penPressedOnceRef.current &&
+      !penTipTriggeredRef.current
+    ) {
+      const now = Date.now();
+      if (penFirstHoverAtRef.current === null) {
+        penFirstHoverAtRef.current = now;
+      }
+      penHoverCountRef.current += 1;
+      if (
+        penHoverCountRef.current >= 20 &&
+        now - penFirstHoverAtRef.current >= 2500
+      ) {
+        penTipTriggeredRef.current = true;
+        onStylusBlockedDetected?.();
+      }
+    }
+
+    // Windows Ink resilience: if pen has real pressure/buttons without pointerdown
     const penIsPressed = isPen && (e.pressure > 0 || (e.buttons & 1) !== 0);
     if (
       penIsPressed &&
@@ -241,16 +308,15 @@ export function useCanvasPointerController({
       !isErasingRef.current &&
       !panStartRef.current &&
       !dragSelectionRef.current &&
-      !marqueeRef.current
+      !lassoRef.current
     ) {
+      penPressedOnceRef.current = true;
+      onStylusWriteSucceeded?.();
       const isHardwareEraser = (e.buttons & 32) !== 0;
       if (effectiveTool === "eraser" || isHardwareEraser) {
         isErasingRef.current = true;
-      } else if (
-        effectiveTool !== "hand" &&
-        effectiveTool !== "select" &&
-        effectiveTool !== "text"
-      ) {
+        applyEraseAt(worldPt);
+      } else if (effectiveTool === "pen" || effectiveTool === "shape") {
         activePointerIdRef.current = e.pointerId;
         startNewStroke(worldPt, e.pressure || 0.5);
         return;
@@ -298,21 +364,17 @@ export function useCanvasPointerController({
       return;
     }
 
-    if (marqueeRef.current) {
-      marqueeRef.current.current = worldPt;
-      paint();
+    if (lassoRef.current) {
+      const prev = lassoRef.current[lassoRef.current.length - 1];
+      if (!prev || Math.hypot(worldPt.x - prev.x, worldPt.y - prev.y) >= 3 / viewport.zoom) {
+        lassoRef.current.push(worldPt);
+        paint();
+      }
       return;
     }
 
     if (isErasingRef.current && canEdit) {
-      const hit = findTopmostStrokeAt(
-        worldPt,
-        strokesRef.current,
-        16 / viewport.zoom,
-      );
-      if (hit) {
-        onStrokesReplaced(strokesRef.current.filter((s) => s.id !== hit.id));
-      }
+      applyEraseAt(worldPt);
       return;
     }
 
@@ -362,15 +424,12 @@ export function useCanvasPointerController({
     panStartRef.current = null;
     dragSelectionRef.current = null;
 
-    if (marqueeRef.current) {
-      const rect: Bounds2D = {
-        minX: Math.min(marqueeRef.current.start.x, marqueeRef.current.current.x),
-        minY: Math.min(marqueeRef.current.start.y, marqueeRef.current.current.y),
-        maxX: Math.max(marqueeRef.current.start.x, marqueeRef.current.current.x),
-        maxY: Math.max(marqueeRef.current.start.y, marqueeRef.current.current.y),
-      };
-      marqueeRef.current = null;
-      setSelectedIds(new Set(selectStrokesInRect(rect, strokesRef.current)));
+    if (lassoRef.current) {
+      const polygon = lassoRef.current;
+      lassoRef.current = null;
+      if (polygon.length >= 3) {
+        setSelectedIds(new Set(selectStrokesInLasso(polygon, strokesRef.current)));
+      }
       paint();
       return;
     }
@@ -384,12 +443,12 @@ export function useCanvasPointerController({
   };
 
   const handlePointerLeave = () => {
-    updateCursorDot(null);
+    updateCursorOverlay(null);
   };
 
   return {
     activeStrokeRef,
-    marqueeRef,
+    lassoRef,
     handleWheel,
     handlePointerDown,
     handlePointerMove,

@@ -6,12 +6,8 @@ const KEY_TO_TOOL: Record<string, BoardToolId> = {
   v: "select",
   h: "hand",
   p: "pen",
-  m: "highlighter",
   e: "eraser",
-  l: "line",
-  a: "arrow",
-  r: "rectangle",
-  o: "circle",
+  s: "shape",
   t: "text",
 };
 

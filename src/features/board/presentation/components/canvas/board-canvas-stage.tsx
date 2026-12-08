@@ -1,3 +1,4 @@
+import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import {
@@ -6,7 +7,6 @@ import {
   computeFitViewport,
   renderBoardFrame,
   zoomAtPoint,
-  type Bounds2D,
 } from "../../../application/engine";
 import {
   boardSessionStore,
@@ -20,6 +20,8 @@ import {
 } from "./board-text-draft-overlay";
 import { useBoardKeyboardShortcuts } from "./use-board-keyboard-shortcuts";
 import { useCanvasPointerController } from "./use-canvas-pointer-controller";
+
+const STYLUS_TIP_STORAGE_KEY = "eduvia.board.stylusTipDismissed.v1";
 
 interface BoardCanvasStageProps {
   strokes: BoardCanvasStroke[];
@@ -55,12 +57,24 @@ export function BoardCanvasStage({
   const cursorDotRef = useRef<HTMLDivElement | null>(null);
 
   const activeTool = boardSessionStore((s) => s.activeTool);
+  const penVariant = boardSessionStore((s) => s.penVariant);
   const inkColor = boardSessionStore((s) => s.inkColor);
+  const recentColors = boardSessionStore((s) => s.recentColors);
   const strokeWidth = boardSessionStore((s) => s.strokeWidth);
+  const eraserMode = boardSessionStore((s) => s.eraserMode);
+  const eraserWidth = boardSessionStore((s) => s.eraserWidth);
+  const activeShape = boardSessionStore((s) => s.activeShape);
+  const shapeFill = boardSessionStore((s) => s.shapeFill);
   const viewport = boardSessionStore((s) => s.viewport);
+
   const setActiveTool = boardSessionStore((s) => s.setActiveTool);
+  const setPenVariant = boardSessionStore((s) => s.setPenVariant);
   const setInkColor = boardSessionStore((s) => s.setInkColor);
   const setStrokeWidth = boardSessionStore((s) => s.setStrokeWidth);
+  const setEraserMode = boardSessionStore((s) => s.setEraserMode);
+  const setEraserWidth = boardSessionStore((s) => s.setEraserWidth);
+  const setActiveShape = boardSessionStore((s) => s.setActiveShape);
+  const setShapeFill = boardSessionStore((s) => s.setShapeFill);
   const setViewport = boardSessionStore((s) => s.setViewport);
   const resetViewport = boardSessionStore((s) => s.resetViewport);
 
@@ -68,13 +82,14 @@ export function BoardCanvasStage({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
+  const [showStylusTip, setShowStylusTip] = useState(false);
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
     strokesRef.current = strokes;
   }, [strokes]);
 
-  // Prevent Windows Ink / tablet touch gestures from hijacking stylus input on the canvas
+  // Prevent browser touch scrolling from hijacking stylus input on the canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -88,6 +103,28 @@ export function BoardCanvasStage({
       canvas.removeEventListener("touchmove", blockTouch);
     };
   }, []);
+
+  const handleStylusBlockedDetected = useCallback(() => {
+    try {
+      if (window.localStorage.getItem(STYLUS_TIP_STORAGE_KEY) === "1") return;
+    } catch {
+      // Ignore storage access errors
+    }
+    setShowStylusTip(true);
+  }, []);
+
+  const handleStylusWriteSucceeded = useCallback(() => {
+    setShowStylusTip(false);
+  }, []);
+
+  const dismissStylusTip = () => {
+    setShowStylusTip(false);
+    try {
+      window.localStorage.setItem(STYLUS_TIP_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   const effectiveTool: BoardToolId = spacePressed
     ? "hand"
@@ -104,8 +141,13 @@ export function BoardCanvasStage({
     viewport,
     surfaceStyle,
     effectiveTool,
+    penVariant,
     inkColor,
     strokeWidth,
+    eraserMode,
+    eraserWidth,
+    activeShape,
+    shapeFill,
     canEdit,
     selectedIds,
     setSelectedIds,
@@ -113,6 +155,8 @@ export function BoardCanvasStage({
     onStartTextDraft: (world) => setTextDraft({ world, value: "" }),
     onStrokeCommitted,
     onStrokesReplaced,
+    onStylusBlockedDetected: handleStylusBlockedDetected,
+    onStylusWriteSucceeded: handleStylusWriteSucceeded,
     paint: () => paintRef.current(),
   });
 
@@ -146,15 +190,6 @@ export function BoardCanvasStage({
     }
 
     const isDarkTheme = document.documentElement.classList.contains("dark");
-    const marqueeRaw = pointer.marqueeRef.current;
-    const marquee: Bounds2D | null = marqueeRaw
-      ? {
-          minX: Math.min(marqueeRaw.start.x, marqueeRaw.current.x),
-          minY: Math.min(marqueeRaw.start.y, marqueeRaw.current.y),
-          maxX: Math.max(marqueeRaw.start.x, marqueeRaw.current.x),
-          maxY: Math.max(marqueeRaw.start.y, marqueeRaw.current.y),
-        }
-      : null;
 
     renderBoardFrame(
       ctx,
@@ -166,7 +201,7 @@ export function BoardCanvasStage({
       strokes,
       pointer.activeStrokeRef.current,
       selectedIds,
-      marquee,
+      pointer.lassoRef.current,
       isDarkTheme,
     );
   }, [
@@ -177,7 +212,7 @@ export function BoardCanvasStage({
     strokes,
     selectedIds,
     pointer.activeStrokeRef,
-    pointer.marqueeRef,
+    pointer.lassoRef,
   ]);
 
   useEffect(() => {
@@ -228,6 +263,18 @@ export function BoardCanvasStage({
     setViewport(computeFitViewport(bounds, size));
   };
 
+  const isEraserCursor = effectiveTool === "eraser";
+  const resolvedDotColor =
+    surfaceStyle === "blackboard" && inkColor.toLowerCase() === "#0f172a"
+      ? "#f8fafc"
+      : inkColor;
+  const dusterVisualW = Math.max(
+    18,
+    Math.min(120, Math.round(eraserWidth * viewport.zoom)),
+  );
+  const dusterVisualH = Math.max(12, Math.round(dusterVisualW * 0.68));
+  const dotSize = Math.min(12, Math.max(6, strokeWidth + 4));
+
   return (
     <div
       ref={containerRef}
@@ -249,48 +296,66 @@ export function BoardCanvasStage({
             effectiveTool === "hand"
               ? "grab"
               : effectiveTool === "select"
-                ? "default"
+                ? "crosshair"
                 : effectiveTool === "text"
                   ? "text"
                   : "none",
         }}
       />
 
-      {/* Polished solid glowing dot cursor for BOTH mouse & digital pen (no '+' crosshair) */}
-      <div
-        ref={cursorDotRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-20 rounded-full ring-1 ring-white/80 dark:ring-black/60"
-        style={{
-          opacity: 0,
-          width:
-            effectiveTool === "eraser"
-              ? 12
-              : Math.min(12, Math.max(6, strokeWidth + 4)),
-          height:
-            effectiveTool === "eraser"
-              ? 12
-              : Math.min(12, Math.max(6, strokeWidth + 4)),
-          backgroundColor:
-            effectiveTool === "eraser"
-              ? "#ef4444"
-              : surfaceStyle === "blackboard" && inkColor === "#0f172a"
-                ? "#f8fafc"
-                : inkColor,
-          boxShadow:
-            effectiveTool === "eraser"
-              ? "0 0 8px 1px rgba(239, 68, 68, 0.9), 0 0 18px 3px rgba(239, 68, 68, 0.45)"
-              : `0 0 8px 1px ${
-                  surfaceStyle === "blackboard" && inkColor === "#0f172a"
-                    ? "rgba(248, 250, 252, 0.95)"
-                    : inkColor
-                }, 0 0 18px 3px ${
-                  surfaceStyle === "blackboard" && inkColor === "#0f172a"
-                    ? "rgba(248, 250, 252, 0.45)"
-                    : `${inkColor}66`
-                }`,
-        }}
-      />
+      {/* Silent Windows Ink Stylus Helper Tip (only appears if pen hovers without down) */}
+      {showStylusTip ? (
+        <div className="absolute top-3 left-1/2 z-20 flex max-w-md -translate-x-1/2 items-center gap-2.5 rounded-xl border border-amber-500/35 bg-background/95 px-3.5 py-2 text-xs text-foreground shadow-lg backdrop-blur-md">
+          <Info className="size-4 shrink-0 text-amber-500" />
+          <p className="leading-snug text-muted-foreground">
+            <span className="font-medium text-foreground">
+              Pen hovering but not writing?
+            </span>{" "}
+            Turn off <span className="font-medium text-foreground">Windows Ink</span>{" "}
+            in your tablet driver for Chrome (or try Microsoft Edge).
+          </p>
+          <button
+            type="button"
+            onClick={dismissStylusTip}
+            aria-label="Dismiss stylus tip"
+            className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Custom Canvas Cursor: Duster for Eraser, Solid Glowing Dot for Pen & Shapes */}
+      {isEraserCursor ? (
+        <div
+          ref={cursorDotRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col justify-between overflow-hidden rounded-md border border-slate-400/80 bg-slate-800/85 shadow-md"
+          style={{
+            opacity: 0,
+            width: dusterVisualW,
+            height: dusterVisualH,
+          }}
+        >
+          {/* Whiteboard duster handle strip */}
+          <div className="h-[34%] w-full bg-slate-200/90 dark:bg-slate-300/90" />
+          {/* Soft felt wiping pad */}
+          <div className="h-[66%] w-full border-t border-slate-500/60 bg-slate-700/80" />
+        </div>
+      ) : (
+        <div
+          ref={cursorDotRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 z-20 rounded-full ring-1 ring-white/80 dark:ring-black/60"
+          style={{
+            opacity: 0,
+            width: dotSize,
+            height: dotSize,
+            backgroundColor: resolvedDotColor,
+            boxShadow: `0 0 8px 1px ${resolvedDotColor}, 0 0 18px 3px ${resolvedDotColor}66`,
+          }}
+        />
+      )}
 
       {children ? (
         <div
@@ -318,14 +383,25 @@ export function BoardCanvasStage({
         <div className="pointer-events-auto">
           <BoardFloatingToolbar
             activeTool={effectiveTool}
+            penVariant={penVariant}
             inkColor={inkColor}
+            recentColors={recentColors}
             strokeWidth={strokeWidth}
+            eraserMode={eraserMode}
+            eraserWidth={eraserWidth}
+            activeShape={activeShape}
+            shapeFill={shapeFill}
             canUndo={canUndo}
             canRedo={canRedo}
             canEdit={canEdit}
             onSelectTool={setActiveTool}
+            onSelectPenVariant={setPenVariant}
             onSelectColor={setInkColor}
             onSelectWidth={setStrokeWidth}
+            onSelectEraserMode={setEraserMode}
+            onSelectEraserWidth={setEraserWidth}
+            onSelectShape={setActiveShape}
+            onToggleShapeFill={setShapeFill}
             onUndo={onUndo}
             onRedo={onRedo}
             onClear={onClearCanvas}

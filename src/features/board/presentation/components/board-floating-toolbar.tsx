@@ -1,54 +1,54 @@
 import {
-  ArrowUpRight,
-  Circle,
   Eraser,
+  Feather,
   Hand,
-  Highlighter,
-  Minus,
-  MousePointer2,
+  Lasso,
+  Pencil,
   PenTool,
   Redo2,
-  Square,
+  Shapes,
   Trash2,
   Type,
   Undo2,
 } from "lucide-react";
-import type { ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { BoardEraserMode } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { BOARD_INK_PALETTE } from "../../application/engine/stroke-renderer";
-import type { BoardToolId } from "../../application/store/board-session.store";
+import type {
+  BoardPenVariant,
+  BoardShapeKind,
+  BoardToolId,
+} from "../../application/store/board-session.store";
+import { EraserPopover } from "./toolbar/eraser-popover";
+import { PenPopover } from "./toolbar/pen-popover";
+import { ShapesPopover } from "./toolbar/shapes-popover";
 
-const TOOLS: Array<{
-  id: BoardToolId;
-  label: string;
-  shortcut: string;
-  icon: ComponentType<{ className?: string }>;
-}> = [
-  { id: "select", label: "Select", shortcut: "V", icon: MousePointer2 },
-  { id: "hand", label: "Pan", shortcut: "H", icon: Hand },
-  { id: "pen", label: "Pen", shortcut: "P", icon: PenTool },
-  { id: "highlighter", label: "Highlighter", shortcut: "M", icon: Highlighter },
-  { id: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
-  { id: "line", label: "Line", shortcut: "L", icon: Minus },
-  { id: "arrow", label: "Arrow", shortcut: "A", icon: ArrowUpRight },
-  { id: "rectangle", label: "Rectangle", shortcut: "R", icon: Square },
-  { id: "circle", label: "Circle", shortcut: "O", icon: Circle },
-  { id: "text", label: "Text", shortcut: "T", icon: Type },
-];
+type PopoverTool = "pen" | "eraser" | "shape";
 
-const STROKE_WIDTHS = [2, 4, 7] as const;
+const LONG_PRESS_MS = 360;
 
 interface BoardFloatingToolbarProps {
   activeTool: BoardToolId;
+  penVariant: BoardPenVariant;
   inkColor: string;
+  recentColors: string[];
   strokeWidth: number;
+  eraserMode: BoardEraserMode;
+  eraserWidth: number;
+  activeShape: BoardShapeKind;
+  shapeFill: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canEdit: boolean;
   onSelectTool: (tool: BoardToolId) => void;
+  onSelectPenVariant: (variant: BoardPenVariant) => void;
   onSelectColor: (color: string) => void;
   onSelectWidth: (width: number) => void;
+  onSelectEraserMode: (mode: BoardEraserMode) => void;
+  onSelectEraserWidth: (width: number) => void;
+  onSelectShape: (shape: BoardShapeKind) => void;
+  onToggleShapeFill: (fill: boolean) => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -56,137 +56,340 @@ interface BoardFloatingToolbarProps {
 
 export function BoardFloatingToolbar({
   activeTool,
+  penVariant,
   inkColor,
+  recentColors,
   strokeWidth,
+  eraserMode,
+  eraserWidth,
+  activeShape,
+  shapeFill,
   canUndo,
   canRedo,
   canEdit,
   onSelectTool,
+  onSelectPenVariant,
   onSelectColor,
   onSelectWidth,
+  onSelectEraserMode,
+  onSelectEraserWidth,
+  onSelectShape,
+  onToggleShapeFill,
   onUndo,
   onRedo,
   onClear,
 }: BoardFloatingToolbarProps) {
+  const [openPopover, setOpenPopover] = useState<PopoverTool | null>(null);
+  const toolbarRootRef = useRef<HTMLDivElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  // Dismiss any open pop-up when clicking anywhere outside the toolbar/pop-up
+  useEffect(() => {
+    if (!openPopover) return;
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      const root = toolbarRootRef.current;
+      if (root && !root.contains(e.target as Node)) {
+        setOpenPopover(null);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenPopover(null);
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown, true);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener(
+        "pointerdown",
+        handleOutsidePointerDown,
+        true,
+      );
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openPopover]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  /**
+   * Exact UX rule:
+   * - Clicking an INACTIVE popover tool activates it AND opens its pop-up.
+   * - Clicking an ALREADY ACTIVE popover tool does NOT open its pop-up.
+   * - Long-pressing an ALREADY ACTIVE popover tool opens its pop-up.
+   */
+  const bindPopoverToolHandlers = (tool: PopoverTool) => ({
+    onPointerDown: () => {
+      longPressTriggeredRef.current = false;
+      clearLongPress();
+      if (activeTool === tool) {
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTriggeredRef.current = true;
+          setOpenPopover(tool);
+        }, LONG_PRESS_MS);
+      }
+    },
+    onPointerUp: () => {
+      clearLongPress();
+    },
+    onPointerLeave: () => {
+      clearLongPress();
+    },
+    onPointerCancel: () => {
+      clearLongPress();
+    },
+    onClick: () => {
+      if (longPressTriggeredRef.current) {
+        longPressTriggeredRef.current = false;
+        return;
+      }
+      if (activeTool !== tool) {
+        onSelectTool(tool);
+        setOpenPopover(tool);
+      } else {
+        // Already active: normal click does NOT open the pop-up
+        setOpenPopover(null);
+      }
+    },
+  });
+
+  const handleSimpleToolClick = (tool: BoardToolId) => {
+    setOpenPopover(null);
+    onSelectTool(tool);
+  };
+
+  const ActivePenIcon =
+    penVariant === "fountain"
+      ? Feather
+      : penVariant === "pencil"
+        ? Pencil
+        : PenTool;
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/70 bg-background/92 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
-      <div className="flex items-center gap-0.5">
-        {TOOLS.map((tool) => {
-          const Icon = tool.icon;
-          const isReadOnlyTool = tool.id === "hand" || tool.id === "select";
-          const disabled = !canEdit && !isReadOnlyTool;
-          const active = activeTool === tool.id;
-          return (
-            <Button
-              key={tool.id}
-              type="button"
-              size="icon-xs"
-              variant={active ? "secondary" : "ghost"}
-              disabled={disabled}
-              onClick={() => onSelectTool(tool.id)}
-              title={`${tool.label} (${tool.shortcut})`}
-              aria-label={tool.label}
-              className={cn(
-                "size-8 rounded-xl",
-                active && "bg-primary/15 text-primary hover:bg-primary/20",
-              )}
-            >
-              <Icon className="size-4" />
-            </Button>
-          );
-        })}
-      </div>
-
-      {canEdit ? (
-        <>
-          <div className="h-5 w-px bg-border/70 mx-0.5" />
-
-          {/* Ink Palette */}
-          <div className="flex items-center gap-1">
-            {BOARD_INK_PALETTE.slice(0, 6).map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => onSelectColor(color)}
-                aria-label={`Ink color ${color}`}
-                className={cn(
-                  "size-5 rounded-full border transition-transform cursor-pointer",
-                  inkColor === color
-                    ? "scale-115 ring-2 ring-primary ring-offset-1 ring-offset-background border-transparent"
-                    : "border-border/60 hover:scale-105",
-                )}
-                style={{ backgroundColor: color }}
-              />
-            ))}
-          </div>
-
-          <div className="h-5 w-px bg-border/70 mx-0.5" />
-
-          {/* Stroke Width */}
-          <div className="flex items-center gap-0.5">
-            {STROKE_WIDTHS.map((width) => (
-              <button
-                key={width}
-                type="button"
-                onClick={() => onSelectWidth(width)}
-                title={`Stroke width ${width}px`}
-                className={cn(
-                  "grid size-7 place-items-center rounded-lg transition-colors cursor-pointer",
-                  strokeWidth === width
-                    ? "bg-primary/15 text-primary"
-                    : "hover:bg-secondary",
-                )}
-              >
-                <span
-                  className="rounded-full bg-current"
-                  style={{ width: width + 3, height: width + 3 }}
-                />
-              </button>
-            ))}
-          </div>
-
-          <div className="h-5 w-px bg-border/70 mx-0.5" />
-
-          {/* Undo / Redo / Clear */}
-          <div className="flex items-center gap-0.5">
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              disabled={!canUndo}
-              onClick={onUndo}
-              title="Undo (Ctrl+Z)"
-              aria-label="Undo"
-              className="size-8 rounded-xl"
-            >
-              <Undo2 className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              disabled={!canRedo}
-              onClick={onRedo}
-              title="Redo (Ctrl+Y)"
-              aria-label="Redo"
-              className="size-8 rounded-xl"
-            >
-              <Redo2 className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={onClear}
-              title="Clear canvas"
-              aria-label="Clear canvas"
-              className="size-8 rounded-xl text-destructive hover:text-destructive"
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        </>
+    <div ref={toolbarRootRef} className="relative flex flex-col items-start">
+      {/* Floating Pop-up anchored cleanly above the toolbar */}
+      {openPopover === "pen" && canEdit ? (
+        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+          <PenPopover
+            penVariant={penVariant}
+            strokeWidth={strokeWidth}
+            inkColor={inkColor}
+            recentColors={recentColors}
+            onSelectVariant={onSelectPenVariant}
+            onSelectWidth={onSelectWidth}
+            onSelectColor={onSelectColor}
+          />
+        </div>
       ) : null}
+
+      {openPopover === "eraser" && canEdit ? (
+        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+          <EraserPopover
+            eraserMode={eraserMode}
+            eraserWidth={eraserWidth}
+            onSelectMode={onSelectEraserMode}
+            onSelectWidth={onSelectEraserWidth}
+          />
+        </div>
+      ) : null}
+
+      {openPopover === "shape" && canEdit ? (
+        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+          <ShapesPopover
+            activeShape={activeShape}
+            shapeFill={shapeFill}
+            onSelectShape={(shape) => {
+              onSelectShape(shape);
+              setOpenPopover(null);
+            }}
+            onToggleFill={onToggleShapeFill}
+          />
+        </div>
+      ) : null}
+
+      {/* Compact Redesigned Bottom Toolbar */}
+      <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-background/92 px-2 py-1.5 shadow-lg backdrop-blur-md">
+        <div className="flex items-center gap-0.5">
+          {/* Freehand Lasso Select */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "select" ? "secondary" : "ghost"}
+            onClick={() => handleSimpleToolClick("select")}
+            title="Freehand Select (V)"
+            aria-label="Freehand Select"
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "select" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <Lasso className="size-4" />
+          </Button>
+
+          {/* Hand / Pan */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "hand" ? "secondary" : "ghost"}
+            onClick={() => handleSimpleToolClick("hand")}
+            title="Pan (H)"
+            aria-label="Pan"
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "hand" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <Hand className="size-4" />
+          </Button>
+
+          {/* Unified Pen (Normal / Fountain / Pencil + Width + Colors) */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "pen" ? "secondary" : "ghost"}
+            disabled={!canEdit}
+            title="Pen (P) — Long-press when active for options"
+            aria-label="Pen"
+            aria-expanded={openPopover === "pen"}
+            {...bindPopoverToolHandlers("pen")}
+            className={cn(
+              "relative size-8 rounded-xl",
+              activeTool === "pen" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <ActivePenIcon className="size-4" />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-1 bottom-1 size-2 rounded-full ring-1 ring-background"
+              style={{ backgroundColor: inkColor }}
+            />
+          </Button>
+
+          {/* Unified Eraser (Stroke / Area + Duster Size) */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "eraser" ? "secondary" : "ghost"}
+            disabled={!canEdit}
+            title="Eraser (E) — Long-press when active for options"
+            aria-label="Eraser"
+            aria-expanded={openPopover === "eraser"}
+            {...bindPopoverToolHandlers("eraser")}
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "eraser" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <Eraser className="size-4" />
+          </Button>
+
+          {/* Unified Shapes */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "shape" ? "secondary" : "ghost"}
+            disabled={!canEdit}
+            title="Shapes (S) — Long-press when active for options"
+            aria-label="Shapes"
+            aria-expanded={openPopover === "shape"}
+            {...bindPopoverToolHandlers("shape")}
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "shape" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <Shapes className="size-4" />
+          </Button>
+
+          {/* Text (kept as-is for now) */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "text" ? "secondary" : "ghost"}
+            disabled={!canEdit}
+            onClick={() => handleSimpleToolClick("text")}
+            title="Text (T)"
+            aria-label="Text"
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "text" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <Type className="size-4" />
+          </Button>
+        </div>
+
+        {canEdit ? (
+          <>
+            <div className="mx-0.5 h-5 w-px bg-border/70" />
+
+            {/* Undo / Redo / Clear */}
+            <div className="flex items-center gap-0.5">
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                disabled={!canUndo}
+                onClick={() => {
+                  setOpenPopover(null);
+                  onUndo();
+                }}
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo"
+                className="size-8 rounded-xl"
+              >
+                <Undo2 className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                disabled={!canRedo}
+                onClick={() => {
+                  setOpenPopover(null);
+                  onRedo();
+                }}
+                title="Redo (Ctrl+Y)"
+                aria-label="Redo"
+                className="size-8 rounded-xl"
+              >
+                <Redo2 className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onClear();
+                }}
+                title="Clear canvas"
+                aria-label="Clear canvas"
+                className="size-8 rounded-xl text-destructive hover:text-destructive"
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -117,9 +117,10 @@ export function renderSurfaceBackground(
   const offsetX = ((viewport.panX % step) + step) % step;
   const offsetY = ((viewport.panY % step) + step) % step;
 
-  ctx.strokeStyle = isDarkTheme && !isBoardWhite
-    ? "rgba(148, 163, 184, 0.14)"
-    : "rgba(100, 116, 139, 0.18)";
+  ctx.strokeStyle =
+    isDarkTheme && !isBoardWhite
+      ? "rgba(148, 163, 184, 0.14)"
+      : "rgba(100, 116, 139, 0.18)";
   ctx.lineWidth = 1;
 
   if (surfaceStyle === "notebook") {
@@ -152,7 +153,7 @@ function drawArrowHead(
   strokeWidth: number,
 ): void {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  const headLen = Math.max(10, strokeWidth * 4);
+  const headLen = Math.max(10, strokeWidth * 3.8);
   ctx.beginPath();
   ctx.moveTo(to.x, to.y);
   ctx.lineTo(
@@ -165,6 +166,54 @@ function drawArrowHead(
     to.y - headLen * Math.sin(angle + Math.PI / 6),
   );
   ctx.stroke();
+}
+
+function drawRegularPolygon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  sides: number,
+  startAngle = -Math.PI / 2,
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = startAngle + (i * Math.PI * 2) / sides;
+    const x = cx + Math.cos(a) * rx;
+    const y = cy + Math.sin(a) * ry;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawStarPolygon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  points = 5,
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / points;
+    const scale = i % 2 === 0 ? 1 : 0.44;
+    const x = cx + Math.cos(a) * rx * scale;
+    const y = cy + Math.sin(a) * ry * scale;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function applyOptionalFill(ctx: CanvasRenderingContext2D, fill?: boolean): void {
+  if (!fill) return;
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fill();
+  ctx.restore();
 }
 
 function getSvgPathFromStroke(points: number[][]): string {
@@ -204,12 +253,20 @@ export function renderStroke(
     ctx.globalAlpha = 0.34;
     ctx.lineWidth = Math.max(10, stroke.strokeWidth * 3.5);
   }
-  if (stroke.penStyle === "dashed") {
+  if (stroke.penStyle === "dashed" || kind === "dashedLine") {
     ctx.setLineDash([8, 6]);
   }
 
   const first = stroke.points[0];
   const last = stroke.points[stroke.points.length - 1];
+  const minX = Math.min(first.x, last.x);
+  const minY = Math.min(first.y, last.y);
+  const maxX = Math.max(first.x, last.x);
+  const maxY = Math.max(first.y, last.y);
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
 
   if (kind === "text" && stroke.text) {
     const fontSize = Math.max(16, stroke.strokeWidth * 6);
@@ -219,7 +276,7 @@ export function renderStroke(
     lines.forEach((line, idx) => {
       ctx.fillText(line, first.x, first.y + idx * fontSize * 1.3);
     });
-  } else if (kind === "line") {
+  } else if (kind === "line" || kind === "dashedLine") {
     ctx.beginPath();
     ctx.moveTo(first.x, first.y);
     ctx.lineTo(last.x, last.y);
@@ -230,32 +287,117 @@ export function renderStroke(
     ctx.lineTo(last.x, last.y);
     ctx.stroke();
     drawArrowHead(ctx, first, last, stroke.strokeWidth);
-  } else if (kind === "rect") {
-    const w = last.x - first.x;
-    const h = last.y - first.y;
-    if (stroke.fill) {
-      ctx.save();
-      ctx.globalAlpha = 0.14;
-      ctx.fillRect(first.x, first.y, w, h);
-      ctx.restore();
-    }
-    ctx.strokeRect(first.x, first.y, w, h);
-  } else if (kind === "ellipse") {
-    const cx = (first.x + last.x) / 2;
-    const cy = (first.y + last.y) / 2;
-    const rx = Math.abs(last.x - first.x) / 2;
-    const ry = Math.abs(last.y - first.y) / 2;
+  } else if (kind === "doubleArrow") {
     ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
-    if (stroke.fill) {
-      ctx.save();
-      ctx.globalAlpha = 0.14;
-      ctx.fill();
-      ctx.restore();
-    }
+    ctx.moveTo(first.x, first.y);
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+    drawArrowHead(ctx, first, last, stroke.strokeWidth);
+    drawArrowHead(ctx, last, first, stroke.strokeWidth);
+  } else if (kind === "rect") {
+    ctx.beginPath();
+    ctx.rect(minX, minY, w, h);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "roundedRect") {
+    const r = Math.min(18, Math.min(w, h) * 0.22);
+    ctx.beginPath();
+    ctx.roundRect(minX, minY, w, h, r);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "ellipse") {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "triangle") {
+    ctx.beginPath();
+    ctx.moveTo(cx, minY);
+    ctx.lineTo(maxX, maxY);
+    ctx.lineTo(minX, maxY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "rightTriangle") {
+    ctx.beginPath();
+    ctx.moveTo(minX, minY);
+    ctx.lineTo(minX, maxY);
+    ctx.lineTo(maxX, maxY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "diamond") {
+    ctx.beginPath();
+    ctx.moveTo(cx, minY);
+    ctx.lineTo(maxX, cy);
+    ctx.lineTo(cx, maxY);
+    ctx.lineTo(minX, cy);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "pentagon") {
+    drawRegularPolygon(ctx, cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 5);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "hexagon") {
+    drawRegularPolygon(ctx, cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 6, 0);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "star") {
+    drawStarPolygon(ctx, cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 5);
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "parallelogram") {
+    const skew = w * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(minX + skew, minY);
+    ctx.lineTo(maxX, minY);
+    ctx.lineTo(maxX - skew, maxY);
+    ctx.lineTo(minX, maxY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "trapezoid") {
+    const inset = w * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(minX + inset, minY);
+    ctx.lineTo(maxX - inset, minY);
+    ctx.lineTo(maxX, maxY);
+    ctx.lineTo(minX, maxY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+  } else if (kind === "axes") {
+    // 2D Cartesian X/Y axes with arrowheads
+    ctx.beginPath();
+    ctx.moveTo(minX, cy);
+    ctx.lineTo(maxX, cy);
+    ctx.moveTo(cx, maxY);
+    ctx.lineTo(cx, minY);
+    ctx.stroke();
+    drawArrowHead(ctx, { x: minX, y: cy }, { x: maxX, y: cy }, stroke.strokeWidth);
+    drawArrowHead(ctx, { x: cx, y: maxY }, { x: cx, y: minY }, stroke.strokeWidth);
+  } else if (kind === "speechBubble") {
+    const bodyH = h * 0.78;
+    const r = Math.min(14, Math.min(w, bodyH) * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(minX + r, minY);
+    ctx.lineTo(maxX - r, minY);
+    ctx.quadraticCurveTo(maxX, minY, maxX, minY + r);
+    ctx.lineTo(maxX, minY + bodyH - r);
+    ctx.quadraticCurveTo(maxX, minY + bodyH, maxX - r, minY + bodyH);
+    ctx.lineTo(minX + w * 0.38, minY + bodyH);
+    ctx.lineTo(minX + w * 0.18, maxY);
+    ctx.lineTo(minX + w * 0.22, minY + bodyH);
+    ctx.lineTo(minX + r, minY + bodyH);
+    ctx.quadraticCurveTo(minX, minY + bodyH, minX, minY + bodyH - r);
+    ctx.lineTo(minX, minY + r);
+    ctx.quadraticCurveTo(minX, minY, minX + r, minY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
   } else {
-    // Pressure-sensitive smooth calligraphy ink via perfect-freehand
+    // Pressure-sensitive smooth ink via perfect-freehand tuned per pen style
     const inputPoints = stroke.points.map((pt) => {
       const pressure = (pt as { x: number; y: number; pressure?: number }).pressure;
       return pressure !== undefined ? [pt.x, pt.y, pressure] : [pt.x, pt.y];
@@ -263,13 +405,34 @@ export function renderStroke(
     const hasRealPressure = stroke.points.some(
       (pt) => (pt as { pressure?: number }).pressure !== undefined,
     );
+
+    const penStyle = stroke.penStyle ?? "ballpoint";
+    const isFountain = penStyle === "fountain";
+    const isPencil = penStyle === "pencil";
+
+    if (isPencil) {
+      ctx.globalAlpha = 0.72;
+    }
+
     const outline = getStroke(inputPoints, {
       size: stroke.isHighlighter
         ? Math.max(14, stroke.strokeWidth * 4)
-        : Math.max(2.5, stroke.strokeWidth * 1.8),
-      thinning: stroke.isHighlighter ? 0 : 0.45,
-      smoothing: 0.55,
-      streamline: 0.5,
+        : isFountain
+          ? Math.max(2.6, stroke.strokeWidth * 2.1)
+          : isPencil
+            ? Math.max(1.8, stroke.strokeWidth * 1.45)
+            : Math.max(1.8, stroke.strokeWidth * 1.65),
+      thinning: stroke.isHighlighter
+        ? 0
+        : isFountain
+          ? 0.72
+          : isPencil
+            ? 0.28
+            : 0.2,
+      smoothing: isFountain ? 0.65 : isPencil ? 0.3 : 0.55,
+      streamline: isFountain ? 0.58 : isPencil ? 0.35 : 0.48,
+      start: isFountain ? { taper: 14, cap: true } : { cap: true },
+      end: isFountain ? { taper: 20, cap: true } : { cap: true },
       simulatePressure: !hasRealPressure,
     });
     const pathData = getSvgPathFromStroke(outline);
@@ -307,7 +470,7 @@ export function renderBoardFrame(
   strokes: BoardCanvasStroke[],
   activeStroke: BoardCanvasStroke | null,
   selectedIds: ReadonlySet<string>,
-  marqueeRect: Bounds2D | null,
+  lassoPoints: Point2D[] | null,
   isDarkTheme: boolean,
 ): void {
   ctx.save();
@@ -340,16 +503,22 @@ export function renderBoardFrame(
     renderStroke(ctx, activeStroke, isDarkTheme, false, surfaceStyle);
   }
 
-  if (marqueeRect) {
+  if (lassoPoints && lassoPoints.length > 1) {
     ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(lassoPoints[0].x, lassoPoints[0].y);
+    for (let i = 1; i < lassoPoints.length; i++) {
+      ctx.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+    }
+    ctx.closePath();
     ctx.fillStyle = "rgba(59, 130, 246, 0.12)";
+    ctx.fill();
     ctx.strokeStyle = "#3b82f6";
-    ctx.lineWidth = 1.25 / viewport.zoom;
-    ctx.setLineDash([4 / viewport.zoom, 4 / viewport.zoom]);
-    const w = marqueeRect.maxX - marqueeRect.minX;
-    const h = marqueeRect.maxY - marqueeRect.minY;
-    ctx.fillRect(marqueeRect.minX, marqueeRect.minY, w, h);
-    ctx.strokeRect(marqueeRect.minX, marqueeRect.minY, w, h);
+    ctx.lineWidth = 1.5 / viewport.zoom;
+    ctx.setLineDash([5 / viewport.zoom, 4 / viewport.zoom]);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
     ctx.restore();
   }
 

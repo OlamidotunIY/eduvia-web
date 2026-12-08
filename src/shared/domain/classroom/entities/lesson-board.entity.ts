@@ -149,9 +149,22 @@ export interface BoardCanvasPoint {
 export type BoardStrokeKind =
   | "freehand"
   | "line"
+  | "dashedLine"
   | "arrow"
+  | "doubleArrow"
   | "rect"
+  | "roundedRect"
   | "ellipse"
+  | "triangle"
+  | "rightTriangle"
+  | "diamond"
+  | "pentagon"
+  | "hexagon"
+  | "star"
+  | "parallelogram"
+  | "trapezoid"
+  | "axes"
+  | "speechBubble"
   | "text";
 
 export type BoardPenStyle =
