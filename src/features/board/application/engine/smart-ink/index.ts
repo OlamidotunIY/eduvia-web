@@ -7,3 +7,4 @@ export {
   type InkGestureResult,
   type PendingStrikeState,
 } from "./gesture-recognizer";
+export { alignSmartLists } from "./list-aligner";

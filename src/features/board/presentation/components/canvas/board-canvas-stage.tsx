@@ -175,7 +175,7 @@ export function BoardCanvasStage({
       autoBeautifyTimerRef.current = window.setTimeout(() => {
         const burst = new Set(recentBurstIdsRef.current);
         recentBurstIdsRef.current.clear();
-        if (burst.size < 3) return;
+        if (burst.size < 2) return;
         const aligned = beautifyHandwritingStrokes(
           strokesRef.current,
           burst,

@@ -1,5 +1,6 @@
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import { computeStrokeBounds } from "../stroke-renderer";
+import { alignSmartLists } from "./list-aligner";
 
 interface StrokeMetrics {
   stroke: BoardCanvasStroke;
@@ -120,7 +121,10 @@ export function beautifyHandwritingStrokes(
     }
   }
 
-  if (candidates.length < 3) return strokes;
+  if (candidates.length < 2) return strokes;
+  if (candidates.length < 3) {
+    return alignSmartLists(strokes, targetIds, surfaceStyle);
+  }
 
   const lines = clusterIntoLines(candidates);
   const transformedById = new Map<string, BoardCanvasStroke>();
@@ -164,6 +168,10 @@ export function beautifyHandwritingStrokes(
     }
   }
 
-  if (transformedById.size === 0) return strokes;
-  return strokes.map((s) => transformedById.get(s.id) ?? s);
+  const baselineAligned =
+    transformedById.size === 0
+      ? strokes
+      : strokes.map((s) => transformedById.get(s.id) ?? s);
+
+  return alignSmartLists(baselineAligned, targetIds, surfaceStyle);
 }
