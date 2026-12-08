@@ -166,13 +166,13 @@ export function LessonDetailPage() {
 
   if (lessonQuery.isPending) {
     return (
-      <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 pt-2">
-        <div className="space-y-3 border-b border-border pb-6">
+      <section className="flex min-h-0 w-full flex-1 flex-col gap-6">
+        <div className="space-y-3 border-b border-border pb-5">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-5 w-80" />
         </div>
-        <div className="grid gap-10 lg:grid-cols-12">
+        <div className="grid gap-8 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
             <Skeleton className="h-40 w-full rounded-xl" />
             <Skeleton className="h-40 w-full rounded-xl" />
@@ -359,7 +359,7 @@ export function LessonDetailPage() {
   const activeConfirm = confirmKind ? confirmDialogConfig[confirmKind] : null;
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 pb-10">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-6 pb-8">
       <LessonHeaderBar
         lesson={lesson}
         classroomName={classroom?.name}
@@ -412,8 +412,8 @@ export function LessonDetailPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-10 lg:grid-cols-12">
-        <div className="space-y-10 lg:col-span-8">
+      <div className="grid gap-8 lg:grid-cols-12">
+        <div className="space-y-8 lg:col-span-8">
           <LessonPlanSection
             lessonId={lesson.id}
             plan={board?.plan}
