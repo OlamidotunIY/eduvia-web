@@ -56,7 +56,6 @@ export function useCanvasPointerController({
 }: UseCanvasPointerControllerParams) {
   const activePointerIdRef = useRef<number | null>(null);
   const activeStrokeRef = useRef<BoardCanvasStroke | null>(null);
-  const penMoveLogCountRef = useRef(0);
   const isErasingRef = useRef(false);
   const marqueeRef = useRef<{ start: Point2D; current: Point2D } | null>(null);
   const panStartRef = useRef<{
@@ -152,19 +151,6 @@ export function useCanvasPointerController({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const isPen = e.pointerType === "pen";
-    penMoveLogCountRef.current = 0;
-    console.log("[EduviaBoard:Input] pointerdown", {
-      pointerId: e.pointerId,
-      pointerType: e.pointerType,
-      isPrimary: e.isPrimary,
-      button: e.button,
-      buttons: e.buttons,
-      pressure: e.pressure,
-      x: Math.round(e.clientX),
-      y: Math.round(e.clientY),
-      canEdit,
-      effectiveTool,
-    });
     if (!isPen && !e.isPrimary) return;
     if (
       !isPen &&
@@ -243,18 +229,6 @@ export function useCanvasPointerController({
     updateCursorDot(screenPt);
 
     const isPen = e.pointerType === "pen";
-    if (isPen && penMoveLogCountRef.current < 5 && (e.pressure > 0 || e.buttons > 0 || activeStrokeRef.current)) {
-      penMoveLogCountRef.current += 1;
-      console.log("[EduviaBoard:Pen] pointermove", {
-        pointerId: e.pointerId,
-        buttons: e.buttons,
-        pressure: e.pressure,
-        hasActiveStroke: Boolean(activeStrokeRef.current),
-        coalescedCount: e.nativeEvent.getCoalescedEvents?.()?.length ?? 0,
-        x: Math.round(e.clientX),
-        y: Math.round(e.clientY),
-      });
-    }
     const worldPt = screenToWorld(screenPt, viewport);
 
     // Windows Ink resilience: if a pen is physically touching the tablet (pressure > 0 or primary button)
@@ -373,14 +347,6 @@ export function useCanvasPointerController({
   };
 
   const finishInteraction = (e?: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e && e.pointerType === "pen") {
-      console.log(`[EduviaBoard:Pen] ${e.type}`, {
-        pointerId: e.pointerId,
-        buttons: e.buttons,
-        pressure: e.pressure,
-        strokePoints: activeStrokeRef.current?.points.length ?? 0,
-      });
-    }
     if (e) {
       try {
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
