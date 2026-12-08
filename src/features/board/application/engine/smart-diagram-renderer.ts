@@ -1,7 +1,10 @@
 import type { BoardCanvasStroke, BoardDiagramMeta } from "@/shared/domain";
 import type { Point2D } from "./viewport-transform";
 
-function unitVec(from: Point2D, to: Point2D): { x: number; y: number; len: number } {
+function unitVec(
+  from: Point2D,
+  to: Point2D,
+): { x: number; y: number; len: number } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const len = Math.hypot(dx, dy);
@@ -16,8 +19,10 @@ function drawLabel(
   y: number,
   color: string,
   fontSize = 13,
+  alpha = 1,
 ): void {
   ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.font = `600 ${fontSize}px "Cambria Math", Cambria, "Times New Roman", serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -26,14 +31,88 @@ function drawLabel(
   ctx.restore();
 }
 
-function formatVarLabel(symbol: string, variables: Record<string, string>): string {
-  const val = variables[symbol]?.trim();
-  return val ? `${symbol} = ${val}` : symbol;
+/**
+ * Draw text rotated cleanly parallel to an edge (sitting along the line, always right-side-up).
+ */
+function drawRotatedEdgeLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  p: Point2D,
+  q: Point2D,
+  centroid: Point2D,
+  offsetOutward: number,
+  color: string,
+  fontSize = 13,
+  alpha = 1,
+  italic = false,
+): void {
+  const u = unitVec(p, q);
+  if (u.len < 28) return;
+
+  const mx = (p.x + q.x) / 2;
+  const my = (p.y + q.y) / 2;
+
+  // Outward unit normal pointing away from the shape's centroid
+  let nx = -u.y;
+  let ny = u.x;
+  if (nx * (mx - centroid.x) + ny * (my - centroid.y) < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+
+  let angle = Math.atan2(q.y - p.y, q.x - p.x);
+  if (angle > Math.PI / 2) angle -= Math.PI;
+  if (angle < -Math.PI / 2) angle += Math.PI;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(mx + nx * offsetOutward, my + ny * offsetOutward);
+  ctx.rotate(angle);
+  ctx.font = `${italic ? "italic 500" : "600"} ${fontSize}px "Cambria Math", Cambria, "Times New Roman", serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 
 /**
- * Draw automatic 90-degree corner square, two acute angle arcs (θ, φ),
- * and outward side labels (a, b, c) for any right-angle triangle in any orientation.
+ * Angles always show value + '°' ONLY (never 'θ = 32' or '32 degrees').
+ * If no value is set yet, displays the angle symbol (e.g. 'θ').
+ */
+function formatAngleDisplay(
+  symbol: string,
+  variables: Record<string, string>,
+): string {
+  const raw = variables[symbol]?.trim();
+  if (!raw) return symbol;
+  const cleaned = raw.replace(/\s*(degrees?|deg|°)\s*$/i, "").trim();
+  return cleaned ? `${cleaned}°` : symbol;
+}
+
+/**
+ * Side/length values show value + unit ONLY (never 'b = 5').
+ * Uses custom unit if typed (e.g. '5 m', '12 km'), otherwise appends default unit ('cm').
+ * If no value is set yet, displays the variable symbol (e.g. 'a', 'b', 'c').
+ */
+function formatLengthDisplay(
+  symbol: string,
+  variables: Record<string, string>,
+  defaultUnit = "cm",
+): string {
+  const raw = variables[symbol]?.trim();
+  if (!raw) return symbol;
+  // Pure numeric value -> append default unit
+  if (/^-?\d+(?:\.\d+)?$/.test(raw)) {
+    return defaultUnit ? `${raw} ${defaultUnit}` : raw;
+  }
+  return raw;
+}
+
+/**
+ * Draw automatic 90-degree corner square, acute angle arcs (values in °),
+ * rotated side values sitting cleanly along each edge, and optional tiny
+ * trig role labels (Hypotenuse, Opposite, Adjacent) sitting along their lines.
  */
 export function renderRightTriangleAnnotations(
   ctx: CanvasRenderingContext2D,
@@ -42,7 +121,6 @@ export function renderRightTriangleAnnotations(
   color: string,
   strokeWidth: number,
 ): void {
-  if (meta.showLabels === false) return;
   const rIdx = meta.rightAngleVertexIndex ?? 1;
   const R = vertices[rIdx];
   const A = vertices[(rIdx + 1) % 3];
@@ -54,14 +132,17 @@ export function renderRightTriangleAnnotations(
   if (minLeg < 26) return;
 
   const vars = meta.variables ?? {};
+  const defaultUnit = meta.defaultUnit ?? "cm";
   const [symA, symB] = meta.angleSymbols ?? ["θ", "φ"];
+  const showValues = meta.showLabels !== false;
+  const showTrigRoles = meta.showTrigRoles !== false;
 
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = Math.max(1.2, strokeWidth * 0.72);
   ctx.setLineDash([]);
 
-  // 1. Crisp 90-degree right-angle square inside vertex R
+  // 1. Always render crisp 90-degree right-angle square inside vertex R
   const sq = Math.max(9, Math.min(18, minLeg * 0.17));
   const p1 = { x: R.x + uA.x * sq, y: R.y + uA.y * sq };
   const p2 = {
@@ -75,80 +156,90 @@ export function renderRightTriangleAnnotations(
   ctx.lineTo(p3.x, p3.y);
   ctx.stroke();
 
-  // 2. Acute angle arcs + reactive labels at A (θ) and B (φ)
-  const drawAngleArc = (
-    vertex: Point2D,
-    other1: Point2D,
-    other2: Point2D,
-    symbol: string,
-  ) => {
-    const v1 = unitVec(vertex, other1);
-    const v2 = unitVec(vertex, other2);
-    const arcR = Math.max(14, Math.min(26, Math.min(v1.len, v2.len) * 0.24));
-    const a1 = Math.atan2(v1.y, v1.x);
-    const a2 = Math.atan2(v2.y, v2.x);
+  // 2. Acute angle arcs + values (in °) at A and B
+  if (showValues) {
+    const drawAngleArc = (
+      vertex: Point2D,
+      other1: Point2D,
+      other2: Point2D,
+      symbol: string,
+    ) => {
+      const v1 = unitVec(vertex, other1);
+      const v2 = unitVec(vertex, other2);
+      const arcR = Math.max(14, Math.min(26, Math.min(v1.len, v2.len) * 0.24));
+      const a1 = Math.atan2(v1.y, v1.x);
+      const a2 = Math.atan2(v2.y, v2.x);
 
-    // Choose the shorter interior arc direction
-    let delta = a2 - a1;
-    while (delta > Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
-    const anticlockwise = delta < 0;
+      let delta = a2 - a1;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      const anticlockwise = delta < 0;
 
-    ctx.beginPath();
-    ctx.arc(vertex.x, vertex.y, arcR, a1, a2, anticlockwise);
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(vertex.x, vertex.y, arcR, a1, a2, anticlockwise);
+      ctx.stroke();
 
-    // Place symbol neatly along interior angle bisector
-    const midAngle = a1 + delta / 2;
-    const labelDist = arcR + 15;
-    const lx = vertex.x + Math.cos(midAngle) * labelDist;
-    const ly = vertex.y + Math.sin(midAngle) * labelDist;
-    drawLabel(ctx, formatVarLabel(symbol, vars), lx, ly, color, 13);
-  };
+      const midAngle = a1 + delta / 2;
+      const labelDist = arcR + 15;
+      const lx = vertex.x + Math.cos(midAngle) * labelDist;
+      const ly = vertex.y + Math.sin(midAngle) * labelDist;
+      drawLabel(ctx, formatAngleDisplay(symbol, vars), lx, ly, color, 13);
+    };
 
-  drawAngleArc(A, R, B, symA);
-  drawAngleArc(B, R, A, symB);
+    drawAngleArc(A, R, B, symA);
+    drawAngleArc(B, R, A, symB);
+  }
 
-  // 3. Side labels (a = leg R-A, b = leg R-B, c = hypotenuse A-B) placed outside edges
+  // 3. Side values & tiny trig role labels (Hypotenuse, Opposite, Adjacent) sitting parallel along each edge
   const centroid = {
     x: (R.x + A.x + B.x) / 3,
     y: (R.y + A.y + B.y) / 3,
   };
 
-  const drawSideLabel = (p: Point2D, q: Point2D, symbol: string) => {
-    const mx = (p.x + q.x) / 2;
-    const my = (p.y + q.y) / 2;
-    const u = unitVec(p, q);
-    if (u.len < 34) return;
-    // Two candidate normals; pick the one pointing AWAY from the centroid
-    let nx = -u.y;
-    let ny = u.x;
-    if (nx * (mx - centroid.x) + ny * (my - centroid.y) < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-    const offset = 15;
-    drawLabel(
-      ctx,
-      formatVarLabel(symbol, vars),
-      mx + nx * offset,
-      my + ny * offset,
-      color,
-      13,
-    );
-  };
+  // Relative to θ at vertex A:
+  // - R->A is Adjacent (a)
+  // - R->B is Opposite (b)
+  // - A->B is Hypotenuse (c)
+  const edges: Array<{ p: Point2D; q: Point2D; sym: string; role: string }> = [
+    { p: R, q: A, sym: "a", role: "Adjacent" },
+    { p: R, q: B, sym: "b", role: "Opposite" },
+    { p: A, q: B, sym: "c", role: "Hypotenuse" },
+  ];
 
-  drawSideLabel(R, A, "a");
-  drawSideLabel(R, B, "b");
-  drawSideLabel(A, B, "c");
+  for (const edge of edges) {
+    if (showValues) {
+      drawRotatedEdgeLabel(
+        ctx,
+        formatLengthDisplay(edge.sym, vars, defaultUnit),
+        edge.p,
+        edge.q,
+        centroid,
+        13,
+        color,
+        13,
+        1,
+        false,
+      );
+    }
+    if (showTrigRoles) {
+      drawRotatedEdgeLabel(
+        ctx,
+        edge.role,
+        edge.p,
+        edge.q,
+        centroid,
+        showValues ? 25 : 13,
+        color,
+        9.5,
+        0.72,
+        true,
+      );
+    }
+  }
 
   ctx.restore();
 }
 
-/**
- * Draw dashed altitude line + 90-deg foot square + reactive 'h' and 'b' labels
- * for a Triangle with Height diagram.
- */
 export function renderTriangleHeightAnnotations(
   ctx: CanvasRenderingContext2D,
   minX: number,
@@ -166,19 +257,18 @@ export function renderTriangleHeightAnnotations(
 
   const cx = (minX + maxX) / 2;
   const vars = meta?.variables ?? {};
+  const defaultUnit = meta?.defaultUnit ?? "cm";
 
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = Math.max(1.2, strokeWidth * 0.72);
 
-  // Dashed perpendicular height line
   ctx.setLineDash([5, 4]);
   ctx.beginPath();
   ctx.moveTo(cx, minY);
   ctx.lineTo(cx, maxY);
   ctx.stroke();
 
-  // Crisp 90-deg square at foot of altitude
   ctx.setLineDash([]);
   const sq = Math.max(8, Math.min(14, Math.min(w, h) * 0.14));
   ctx.beginPath();
@@ -187,8 +277,22 @@ export function renderTriangleHeightAnnotations(
   ctx.lineTo(cx + sq, maxY);
   ctx.stroke();
 
-  drawLabel(ctx, formatVarLabel("h", vars), cx + 18, (minY + maxY) / 2, color, 13);
-  drawLabel(ctx, formatVarLabel("b", vars), cx, maxY + 15, color, 13);
+  drawLabel(
+    ctx,
+    formatLengthDisplay("h", vars, defaultUnit),
+    cx + 20,
+    (minY + maxY) / 2,
+    color,
+    13,
+  );
+  drawLabel(
+    ctx,
+    formatLengthDisplay("b", vars, defaultUnit),
+    cx,
+    maxY + 15,
+    color,
+    13,
+  );
   ctx.restore();
 }
 
@@ -200,25 +304,25 @@ export function renderTriangleAnnotations(
 ): void {
   if (meta.showLabels === false) return;
   const vars = meta.variables ?? {};
+  const defaultUnit = meta.defaultUnit ?? "cm";
   const centroid = {
     x: (vertices[0].x + vertices[1].x + vertices[2].x) / 3,
     y: (vertices[0].y + vertices[1].y + vertices[2].y) / 3,
   };
   const labels = ["a", "b", "c"];
   for (let i = 0; i < 3; i++) {
-    const p = vertices[i];
-    const q = vertices[(i + 1) % 3];
-    const u = unitVec(p, q);
-    if (u.len < 32) continue;
-    const mx = (p.x + q.x) / 2;
-    const my = (p.y + q.y) / 2;
-    let nx = -u.y;
-    let ny = u.x;
-    if (nx * (mx - centroid.x) + ny * (my - centroid.y) < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-    drawLabel(ctx, formatVarLabel(labels[i], vars), mx + nx * 15, my + ny * 15, color, 13);
+    drawRotatedEdgeLabel(
+      ctx,
+      formatLengthDisplay(labels[i], vars, defaultUnit),
+      vertices[i],
+      vertices[(i + 1) % 3],
+      centroid,
+      14,
+      color,
+      13,
+      1,
+      false,
+    );
   }
 }
 
@@ -236,8 +340,33 @@ export function renderRectangleAnnotations(
   const h = maxY - minY;
   if (w < 24 || h < 24) return;
   const vars = meta.variables ?? {};
-  drawLabel(ctx, formatVarLabel("l", vars), (minX + maxX) / 2, maxY + 15, color, 13);
-  drawLabel(ctx, formatVarLabel("w", vars), maxX + 18, (minY + maxY) / 2, color, 13);
+  const defaultUnit = meta.defaultUnit ?? "cm";
+  const centroid = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+
+  drawRotatedEdgeLabel(
+    ctx,
+    formatLengthDisplay("l", vars, defaultUnit),
+    { x: minX, y: maxY },
+    { x: maxX, y: maxY },
+    centroid,
+    14,
+    color,
+    13,
+    1,
+    false,
+  );
+  drawRotatedEdgeLabel(
+    ctx,
+    formatLengthDisplay("w", vars, defaultUnit),
+    { x: maxX, y: minY },
+    { x: maxX, y: maxY },
+    centroid,
+    14,
+    color,
+    13,
+    1,
+    false,
+  );
 }
 
 export function renderCircleAnnotations(
@@ -251,17 +380,17 @@ export function renderCircleAnnotations(
 ): void {
   if (meta.showLabels === false || r < 18) return;
   const vars = meta.variables ?? {};
+  const defaultUnit = meta.defaultUnit ?? "cm";
+
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = Math.max(1.2, strokeWidth * 0.72);
 
-  // Center dot
   ctx.beginPath();
   ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Dashed radius line
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(cx, cy);
@@ -269,13 +398,17 @@ export function renderCircleAnnotations(
   ctx.stroke();
 
   ctx.setLineDash([]);
-  drawLabel(ctx, formatVarLabel("r", vars), cx + r * 0.5, cy - 12, color, 13);
+  drawLabel(
+    ctx,
+    formatLengthDisplay("r", vars, defaultUnit),
+    cx + r * 0.5,
+    cy - 12,
+    color,
+    13,
+  );
   ctx.restore();
 }
 
-/**
- * Render a crisp textbook-grade vector math/science/set symbol inside the stroke's bounding box.
- */
 export function renderVectorSymbol(
   ctx: CanvasRenderingContext2D,
   stroke: BoardCanvasStroke,
@@ -301,7 +434,6 @@ export function renderVectorSymbol(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Custom geometric 6-ray asterisk '*' so it always looks razor-sharp at any size
   if (sym === "*") {
     const r = Math.max(7, Math.min(w, h) * 0.48);
     ctx.lineWidth = Math.max(1.8, stroke.strokeWidth * 0.9);

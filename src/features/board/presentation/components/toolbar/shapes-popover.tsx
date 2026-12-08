@@ -199,7 +199,7 @@ export function ShapesPopover({
   );
 
   return (
-    <div className="w-[308px] space-y-3 rounded-2xl border border-border/80 bg-popover/98 p-3.5 text-popover-foreground shadow-xl backdrop-blur-md">
+    <div className="w-[420px] space-y-3 rounded-2xl border border-border/80 bg-popover/98 p-4 text-popover-foreground shadow-xl backdrop-blur-md">
       {/* Shapes | Symbols tab bar */}
       <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
         <div className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-[11px]">
@@ -280,7 +280,7 @@ export function ShapesPopover({
       </div>
 
       {tab === "shapes" ? (
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-6 gap-2">
           {SHAPE_OPTIONS.map((shape) => {
             const active = activeTool === "shape" && activeShape === shape.id;
             return (
@@ -314,7 +314,7 @@ export function ShapesPopover({
           })}
         </div>
       ) : (
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-9 gap-1.5">
           {DRAWABLE_SYMBOLS.map((sym) => {
             const active =
               activeTool === "symbol" && activeSymbol === sym.glyph;

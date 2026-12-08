@@ -11,7 +11,6 @@ import {
   findTopmostStrokeAt,
   optimizeCompletedStroke,
   pointInPolygon,
-  recognizeSingleStrokeSymbol,
   recognizeSmartShape,
   screenToWorld,
   selectStrokesInLasso,
@@ -136,27 +135,7 @@ export function useCanvasPointerController({
         return;
       }
       const recognized = recognizeSmartShape(active.points);
-      if (!recognized) {
-        // Structural single-stroke symbol recognition ('{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω')
-        const symMatch = recognizeSingleStrokeSymbol(
-          active.points,
-          strokesRef.current,
-        );
-        if (!symMatch) return;
-        hasSnappedShapeRef.current = true;
-        activeStrokeRef.current = {
-          ...active,
-          kind: "symbol",
-          symbol: symMatch.symbol,
-          penStyle: undefined,
-          points: [
-            { x: symMatch.bounds.minX, y: symMatch.bounds.minY },
-            { x: symMatch.bounds.maxX, y: symMatch.bounds.maxY },
-          ],
-        };
-        paint();
-        return;
-      }
+      if (!recognized) return;
 
       hasSnappedShapeRef.current = true;
       const diagramMeta =

@@ -181,11 +181,15 @@ export interface BoardDiagramMeta {
   diagramType: SmartDiagramType;
   /** Question or diagram context ID isolating variables per problem */
   contextId: string;
-  /** Toggle whether side/angle/radius variable labels are rendered on the shape */
+  /** Toggle whether side/angle/radius value labels are rendered on the shape */
   showLabels?: boolean;
+  /** Toggle whether tiny trig role labels (Hypotenuse, Opposite, Adjacent) sit along right-triangle edges */
+  showTrigRoles?: boolean;
+  /** Default length unit for standalone diagrams (e.g. 'cm', 'm'); angles always use '°' */
+  defaultUnit?: string;
   /** Vertex index (0..2) carrying the 90-degree angle on a right triangle */
   rightAngleVertexIndex?: number;
-  /** Variable labels -> values scoped strictly to this diagram (e.g. { "θ": "32°", "a": "5" }) */
+  /** Variable labels -> values scoped strictly to this diagram (e.g. { "θ": "32", "a": "5" }) */
   variables: Record<string, string>;
   /** Custom angle symbol names for the two acute angles of a right triangle */
   angleSymbols?: [string, string];
