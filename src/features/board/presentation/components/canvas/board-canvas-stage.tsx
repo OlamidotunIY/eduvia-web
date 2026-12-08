@@ -151,6 +151,12 @@ export function BoardCanvasStage({
           return;
         }
 
+        if (gesture.type === "adjusted_stroke") {
+          pendingStrikeRef.current = null;
+          onStrokeCommitted(gesture.stroke);
+          return;
+        }
+
         if (gesture.type === "pending_strike") {
           pendingStrikeRef.current = gesture.pending;
           onStrokeCommitted(stroke);
