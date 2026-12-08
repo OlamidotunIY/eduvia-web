@@ -165,6 +165,7 @@ export type BoardStrokeKind =
   | "trapezoid"
   | "axes"
   | "speechBubble"
+  | "polygon"
   | "text";
 
 export type BoardPenStyle =

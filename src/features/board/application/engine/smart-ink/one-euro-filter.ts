@@ -1,8 +1,8 @@
 /**
  * 1€ Filter (One Euro Filter) — Casiez, Roussel & Vogel (CHI 2012)
- * Adaptive low-pass filter for real-time stylus / mouse input:
- * - Heavy jitter removal at slow writing speeds (low cutoff)
- * - Near-zero lag at fast writing speeds (cutoff scales with velocity)
+ * Tuned specifically for natural handwriting on high-DPI tablets:
+ * Light enough to preserve every tight loop ('a', 'e', 'o') and sharp zigzag ('w', 'm', 'n'),
+ * while removing micro-jitter at low speeds.
  */
 
 class LowPassFilter {
@@ -48,7 +48,7 @@ export class OneEuroFilter1D {
   private readonly dxFilter = new LowPassFilter();
   private lastTimestampMs: number | null = null;
 
-  constructor(minCutoff = 1.4, beta = 0.015, dCutoff = 1.0) {
+  constructor(minCutoff = 5.5, beta = 0.08, dCutoff = 1.0) {
     this.minCutoff = minCutoff;
     this.beta = beta;
     this.dCutoff = dCutoff;
@@ -91,10 +91,10 @@ export class OneEuroFilter2D {
   private readonly fy: OneEuroFilter1D;
   private readonly fp: OneEuroFilter1D;
 
-  constructor(minCutoff = 1.6, beta = 0.018, dCutoff = 1.0) {
+  constructor(minCutoff = 5.5, beta = 0.08, dCutoff = 1.0) {
     this.fx = new OneEuroFilter1D(minCutoff, beta, dCutoff);
     this.fy = new OneEuroFilter1D(minCutoff, beta, dCutoff);
-    this.fp = new OneEuroFilter1D(2.5, 0.01, 1.0);
+    this.fp = new OneEuroFilter1D(3.5, 0.02, 1.0);
   }
 
   filter(sample: LiveInkSample, timestampMs: number): LiveInkSample {

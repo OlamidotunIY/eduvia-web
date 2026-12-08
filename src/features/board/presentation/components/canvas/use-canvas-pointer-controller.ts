@@ -139,7 +139,7 @@ export function useCanvasPointerController({
         penStyle: undefined,
       };
       paint();
-    }, 380);
+    }, 520);
   };
 
   const isNotebook = surfaceStyle === "notebook";
@@ -203,13 +203,13 @@ export function useCanvasPointerController({
     holdAnchorScreenRef.current = null;
 
     if (!isShape) {
-      // Pen-variant tuned 1€ Filter (always ON)
+      // Light, faithfulness-preserving 1€ Filter (removes tremor without flattening tight letters)
       const filter =
         penVariant === "fountain"
-          ? new OneEuroFilter2D(1.3, 0.016, 1.0)
+          ? new OneEuroFilter2D(4.8, 0.075, 1.0)
           : penVariant === "pencil"
-            ? new OneEuroFilter2D(2.0, 0.022, 1.0)
-            : new OneEuroFilter2D(1.5, 0.018, 1.0);
+            ? new OneEuroFilter2D(6.2, 0.09, 1.0)
+            : new OneEuroFilter2D(5.5, 0.08, 1.0);
       liveFilterRef.current = filter;
       const filtered = filter.filter(
         pressure !== undefined

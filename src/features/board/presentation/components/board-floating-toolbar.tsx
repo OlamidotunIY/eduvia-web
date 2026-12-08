@@ -123,15 +123,19 @@ export function BoardFloatingToolbar({
     }
   };
 
+  /**
+   * Exact UX rule:
+   * - Single click on any tool activates it with its saved settings (NEVER opens pop-up).
+   * - Long-press (~360ms) on Pen, Eraser, or Shapes activates it AND opens its pop-up.
+   */
   const handlePopoverToolPointerDown = (tool: PopoverTool) => {
     longPressTriggeredRef.current = false;
     clearLongPress();
-    if (activeTool === tool) {
-      longPressTimerRef.current = window.setTimeout(() => {
-        longPressTriggeredRef.current = true;
-        setOpenPopover(tool);
-      }, LONG_PRESS_MS);
-    }
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      onSelectTool(tool);
+      setOpenPopover(tool);
+    }, LONG_PRESS_MS);
   };
 
   const handlePopoverToolClick = (tool: PopoverTool) => {
@@ -139,13 +143,8 @@ export function BoardFloatingToolbar({
       longPressTriggeredRef.current = false;
       return;
     }
-    if (activeTool !== tool) {
-      onSelectTool(tool);
-      setOpenPopover(tool);
-    } else {
-      // Already active: normal click does NOT open the pop-up
-      setOpenPopover(null);
-    }
+    onSelectTool(tool);
+    setOpenPopover(null);
   };
 
   const handleSimpleToolClick = (tool: BoardToolId) => {

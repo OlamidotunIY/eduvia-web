@@ -367,6 +367,15 @@ export function renderStroke(
     ctx.closePath();
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+  } else if (kind === "polygon" && stroke.points.length >= 3) {
+    ctx.beginPath();
+    ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+    for (let i = 1; i < stroke.points.length; i++) {
+      ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+    }
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
   } else if (kind === "axes") {
     // 2D Cartesian X/Y axes with arrowheads
     ctx.beginPath();

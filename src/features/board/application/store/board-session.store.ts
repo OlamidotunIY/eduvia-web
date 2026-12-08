@@ -23,7 +23,10 @@ export type BoardPenVariant = Extract<
   "ballpoint" | "fountain" | "pencil"
 >;
 
-export type BoardShapeKind = Exclude<BoardStrokeKind, "freehand" | "text">;
+export type BoardShapeKind = Exclude<
+  BoardStrokeKind,
+  "freehand" | "text" | "polygon"
+>;
 
 export const PEN_WIDTH_STOPS = [1, 2, 4, 6, 9, 13] as const;
 export const ERASER_WIDTH_STOPS = [12, 20, 30, 42, 56, 72] as const;
@@ -64,6 +67,72 @@ const DEFAULT_RECENT_COLORS: string[] = [
 ];
 
 const RECENT_COLORS_STORAGE_KEY = "eduvia.board.recentColors.v1";
+const TOOL_PREFS_STORAGE_KEY = "eduvia.board.toolPrefs.v1";
+
+interface PersistedToolPrefs {
+  activeTool: BoardToolId;
+  penVariant: BoardPenVariant;
+  inkColor: string;
+  strokeWidth: number;
+  eraserMode: BoardEraserMode;
+  eraserWidth: number;
+  activeShape: BoardShapeKind;
+  shapeFill: boolean;
+}
+
+const DEFAULT_TOOL_PREFS: PersistedToolPrefs = {
+  activeTool: "pen",
+  penVariant: "ballpoint",
+  inkColor: "#0f172a",
+  strokeWidth: 2,
+  eraserMode: "stroke",
+  eraserWidth: 30,
+  activeShape: "rect",
+  shapeFill: false,
+};
+
+function loadToolPrefs(): PersistedToolPrefs {
+  if (typeof window === "undefined") return { ...DEFAULT_TOOL_PREFS };
+  try {
+    const raw = window.localStorage.getItem(TOOL_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_TOOL_PREFS };
+    const parsed = JSON.parse(raw) as Partial<PersistedToolPrefs>;
+    return {
+      activeTool: parsed.activeTool ?? DEFAULT_TOOL_PREFS.activeTool,
+      penVariant: parsed.penVariant ?? DEFAULT_TOOL_PREFS.penVariant,
+      inkColor:
+        typeof parsed.inkColor === "string" &&
+        /^#[0-9a-fA-F]{6}$/.test(parsed.inkColor)
+          ? parsed.inkColor
+          : DEFAULT_TOOL_PREFS.inkColor,
+      strokeWidth:
+        typeof parsed.strokeWidth === "number" && parsed.strokeWidth > 0
+          ? parsed.strokeWidth
+          : DEFAULT_TOOL_PREFS.strokeWidth,
+      eraserMode: parsed.eraserMode ?? DEFAULT_TOOL_PREFS.eraserMode,
+      eraserWidth:
+        typeof parsed.eraserWidth === "number" && parsed.eraserWidth > 0
+          ? parsed.eraserWidth
+          : DEFAULT_TOOL_PREFS.eraserWidth,
+      activeShape: parsed.activeShape ?? DEFAULT_TOOL_PREFS.activeShape,
+      shapeFill:
+        typeof parsed.shapeFill === "boolean"
+          ? parsed.shapeFill
+          : DEFAULT_TOOL_PREFS.shapeFill,
+    };
+  } catch {
+    return { ...DEFAULT_TOOL_PREFS };
+  }
+}
+
+function persistToolPrefs(prefs: PersistedToolPrefs): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TOOL_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function loadRecentColors(): string[] {
   if (typeof window === "undefined") return [...DEFAULT_RECENT_COLORS];
@@ -111,17 +180,9 @@ function pushColorLru(colors: string[], rawColor: string): string[] {
   return next;
 }
 
-interface BoardSessionState {
+interface BoardSessionState extends PersistedToolPrefs {
   boardId: string | null;
-  activeTool: BoardToolId;
-  penVariant: BoardPenVariant;
-  inkColor: string;
   recentColors: string[];
-  strokeWidth: number;
-  eraserMode: BoardEraserMode;
-  eraserWidth: number;
-  activeShape: BoardShapeKind;
-  shapeFill: boolean;
   surfaceStyle: BoardSurfaceStyle;
   viewport: ViewportState;
   saveStatus: BoardSaveStatus;
@@ -148,18 +209,25 @@ interface BoardSessionState {
 }
 
 const DEFAULT_VIEWPORT: ViewportState = { panX: 0, panY: 0, zoom: 1 };
+const initialToolPrefs = loadToolPrefs();
+
+function extractPrefs(state: BoardSessionState): PersistedToolPrefs {
+  return {
+    activeTool: state.activeTool,
+    penVariant: state.penVariant,
+    inkColor: state.inkColor,
+    strokeWidth: state.strokeWidth,
+    eraserMode: state.eraserMode,
+    eraserWidth: state.eraserWidth,
+    activeShape: state.activeShape,
+    shapeFill: state.shapeFill,
+  };
+}
 
 export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   boardId: null,
-  activeTool: "pen",
-  penVariant: "ballpoint",
-  inkColor: "#0f172a",
+  ...initialToolPrefs,
   recentColors: loadRecentColors(),
-  strokeWidth: 2,
-  eraserMode: "stroke",
-  eraserWidth: 30,
-  activeShape: "rect",
-  shapeFill: false,
   surfaceStyle: "whiteboard",
   viewport: DEFAULT_VIEWPORT,
   saveStatus: "idle",
@@ -177,18 +245,64 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
       recentOpIds: [],
     }),
 
-  setActiveTool: (activeTool) => set({ activeTool }),
-  setPenVariant: (penVariant) => set({ penVariant }),
+  setActiveTool: (activeTool) =>
+    set((state) => {
+      const next = { ...state, activeTool };
+      persistToolPrefs(extractPrefs(next));
+      return { activeTool };
+    }),
+
+  setPenVariant: (penVariant) =>
+    set((state) => {
+      const next = { ...state, penVariant };
+      persistToolPrefs(extractPrefs(next));
+      return { penVariant };
+    }),
+
   setInkColor: (inkColor) =>
-    set((state) => ({
-      inkColor,
-      recentColors: pushColorLru(state.recentColors, inkColor),
-    })),
-  setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
-  setEraserMode: (eraserMode) => set({ eraserMode }),
-  setEraserWidth: (eraserWidth) => set({ eraserWidth }),
-  setActiveShape: (activeShape) => set({ activeShape, activeTool: "shape" }),
-  setShapeFill: (shapeFill) => set({ shapeFill }),
+    set((state) => {
+      const next = { ...state, inkColor };
+      persistToolPrefs(extractPrefs(next));
+      return {
+        inkColor,
+        recentColors: pushColorLru(state.recentColors, inkColor),
+      };
+    }),
+
+  setStrokeWidth: (strokeWidth) =>
+    set((state) => {
+      const next = { ...state, strokeWidth };
+      persistToolPrefs(extractPrefs(next));
+      return { strokeWidth };
+    }),
+
+  setEraserMode: (eraserMode) =>
+    set((state) => {
+      const next = { ...state, eraserMode };
+      persistToolPrefs(extractPrefs(next));
+      return { eraserMode };
+    }),
+
+  setEraserWidth: (eraserWidth) =>
+    set((state) => {
+      const next = { ...state, eraserWidth };
+      persistToolPrefs(extractPrefs(next));
+      return { eraserWidth };
+    }),
+
+  setActiveShape: (activeShape) =>
+    set((state) => {
+      const next = { ...state, activeShape, activeTool: "shape" as const };
+      persistToolPrefs(extractPrefs(next));
+      return { activeShape, activeTool: "shape" };
+    }),
+
+  setShapeFill: (shapeFill) =>
+    set((state) => {
+      const next = { ...state, shapeFill };
+      persistToolPrefs(extractPrefs(next));
+      return { shapeFill };
+    }),
 
   setSurfaceStyle: (surfaceStyle) =>
     set((state) => {
@@ -200,6 +314,8 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
               state.inkColor.toLowerCase() === "#ffffff"
             ? "#0f172a"
             : state.inkColor;
+      const next = { ...state, inkColor: nextInk };
+      persistToolPrefs(extractPrefs(next));
       return {
         surfaceStyle: resolved,
         inkColor: nextInk,

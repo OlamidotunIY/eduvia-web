@@ -3,7 +3,7 @@ import type { Point2D } from "../viewport-transform";
 
 export interface RecognizedSmartShape {
   kind: Exclude<BoardStrokeKind, "freehand" | "text">;
-  points: [Point2D, Point2D];
+  points: Point2D[];
   confidence: number;
 }
 
@@ -37,6 +37,16 @@ function getBounds(pts: Point2D[]) {
   };
 }
 
+function polygonArea(pts: Point2D[]): number {
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(area) * 0.5;
+}
+
 function resamplePolyline(pts: Point2D[], spacing: number): Point2D[] {
   if (pts.length < 2 || spacing <= 0) return pts;
   const out: Point2D[] = [{ x: pts[0].x, y: pts[0].y }];
@@ -48,9 +58,10 @@ function resamplePolyline(pts: Point2D[], spacing: number): Point2D[] {
     let d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
     while (acc + d >= spacing && d > 1e-6) {
       const t = (spacing - acc) / d;
-      const nx = prev.x + t * (curr.x - prev.x);
-      const ny = prev.y + t * (curr.y - prev.y);
-      const np = { x: nx, y: ny };
+      const np = {
+        x: prev.x + t * (curr.x - prev.x),
+        y: prev.y + t * (curr.y - prev.y),
+      };
       out.push(np);
       prev = np;
       d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
@@ -94,6 +105,61 @@ function snapLineEndpoints(start: Point2D, end: Point2D): [Point2D, Point2D] {
     { x: start.x, y: start.y },
     { x: end.x, y: end.y },
   ];
+}
+
+/**
+ * Clean up a 3-vertex triangle while preserving its EXACT drawn orientation
+ * (right-angled facing left/right/up/down, isosceles, equilateral, or scalene).
+ */
+function regularizeTriangleVertices(rawVerts: [Point2D, Point2D, Point2D]): Point2D[] {
+  const verts = rawVerts.map((v) => ({ x: v.x, y: v.y }));
+
+  // 1. Snap nearly horizontal or vertical edges cleanly
+  for (let i = 0; i < 3; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % 3];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const angleDeg = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
+    if (angleDeg < 8 || angleDeg > 172) {
+      const avgY = (a.y + b.y) / 2;
+      a.y = avgY;
+      b.y = avgY;
+    } else if (Math.abs(angleDeg - 90) < 8) {
+      const avgX = (a.x + b.x) / 2;
+      a.x = avgX;
+      b.x = avgX;
+    }
+  }
+
+  // 2. If any corner is close to 90 deg (within 15 deg), enforce a crisp 90 deg right angle
+  for (let i = 0; i < 3; i++) {
+    const prev = verts[(i + 2) % 3];
+    const curr = verts[i];
+    const next = verts[(i + 1) % 3];
+    const v1x = prev.x - curr.x;
+    const v1y = prev.y - curr.y;
+    const v2x = next.x - curr.x;
+    const v2y = next.y - curr.y;
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+    if (l1 < 8 || l2 < 8) continue;
+    const cosA = (v1x * v2x + v1y * v2y) / (l1 * l2);
+    const deg = (Math.acos(Math.max(-1, Math.min(1, cosA))) * 180) / Math.PI;
+    if (Math.abs(deg - 90) <= 15) {
+      // Project `next` onto the perpendicular to (curr -> prev)
+      const ux = v1x / l1;
+      const uy = v1y / l1;
+      const perpX = -uy;
+      const perpY = ux;
+      const proj = v2x * perpX + v2y * perpY;
+      next.x = curr.x + perpX * proj;
+      next.y = curr.y + perpY * proj;
+      break;
+    }
+  }
+
+  return verts;
 }
 
 /**
@@ -194,7 +260,6 @@ function fitCircleTaubin(pts: Point2D[]): {
 
 /**
  * ShortStraw Corner Finder (Wolin, Eoff & Hammond, SBIM 2008).
- * Finds true geometric vertices along a resampled hand-drawn polyline.
  */
 function findShortStrawCorners(resampled: Point2D[]): number[] {
   const n = resampled.length;
@@ -233,7 +298,7 @@ function findShortStrawCorners(resampled: Point2D[]): number[] {
   }
   corners.push(n - 1);
 
-  // Post-process: drop collinear false corners
+  // Drop collinear false corners
   const filtered: number[] = [corners[0]];
   for (let k = 1; k < corners.length - 1; k++) {
     const prev = resampled[filtered[filtered.length - 1]];
@@ -253,8 +318,9 @@ function findShortStrawCorners(resampled: Point2D[]): number[] {
 
 /**
  * Layer 2 Smart Shape Recognizer:
- * Classifies a freehand stroke (typically on Draw-and-Hold) into:
- * Line, Circle, Ellipse, Triangle, Rectangle/Square, Diamond, Pentagon, or Hexagon.
+ * - Preserves exact triangle geometry (right-angle in any orientation, isosceles, scalene)
+ * - Disambiguates rectangles with rounded corners from ovals using rectangularity + corner checks
+ * - Uses Taubin fit for circles and strict normalized residual for ellipses
  */
 export function recognizeSmartShape(
   rawPoints: Point2D[],
@@ -262,23 +328,23 @@ export function recognizeSmartShape(
   if (rawPoints.length < 6) return null;
 
   const bounds = getBounds(rawPoints);
-  if (bounds.diag < 28) return null;
+  if (bounds.diag < 32) return null;
 
   const totalLen = polylineLength(rawPoints);
-  if (totalLen < 28) return null;
+  if (totalLen < 32) return null;
 
   const first = rawPoints[0];
   const last = rawPoints[rawPoints.length - 1];
   const chord = Math.hypot(last.x - first.x, last.y - first.y);
 
-  // 1. Straight Line check (Total deviation + path-to-chord ratio)
-  if (chord > 24 && totalLen / chord < 1.15) {
+  // 1. Straight Line
+  if (chord > 28 && totalLen / chord < 1.14) {
     let maxDev = 0;
     for (const pt of rawPoints) {
       const d = perpDistToLine(pt, first, last);
       if (d > maxDev) maxDev = d;
     }
-    if (maxDev / chord < 0.085) {
+    if (maxDev / chord < 0.08) {
       return {
         kind: "line",
         points: snapLineEndpoints(first, last),
@@ -287,19 +353,85 @@ export function recognizeSmartShape(
     }
   }
 
-  // Closed-shape checks require endpoints to be reasonably close
-  const isClosed = chord < Math.max(36, bounds.diag * 0.36);
+  // Closed-shape checks
+  const isClosed = chord < Math.max(38, bounds.diag * 0.36);
   if (!isClosed) return null;
 
-  const spacing = Math.max(4, bounds.diag / 40);
+  const spacing = Math.max(4, bounds.diag / 44);
   const resampled = resamplePolyline(rawPoints, spacing);
+  const cornerIdxs = findShortStrawCorners(resampled);
+  const vertexCount = Math.max(0, cornerIdxs.length - 1);
 
-  // 2. Circle / Ellipse check via Taubin fit + normalized ellipse residual
-  const circleFit = fitCircleTaubin(resampled);
+  const bboxArea = Math.max(1, bounds.w * bounds.h);
+  const fillRatio = polygonArea(resampled) / bboxArea;
   const aspect =
     Math.max(bounds.w, bounds.h) / Math.max(1, Math.min(bounds.w, bounds.h));
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
 
-  if (circleFit && circleFit.rmsRatio < 0.14 && aspect < 1.28) {
+  // 2. Check Triangles FIRST (3 clear corners — preserves right-angle & arbitrary orientation!)
+  if (vertexCount === 3) {
+    const v0 = resampled[cornerIdxs[0]];
+    const v1 = resampled[cornerIdxs[1]];
+    const v2 = resampled[cornerIdxs[2]];
+    const snappedVerts = regularizeTriangleVertices([v0, v1, v2]);
+    return {
+      kind: "polygon",
+      points: snappedVerts,
+      confidence: 0.9,
+    };
+  }
+
+  // 3. Check Rectangles / Squares / Diamonds BEFORE Ellipse so rounded-corner rectangles never turn into ovals!
+  // A rectangle fills ~83–100% of its bounding box (ellipse fills ~78.5%).
+  if (vertexCount === 4 || fillRatio > 0.84) {
+    if (vertexCount === 4) {
+      const verts = cornerIdxs.slice(0, 4).map((idx) => resampled[idx]);
+      let diamondScore = 0;
+      for (const v of verts) {
+        const nearMidX = Math.abs(v.x - cx) < bounds.w * 0.22;
+        const nearMidY = Math.abs(v.y - cy) < bounds.h * 0.22;
+        if (nearMidX || nearMidY) diamondScore += 1;
+      }
+      if (diamondScore >= 3 && fillRatio < 0.68) {
+        return {
+          kind: "diamond",
+          points: [
+            { x: bounds.minX, y: bounds.minY },
+            { x: bounds.maxX, y: bounds.maxY },
+          ],
+          confidence: 0.86,
+        };
+      }
+    }
+
+    if (fillRatio >= 0.78) {
+      // Snap near-square to an exact square
+      if (aspect < 1.15) {
+        const side = (bounds.w + bounds.h) / 2;
+        return {
+          kind: "rect",
+          points: [
+            { x: cx - side / 2, y: cy - side / 2 },
+            { x: cx + side / 2, y: cy + side / 2 },
+          ],
+          confidence: 0.92,
+        };
+      }
+      return {
+        kind: "rect",
+        points: [
+          { x: bounds.minX, y: bounds.minY },
+          { x: bounds.maxX, y: bounds.maxY },
+        ],
+        confidence: 0.92,
+      };
+    }
+  }
+
+  // 4. Circle / Ellipse via Taubin fit + strict normalized ellipse RMS
+  const circleFit = fitCircleTaubin(resampled);
+  if (circleFit && circleFit.rmsRatio < 0.105 && aspect < 1.24) {
     return {
       kind: "ellipse",
       points: [
@@ -310,10 +442,7 @@ export function recognizeSmartShape(
     };
   }
 
-  // Check elongated ellipse fit against bounding box center/radii
   if (bounds.w > 18 && bounds.h > 18) {
-    const cx = (bounds.minX + bounds.maxX) / 2;
-    const cy = (bounds.minY + bounds.maxY) / 2;
     const rx = bounds.w / 2;
     const ry = bounds.h / 2;
     let sumSq = 0;
@@ -324,7 +453,7 @@ export function recognizeSmartShape(
       sumSq += err * err;
     }
     const ellipseRms = Math.sqrt(sumSq / resampled.length);
-    if (ellipseRms < 0.15) {
+    if (ellipseRms < 0.095) {
       return {
         kind: "ellipse",
         points: [
@@ -336,67 +465,7 @@ export function recognizeSmartShape(
     }
   }
 
-  // 3. Polygon classification via ShortStraw corners
-  const cornerIdxs = findShortStrawCorners(resampled);
-  // Since the shape is closed, first & last corner represent the same vertex
-  const vertexCount = Math.max(0, cornerIdxs.length - 1);
-
-  if (vertexCount === 3) {
-    return {
-      kind: "triangle",
-      points: [
-        { x: bounds.minX, y: bounds.minY },
-        { x: bounds.maxX, y: bounds.maxY },
-      ],
-      confidence: 0.88,
-    };
-  }
-
-  if (vertexCount === 4) {
-    // Distinguish Diamond vs Rectangle: check if vertices sit near midpoints of bounding-box edges
-    const verts = cornerIdxs.slice(0, 4).map((idx) => resampled[idx]);
-    const cx = (bounds.minX + bounds.maxX) / 2;
-    const cy = (bounds.minY + bounds.maxY) / 2;
-    let diamondScore = 0;
-    for (const v of verts) {
-      const nearMidX = Math.abs(v.x - cx) < bounds.w * 0.22;
-      const nearMidY = Math.abs(v.y - cy) < bounds.h * 0.22;
-      if (nearMidX || nearMidY) diamondScore += 1;
-    }
-    if (diamondScore >= 3) {
-      return {
-        kind: "diamond",
-        points: [
-          { x: bounds.minX, y: bounds.minY },
-          { x: bounds.maxX, y: bounds.maxY },
-        ],
-        confidence: 0.85,
-      };
-    }
-
-    // Snap near-square rectangles to an exact square
-    if (aspect < 1.16) {
-      const side = (bounds.w + bounds.h) / 2;
-      return {
-        kind: "rect",
-        points: [
-          { x: cx - side / 2, y: cy - side / 2 },
-          { x: cx + side / 2, y: cy + side / 2 },
-        ],
-        confidence: 0.9,
-      };
-    }
-
-    return {
-      kind: "rect",
-      points: [
-        { x: bounds.minX, y: bounds.minY },
-        { x: bounds.maxX, y: bounds.maxY },
-      ],
-      confidence: 0.9,
-    };
-  }
-
+  // 5. Higher polygons (Pentagon / Hexagon)
   if (vertexCount === 5) {
     return {
       kind: "pentagon",
