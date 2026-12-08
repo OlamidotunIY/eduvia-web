@@ -834,7 +834,7 @@ export function useCommandCenterSession() {
                       isStreaming: false,
                       toolSteps: m.toolSteps.map((step) =>
                         step.status === "running"
-                          ? { ...step, status: "error" as const }
+                          ? { ...step, status: "failed" as const }
                           : step,
                       ),
                     })
@@ -924,76 +924,59 @@ export function useCommandCenterSession() {
           (evt) => {
             if (evt.event === "status") {
               const label =
-                typeof evt.data.label === "string"
-                  ? evt.data.label
-                  : typeof evt.data.message === "string"
-                    ? evt.data.message
+                typeof evt.data.message === "string"
+                  ? evt.data.message
+                  : typeof evt.data.phase === "string"
+                    ? evt.data.phase
                     : undefined;
-              if (!label) return;
+              const tools = Array.isArray(evt.data.tools)
+                ? evt.data.tools.filter((t): t is string => typeof t === "string")
+                : [];
               setThreads((prev) =>
                 prev.map((t) =>
                   t.id === threadId
                     ? t.withPatch({
-                        messages: t.messages.map((m) =>
-                          m.id === messageId
-                            ? m.withPatch({ statusLabel: label })
-                            : m,
-                        ),
+                        messages: t.messages.map((m) => {
+                          if (m.id !== messageId) return m;
+                          let nextSteps = m.toolSteps;
+                          for (const toolName of tools) {
+                            const hasRunning = nextSteps.some(
+                              (s) =>
+                                s.toolName === toolName &&
+                                s.status === "running",
+                            );
+                            if (!hasRunning) {
+                              nextSteps = [
+                                ...nextSteps,
+                                {
+                                  id: `${toolName}-${nextSteps.length}`,
+                                  toolName,
+                                  status: "running" as const,
+                                  summary: `Calling ${toolName.replace(/_/g, " ")}…`,
+                                },
+                              ];
+                            }
+                          }
+                          return m.withPatch({
+                            ...(label ? { statusLabel: label } : {}),
+                            toolSteps: nextSteps,
+                          });
+                        }),
                       })
                     : t,
                 ),
               );
-            } else if (evt.event === "tool_start") {
-              const toolName =
-                typeof evt.data.toolName === "string"
-                  ? evt.data.toolName
-                  : "tool";
-              const callId =
-                typeof evt.data.callId === "string"
-                  ? evt.data.callId
-                  : `${toolName}-${Date.now()}`;
-              const label =
-                typeof evt.data.label === "string"
-                  ? evt.data.label
-                  : `Calling ${toolName.replace(/_/g, " ")}…`;
-              setThreads((prev) =>
-                prev.map((t) =>
-                  t.id === threadId
-                    ? t.withPatch({
-                        messages: t.messages.map((m) =>
-                          m.id === messageId
-                            ? m.withPatch({
-                                statusLabel: label,
-                                toolSteps: [
-                                  ...m.toolSteps.filter(
-                                    (s) => s.id !== callId,
-                                  ),
-                                  {
-                                    id: callId,
-                                    toolName,
-                                    label,
-                                    status: "running" as const,
-                                    startedAtMs: Date.now(),
-                                  },
-                                ],
-                              })
-                            : m,
-                        ),
-                      })
-                    : t,
-                ),
+            } else if (evt.event === "tool") {
+              const toolName = String(
+                evt.data.toolName ?? evt.data.tool_name ?? "tool",
               );
-            } else if (evt.event === "tool_end") {
-              const toolName =
-                typeof evt.data.toolName === "string"
-                  ? evt.data.toolName
-                  : "tool";
-              const callId =
-                typeof evt.data.callId === "string" ? evt.data.callId : "";
-              const status =
-                evt.data.status === "error" || evt.data.status === "failed"
-                  ? ("error" as const)
-                  : ("completed" as const);
+              const rawStatus = String(evt.data.status ?? "succeeded");
+              const nextStatus: "succeeded" | "failed" =
+                rawStatus === "failed" ||
+                rawStatus === "error" ||
+                rawStatus === "denied"
+                  ? "failed"
+                  : "succeeded";
               const summary =
                 typeof evt.data.summary === "string"
                   ? evt.data.summary
@@ -1002,25 +985,35 @@ export function useCommandCenterSession() {
                 prev.map((t) =>
                   t.id === threadId
                     ? t.withPatch({
-                        messages: t.messages.map((m) =>
-                          m.id === messageId
-                            ? m.withPatch({
-                                toolSteps: m.toolSteps.map((s) =>
-                                  (callId && s.id === callId) ||
-                                  (!callId &&
-                                    s.toolName === toolName &&
-                                    s.status === "running")
+                        messages: t.messages.map((m) => {
+                          if (m.id !== messageId) return m;
+                          const idx = m.toolSteps.findIndex(
+                            (s) =>
+                              s.toolName === toolName &&
+                              s.status === "running",
+                          );
+                          const nextSteps =
+                            idx >= 0
+                              ? m.toolSteps.map((s, i) =>
+                                  i === idx
                                     ? {
                                         ...s,
-                                        status,
+                                        status: nextStatus,
                                         ...(summary ? { summary } : {}),
-                                        finishedAtMs: Date.now(),
                                       }
                                     : s,
-                                ),
-                              })
-                            : m,
-                        ),
+                                )
+                              : [
+                                  ...m.toolSteps,
+                                  {
+                                    id: `${toolName}-${m.toolSteps.length}`,
+                                    toolName,
+                                    status: nextStatus,
+                                    ...(summary ? { summary } : {}),
+                                  },
+                                ];
+                          return m.withPatch({ toolSteps: nextSteps });
+                        }),
                       })
                     : t,
                 ),
@@ -1089,7 +1082,7 @@ export function useCommandCenterSession() {
                                 ...(usage ? { usage } : {}),
                                 toolSteps: m.toolSteps.map((step) =>
                                   step.status === "running"
-                                    ? { ...step, status: "completed" as const }
+                                    ? { ...step, status: "succeeded" as const }
                                     : step,
                                 ),
                                 interrupts: m.interrupts.map((item) =>
@@ -1129,7 +1122,7 @@ export function useCommandCenterSession() {
                                 isStreaming: false,
                                 toolSteps: m.toolSteps.map((step) =>
                                   step.status === "running"
-                                    ? { ...step, status: "error" as const }
+                                    ? { ...step, status: "failed" as const }
                                     : step,
                                 ),
                               })
@@ -1164,7 +1157,7 @@ export function useCommandCenterSession() {
                           isStreaming: false,
                           toolSteps: m.toolSteps.map((step) =>
                             step.status === "running"
-                              ? { ...step, status: "error" as const }
+                              ? { ...step, status: "failed" as const }
                               : step,
                           ),
                           interrupts: m.interrupts.map((item) =>
@@ -1193,7 +1186,7 @@ export function useCommandCenterSession() {
                             isStreaming: false,
                             toolSteps: m.toolSteps.map((step) =>
                               step.status === "running"
-                                ? { ...step, status: "completed" as const }
+                                ? { ...step, status: "succeeded" as const }
                                 : step,
                             ),
                           })
