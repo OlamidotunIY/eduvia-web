@@ -44,7 +44,7 @@ function resamplePolyline(pts: Point2D[], spacing: number): Point2D[] {
   let prev = pts[0];
 
   for (let i = 1; i < pts.length; i++) {
-    let curr = pts[i];
+    const curr = pts[i];
     let d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
     while (acc + d >= spacing && d > 1e-6) {
       const t = (spacing - acc) / d;

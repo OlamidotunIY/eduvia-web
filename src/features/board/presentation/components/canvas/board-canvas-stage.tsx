@@ -100,6 +100,15 @@ export function BoardCanvasStage({
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
 
+  const strokesRef = useRef(strokes);
+  useEffect(() => {
+    strokesRef.current = strokes;
+  }, [strokes]);
+
+  useEffect(() => {
+    selectedLassoRef.current = selectedLasso;
+  }, [selectedLasso]);
+
   // Always-ON Layer 3 Smart Ink: silently align recent handwriting burst after a natural pause
   const recentBurstIdsRef = useRef<Set<string>>(new Set());
   const autoBeautifyTimerRef = useRef<number | null>(null);
@@ -132,22 +141,12 @@ export function BoardCanvasStage({
           0.55,
         );
         if (aligned !== strokesRef.current) {
-          strokesRef.current = aligned;
           onStrokesReplaced(aligned);
         }
       }, 1250);
     },
     [onStrokeCommitted, onStrokesReplaced, surfaceStyle],
   );
-
-  const strokesRef = useRef(strokes);
-  useEffect(() => {
-    strokesRef.current = strokes;
-  }, [strokes]);
-
-  useEffect(() => {
-    selectedLassoRef.current = selectedLasso;
-  }, [selectedLasso]);
 
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
@@ -216,7 +215,6 @@ export function BoardCanvasStage({
       id: crypto.randomUUID(),
     }));
     const nextStrokes = [...strokesRef.current, ...clones];
-    strokesRef.current = nextStrokes;
     onStrokesReplaced(nextStrokes);
     setSelectedIds(new Set(clones.map((c) => c.id)));
     if (selectedLassoRef.current) {
@@ -252,7 +250,6 @@ export function BoardCanvasStage({
     const nextStrokes = strokesRef.current.filter(
       (s) => !selectedIds.has(s.id),
     );
-    strokesRef.current = nextStrokes;
     onStrokesReplaced(nextStrokes);
     clearSelection();
   }, [canEdit, clearSelection, handleCopySelection, onStrokesReplaced, selectedIds]);
@@ -266,7 +263,6 @@ export function BoardCanvasStage({
       id: crypto.randomUUID(),
     }));
     const nextStrokes = [...strokesRef.current, ...clones];
-    strokesRef.current = nextStrokes;
     onStrokesReplaced(nextStrokes);
 
     const shiftedLasso = clip.lasso
@@ -288,7 +284,6 @@ export function BoardCanvasStage({
       0.8,
     );
     if (aligned !== strokesRef.current) {
-      strokesRef.current = aligned;
       onStrokesReplaced(aligned);
     }
   }, [canEdit, onStrokesReplaced, selectedIds, surfaceStyle]);
@@ -298,7 +293,6 @@ export function BoardCanvasStage({
     const nextStrokes = strokesRef.current.filter(
       (s) => !selectedIds.has(s.id),
     );
-    strokesRef.current = nextStrokes;
     onStrokesReplaced(nextStrokes);
     clearSelection();
   }, [canEdit, clearSelection, onStrokesReplaced, selectedIds]);
