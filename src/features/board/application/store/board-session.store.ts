@@ -16,6 +16,7 @@ export type BoardToolId =
   | "pen"
   | "eraser"
   | "shape"
+  | "symbol"
   | "text";
 
 export type BoardPenVariant = Extract<
@@ -77,6 +78,7 @@ interface PersistedToolPrefs {
   eraserMode: BoardEraserMode;
   eraserWidth: number;
   activeShape: BoardShapeKind;
+  activeSymbol: string;
   shapeFill: boolean;
   shapeShowLabels: boolean;
 }
@@ -89,6 +91,7 @@ const DEFAULT_TOOL_PREFS: PersistedToolPrefs = {
   eraserMode: "stroke",
   eraserWidth: 30,
   activeShape: "rect",
+  activeSymbol: "θ",
   shapeFill: false,
   shapeShowLabels: true,
 };
@@ -117,6 +120,10 @@ function loadToolPrefs(): PersistedToolPrefs {
           ? parsed.eraserWidth
           : DEFAULT_TOOL_PREFS.eraserWidth,
       activeShape: parsed.activeShape ?? DEFAULT_TOOL_PREFS.activeShape,
+      activeSymbol:
+        typeof parsed.activeSymbol === "string" && parsed.activeSymbol.length > 0
+          ? parsed.activeSymbol
+          : DEFAULT_TOOL_PREFS.activeSymbol,
       shapeFill:
         typeof parsed.shapeFill === "boolean"
           ? parsed.shapeFill
@@ -204,6 +211,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   setEraserMode: (mode: BoardEraserMode) => void;
   setEraserWidth: (width: number) => void;
   setActiveShape: (shape: BoardShapeKind) => void;
+  setActiveSymbol: (symbol: string) => void;
   setShapeFill: (fill: boolean) => void;
   setShapeShowLabels: (show: boolean) => void;
   setSurfaceStyle: (style: BoardSurfaceStyle) => void;
@@ -227,6 +235,7 @@ function extractPrefs(state: BoardSessionState): PersistedToolPrefs {
     eraserMode: state.eraserMode,
     eraserWidth: state.eraserWidth,
     activeShape: state.activeShape,
+    activeSymbol: state.activeSymbol,
     shapeFill: state.shapeFill,
     shapeShowLabels: state.shapeShowLabels,
   };
@@ -303,6 +312,13 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
       const next = { ...state, activeShape, activeTool: "shape" as const };
       persistToolPrefs(extractPrefs(next));
       return { activeShape, activeTool: "shape" };
+    }),
+
+  setActiveSymbol: (activeSymbol) =>
+    set((state) => {
+      const next = { ...state, activeSymbol, activeTool: "symbol" as const };
+      persistToolPrefs(extractPrefs(next));
+      return { activeSymbol, activeTool: "symbol" };
     }),
 
   setShapeFill: (shapeFill) =>

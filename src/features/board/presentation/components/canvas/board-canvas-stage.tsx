@@ -1,6 +1,12 @@
 import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import type {
+  BoardCanvasStroke,
+  BoardSurfaceStyle,
+  GraphObject,
+  MathExpressionObject,
+  WhiteboardObject,
+} from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
   beautifyHandwritingStrokes,
@@ -16,6 +22,10 @@ import {
   type PendingStrikeState,
   type Point2D,
 } from "../../../application/engine";
+import {
+  boardMathApi,
+  type BoardMathOperation,
+} from "../../../infrastructure/rest/board-math.api";
 import {
   boardSessionStore,
   type BoardToolId,
@@ -52,6 +62,7 @@ interface BoardCanvasStageProps {
   onUndo: () => void;
   onRedo: () => void;
   onSurfaceStyleChange: (style: BoardSurfaceStyle) => void;
+  onUpsertBoardObject?: (object: WhiteboardObject) => void;
   children?: React.ReactNode;
 }
 
@@ -67,6 +78,7 @@ export function BoardCanvasStage({
   onUndo,
   onRedo,
   onSurfaceStyleChange,
+  onUpsertBoardObject,
   children,
 }: BoardCanvasStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -81,6 +93,7 @@ export function BoardCanvasStage({
   const eraserMode = boardSessionStore((s) => s.eraserMode);
   const eraserWidth = boardSessionStore((s) => s.eraserWidth);
   const activeShape = boardSessionStore((s) => s.activeShape);
+  const activeSymbol = boardSessionStore((s) => s.activeSymbol);
   const shapeFill = boardSessionStore((s) => s.shapeFill);
   const shapeShowLabels = boardSessionStore((s) => s.shapeShowLabels);
   const viewport = boardSessionStore((s) => s.viewport);
@@ -92,6 +105,7 @@ export function BoardCanvasStage({
   const setEraserMode = boardSessionStore((s) => s.setEraserMode);
   const setEraserWidth = boardSessionStore((s) => s.setEraserWidth);
   const setActiveShape = boardSessionStore((s) => s.setActiveShape);
+  const setActiveSymbol = boardSessionStore((s) => s.setActiveSymbol);
   const setShapeFill = boardSessionStore((s) => s.setShapeFill);
   const setShapeShowLabels = boardSessionStore((s) => s.setShapeShowLabels);
   const setViewport = boardSessionStore((s) => s.setViewport);
@@ -446,6 +460,95 @@ export function BoardCanvasStage({
     [canEdit, onStrokesReplaced, selectedDiagramStroke],
   );
 
+  const handleRecognizeSelectedMath = useCallback(async (): Promise<string> => {
+    const selectedStrokes = strokesRef.current.filter((s) =>
+      selectedIds.has(s.id),
+    );
+    // If a text stroke is selected, use its text directly
+    const textStroke = selectedStrokes.find(
+      (s) => s.kind === "text" && s.text?.trim(),
+    );
+    if (textStroke?.text) return textStroke.text.trim();
+
+    const rawPolylines = selectedStrokes
+      .map((s) => s.points.map((pt) => ({ x: pt.x, y: pt.y })))
+      .filter((pts) => pts.length >= 2);
+    if (rawPolylines.length === 0) return "";
+    const res = await boardMathApi.recognize(rawPolylines);
+    return res.recognizedLatex ?? "";
+  }, [selectedIds]);
+
+  const handlePlotSelectedGraph = useCallback(
+    async (expression: string) => {
+      if (!onUpsertBoardObject) return;
+      const selectedStrokes = strokesRef.current.filter((s) =>
+        selectedIds.has(s.id),
+      );
+      const b = computeAllBounds(selectedStrokes);
+      const posX = b ? b.maxX + 28 : 140;
+      const posY = b ? Math.max(40, b.minY - 20) : 120;
+
+      const analysis = await boardMathApi.analyzeGraph({ expression });
+      const graphObj: GraphObject = {
+        id: crypto.randomUUID(),
+        type: "graph",
+        equations: [analysis.normalizedExpression || expression],
+        viewport: {
+          xMin: analysis.viewport.xMin ?? analysis.viewport.x_min ?? -10,
+          xMax: analysis.viewport.xMax ?? analysis.viewport.x_max ?? 10,
+          yMin: analysis.viewport.yMin ?? analysis.viewport.y_min ?? -10,
+          yMax: analysis.viewport.yMax ?? analysis.viewport.y_max ?? 10,
+        },
+        keyPoints: {
+          xIntercepts: analysis.xIntercepts,
+          yIntercept: analysis.yIntercept,
+          vertices: analysis.vertices,
+        },
+        showGrid: true,
+        position: { x: posX, y: posY },
+        dimensions: { width: 360, height: 270 },
+        createdAt: new Date().toISOString(),
+      };
+      onUpsertBoardObject(graphObj);
+      clearSelection();
+    },
+    [clearSelection, onUpsertBoardObject, selectedIds],
+  );
+
+  const handleSolveSelectedMath = useCallback(
+    async (expression: string, operation: BoardMathOperation) => {
+      if (!onUpsertBoardObject) return;
+      const selectedStrokes = strokesRef.current.filter((s) =>
+        selectedIds.has(s.id),
+      );
+      const b = computeAllBounds(selectedStrokes);
+      const posX = b ? b.maxX + 28 : 140;
+      const posY = b ? Math.max(40, b.minY - 10) : 120;
+
+      const solved = await boardMathApi.solve({
+        expression,
+        operation,
+        displayMode: "step_by_step",
+      });
+
+      const mathObj: MathExpressionObject = {
+        id: crypto.randomUUID(),
+        type: "math_expression",
+        sourceStrokeIds: Array.from(selectedIds),
+        latex: solved.originalLatex || expression,
+        verifiedByTeacher: true,
+        boundingBox: { x: posX, y: posY, width: 300, height: 180 },
+        displayMode: "full_working",
+        solutionSteps: solved.steps,
+        finalAnswerLatex: solved.finalAnswerLatex,
+        createdAt: new Date().toISOString(),
+      };
+      onUpsertBoardObject(mathObj);
+      clearSelection();
+    },
+    [clearSelection, onUpsertBoardObject, selectedIds],
+  );
+
   const handleDeleteSelection = useCallback(() => {
     if (!canEdit || selectedIds.size === 0) return;
     const nextStrokes = strokesRef.current.filter(
@@ -475,6 +578,7 @@ export function BoardCanvasStage({
     eraserMode,
     eraserWidth,
     activeShape,
+    activeSymbol,
     shapeFill,
     shapeShowLabels,
     canEdit,
@@ -665,6 +769,9 @@ export function BoardCanvasStage({
           onSnapSymbol={handleSnapSelectedSymbol}
           onUpdateDiagramVariables={handleUpdateDiagramVariables}
           onToggleDiagramLabels={handleToggleDiagramLabels}
+          onRecognizeMath={handleRecognizeSelectedMath}
+          onPlotGraph={handlePlotSelectedGraph}
+          onSolveMath={handleSolveSelectedMath}
           onDelete={handleDeleteSelection}
         />
       ) : null}
@@ -757,6 +864,7 @@ export function BoardCanvasStage({
             eraserMode={eraserMode}
             eraserWidth={eraserWidth}
             activeShape={activeShape}
+            activeSymbol={activeSymbol}
             shapeFill={shapeFill}
             shapeShowLabels={shapeShowLabels}
             canUndo={canUndo}
@@ -769,6 +877,7 @@ export function BoardCanvasStage({
             onSelectEraserMode={setEraserMode}
             onSelectEraserWidth={setEraserWidth}
             onSelectShape={setActiveShape}
+            onSelectSymbol={setActiveSymbol}
             onToggleShapeFill={setShapeFill}
             onToggleShapeLabels={setShapeShowLabels}
             onUndo={onUndo}

@@ -39,6 +39,7 @@ interface UseCanvasPointerControllerParams {
   eraserMode: BoardEraserMode;
   eraserWidth: number;
   activeShape: BoardShapeKind;
+  activeSymbol: string;
   shapeFill: boolean;
   shapeShowLabels: boolean;
   canEdit: boolean;
@@ -70,6 +71,7 @@ export function useCanvasPointerController({
   eraserMode,
   eraserWidth,
   activeShape,
+  activeSymbol,
   shapeFill,
   shapeShowLabels,
   canEdit,
@@ -206,7 +208,8 @@ export function useCanvasPointerController({
   const isCustomCursorTool =
     effectiveTool === "pen" ||
     effectiveTool === "eraser" ||
-    effectiveTool === "shape";
+    effectiveTool === "shape" ||
+    effectiveTool === "symbol";
 
   const getLocalScreenPoint = (clientX: number, clientY: number): Point2D => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -276,12 +279,13 @@ export function useCanvasPointerController({
       BOARD_INK_PALETTE.indexOf(inkColor as (typeof BOARD_INK_PALETTE)[number]),
     );
     const isShape = effectiveTool === "shape";
-    const kind = isShape ? activeShape : "freehand";
+    const isSymbol = effectiveTool === "symbol";
+    const kind = isShape ? activeShape : isSymbol ? "symbol" : "freehand";
     hasSnappedShapeRef.current = false;
     clearHoldSnapTimer();
     holdAnchorScreenRef.current = null;
 
-    if (!isShape) {
+    if (!isShape && !isSymbol) {
       // Light, faithfulness-preserving 1€ Filter (removes tremor without flattening tight letters)
       const filter =
         penVariant === "fountain"
@@ -305,6 +309,21 @@ export function useCanvasPointerController({
         isHighlighter: false,
         kind,
         penStyle: penVariant,
+      };
+    } else if (isSymbol) {
+      liveFilterRef.current = null;
+      activeStrokeRef.current = {
+        id: crypto.randomUUID(),
+        points: [
+          { x: worldPt.x, y: worldPt.y },
+          { x: worldPt.x + 28, y: worldPt.y + 28 },
+        ],
+        colorIndex,
+        color: inkColor,
+        strokeWidth,
+        isHighlighter: false,
+        kind: "symbol",
+        symbol: activeSymbol,
       };
     } else {
       liveFilterRef.current = null;
@@ -514,7 +533,11 @@ export function useCanvasPointerController({
       if (effectiveTool === "eraser" || isHardwareEraser) {
         isErasingRef.current = true;
         applyEraseAt(worldPt);
-      } else if (effectiveTool === "pen" || effectiveTool === "shape") {
+      } else if (
+        effectiveTool === "pen" ||
+        effectiveTool === "shape" ||
+        effectiveTool === "symbol"
+      ) {
         activePointerIdRef.current = e.pointerId;
         startNewStroke(worldPt, e.pressure || 0.5);
         return;

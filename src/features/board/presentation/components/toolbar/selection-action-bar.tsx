@@ -1,6 +1,9 @@
 import {
+  Calculator,
   Copy,
   CopyPlus,
+  LineChart,
+  Loader2,
   Scissors,
   Sigma,
   Sparkles,
@@ -11,6 +14,7 @@ import { useState } from "react";
 import type { BoardDiagramMeta } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import type { RecognizedSymbolCandidate } from "../../../application/engine";
+import type { BoardMathOperation } from "../../../infrastructure/rest/board-math.api";
 
 export interface ScreenSelectionBounds {
   minX: number;
@@ -32,8 +36,21 @@ interface SelectionActionBarProps {
   onSnapSymbol: (symbol: string) => void;
   onUpdateDiagramVariables: (variables: Record<string, string>) => void;
   onToggleDiagramLabels: (show: boolean) => void;
+  onRecognizeMath: () => Promise<string>;
+  onPlotGraph: (expression: string) => Promise<void>;
+  onSolveMath: (expression: string, operation: BoardMathOperation) => Promise<void>;
   onDelete: () => void;
 }
+
+const MATH_OPERATIONS: Array<{ id: BoardMathOperation; label: string }> = [
+  { id: "solve", label: "Solve" },
+  { id: "simplify", label: "Simplify" },
+  { id: "factor", label: "Factor" },
+  { id: "expand", label: "Expand" },
+  { id: "differentiate", label: "d/dx" },
+  { id: "integrate", label: "∫ dx" },
+  { id: "stats", label: "Stats" },
+];
 
 function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
   if (meta.diagramType === "rightTriangle") {
@@ -64,11 +81,73 @@ export function SelectionActionBar({
   onSnapSymbol,
   onUpdateDiagramVariables,
   onToggleDiagramLabels,
+  onRecognizeMath,
+  onPlotGraph,
+  onSolveMath,
   onDelete,
 }: SelectionActionBarProps) {
-  const [openSubPanel, setOpenSubPanel] = useState<"symbol" | "vars" | null>(
-    null,
-  );
+  const [openSubPanel, setOpenSubPanel] = useState<
+    "symbol" | "vars" | "math" | null
+  >(null);
+  const [mathExpr, setMathExpr] = useState("");
+  const [mathBusy, setMathBusy] = useState(false);
+  const [mathError, setMathError] = useState<string | null>(null);
+
+  const handleOpenMathPanel = async () => {
+    if (openSubPanel === "math") {
+      setOpenSubPanel(null);
+      return;
+    }
+    setOpenSubPanel("math");
+    setMathError(null);
+    if (!mathExpr.trim()) {
+      setMathBusy(true);
+      try {
+        const recognized = await onRecognizeMath();
+        if (recognized) setMathExpr(recognized);
+      } catch {
+        // Teacher can still type/edit expression directly
+      } finally {
+        setMathBusy(false);
+      }
+    }
+  };
+
+  const handleRunGraph = async () => {
+    const expr = mathExpr.trim();
+    if (!expr) {
+      setMathError("Enter or confirm an equation first.");
+      return;
+    }
+    setMathBusy(true);
+    setMathError(null);
+    try {
+      await onPlotGraph(expr);
+      setOpenSubPanel(null);
+    } catch {
+      setMathError("Could not plot graph. Check the expression syntax.");
+    } finally {
+      setMathBusy(false);
+    }
+  };
+
+  const handleRunMathOp = async (op: BoardMathOperation) => {
+    const expr = mathExpr.trim();
+    if (!expr) {
+      setMathError("Enter or confirm an expression first.");
+      return;
+    }
+    setMathBusy(true);
+    setMathError(null);
+    try {
+      await onSolveMath(expr, op);
+      setOpenSubPanel(null);
+    } catch {
+      setMathError(`Could not run ${op}. Check the expression syntax.`);
+    } finally {
+      setMathBusy(false);
+    }
+  };
 
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const clampedX = Math.max(200, Math.min(containerSize.width - 200, centerX));
@@ -163,6 +242,18 @@ export function SelectionActionBar({
               <span>Beautify</span>
             </Button>
 
+            <Button
+              type="button"
+              variant={openSubPanel === "math" ? "secondary" : "ghost"}
+              size="xs"
+              onClick={() => void handleOpenMathPanel()}
+              title="Plot Graph & Solve Math (SymPy)"
+              className="h-7 gap-1 rounded-lg px-2 text-xs font-medium"
+            >
+              <Calculator className="size-3.5" />
+              <span>Math & Graph</span>
+            </Button>
+
             {symbolCandidates.length > 0 ? (
               <Button
                 type="button"
@@ -211,6 +302,57 @@ export function SelectionActionBar({
           </>
         ) : null}
       </div>
+
+      {/* Math & Graph Engine Panel (HMER + SymPy + Plot Graph) */}
+      {openSubPanel === "math" ? (
+        <div className="w-[340px] space-y-2 rounded-xl border border-border/80 bg-popover/98 p-2.5 shadow-xl backdrop-blur-md">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={mathExpr}
+              onChange={(e) => setMathExpr(e.target.value)}
+              placeholder={
+                mathBusy
+                  ? "Recognizing handwriting..."
+                  : "e.g. x^2 - 4x + 3 or 2x + 5 = 17"
+              }
+              className="h-7 flex-1 rounded-lg border border-border/80 bg-background px-2 font-mono text-xs text-foreground focus:border-primary focus:outline-none"
+            />
+            <Button
+              type="button"
+              size="xs"
+              disabled={mathBusy}
+              onClick={() => void handleRunGraph()}
+              className="h-7 shrink-0 gap-1 rounded-lg px-2.5 text-xs"
+            >
+              {mathBusy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <LineChart className="size-3.5" />
+              )}
+              <span>Plot Graph</span>
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {MATH_OPERATIONS.map((op) => (
+              <button
+                key={op.id}
+                type="button"
+                disabled={mathBusy}
+                onClick={() => void handleRunMathOp(op.id)}
+                className="rounded-md border border-border/70 bg-background/70 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/12 hover:text-primary disabled:opacity-50 cursor-pointer"
+              >
+                {op.label}
+              </button>
+            ))}
+          </div>
+
+          {mathError ? (
+            <p className="text-[11px] text-destructive">{mathError}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* $Q Recognized Symbol Candidates Picker */}
       {openSubPanel === "symbol" && symbolCandidates.length > 0 ? (

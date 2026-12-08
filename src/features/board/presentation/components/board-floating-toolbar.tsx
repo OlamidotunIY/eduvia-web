@@ -37,6 +37,7 @@ interface BoardFloatingToolbarProps {
   eraserMode: BoardEraserMode;
   eraserWidth: number;
   activeShape: BoardShapeKind;
+  activeSymbol: string;
   shapeFill: boolean;
   shapeShowLabels: boolean;
   canUndo: boolean;
@@ -49,6 +50,7 @@ interface BoardFloatingToolbarProps {
   onSelectEraserMode: (mode: BoardEraserMode) => void;
   onSelectEraserWidth: (width: number) => void;
   onSelectShape: (shape: BoardShapeKind) => void;
+  onSelectSymbol: (symbol: string) => void;
   onToggleShapeFill: (fill: boolean) => void;
   onToggleShapeLabels: (show: boolean) => void;
   onUndo: () => void;
@@ -65,6 +67,7 @@ export function BoardFloatingToolbar({
   eraserMode,
   eraserWidth,
   activeShape,
+  activeSymbol,
   shapeFill,
   shapeShowLabels,
   canUndo,
@@ -77,6 +80,7 @@ export function BoardFloatingToolbar({
   onSelectEraserMode,
   onSelectEraserWidth,
   onSelectShape,
+  onSelectSymbol,
   onToggleShapeFill,
   onToggleShapeLabels,
   onUndo,
@@ -194,11 +198,17 @@ export function BoardFloatingToolbar({
       {openPopover === "shape" && canEdit ? (
         <div className="absolute bottom-full left-0 mb-2.5 z-30">
           <ShapesPopover
+            activeTool={activeTool}
             activeShape={activeShape}
+            activeSymbol={activeSymbol}
             shapeFill={shapeFill}
             shapeShowLabels={shapeShowLabels}
             onSelectShape={(shape) => {
               onSelectShape(shape);
+              setOpenPopover(null);
+            }}
+            onSelectSymbol={(sym) => {
+              onSelectSymbol(sym);
               setOpenPopover(null);
             }}
             onToggleFill={onToggleShapeFill}
@@ -295,14 +305,18 @@ export function BoardFloatingToolbar({
             <Eraser className="size-4" />
           </Button>
 
-          {/* Unified Shapes */}
+          {/* Unified Shapes & Symbols */}
           <Button
             type="button"
             size="icon-xs"
-            variant={activeTool === "shape" ? "secondary" : "ghost"}
+            variant={
+              activeTool === "shape" || activeTool === "symbol"
+                ? "secondary"
+                : "ghost"
+            }
             disabled={!canEdit}
-            title="Shapes (S) — Long-press when active for options"
-            aria-label="Shapes"
+            title="Shapes & Symbols (S) — Long-press for Shapes or Symbols"
+            aria-label="Shapes and Symbols"
             aria-expanded={openPopover === "shape"}
             onPointerDown={() => handlePopoverToolPointerDown("shape")}
             onPointerUp={clearLongPress}
@@ -311,11 +325,17 @@ export function BoardFloatingToolbar({
             onClick={() => handlePopoverToolClick("shape")}
             className={cn(
               "size-8 rounded-xl",
-              activeTool === "shape" &&
+              (activeTool === "shape" || activeTool === "symbol") &&
                 "bg-primary/15 text-primary hover:bg-primary/20",
             )}
           >
-            <Shapes className="size-4" />
+            {activeTool === "symbol" ? (
+              <span className="font-serif text-sm font-semibold leading-none">
+                {activeSymbol}
+              </span>
+            ) : (
+              <Shapes className="size-4" />
+            )}
           </Button>
 
           {/* Text (kept as-is for now) */}

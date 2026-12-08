@@ -551,6 +551,11 @@ export function LessonBoardPage() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onSurfaceStyleChange={handleSurfaceStyleChange}
+            onUpsertBoardObject={(obj) => {
+              if (!boardId) return;
+              setObjects((prev) => [...prev, obj]);
+              emitBoardObjectUpsert(boardId, obj);
+            }}
           >
             <BoardObjectsLayer
               objects={objects}
