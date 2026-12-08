@@ -5,6 +5,10 @@ export interface RecognizedSmartShape {
   kind: Exclude<BoardStrokeKind, "freehand" | "text">;
   points: Point2D[];
   confidence: number;
+  /** Set when a snapped triangle has a detected 90-degree corner */
+  rightAngleVertexIndex?: number;
+  /** True when an ellipse is a near-perfect circle */
+  isCircle?: boolean;
 }
 
 function polylineLength(pts: Point2D[]): number {
@@ -111,7 +115,9 @@ function snapLineEndpoints(start: Point2D, end: Point2D): [Point2D, Point2D] {
  * Clean up a 3-vertex triangle while preserving its EXACT drawn orientation
  * (right-angled facing left/right/up/down, isosceles, equilateral, or scalene).
  */
-function regularizeTriangleVertices(rawVerts: [Point2D, Point2D, Point2D]): Point2D[] {
+function regularizeTriangleVertices(
+  rawVerts: [Point2D, Point2D, Point2D],
+): { verts: Point2D[]; rightAngleVertexIndex?: number } {
   const verts = rawVerts.map((v) => ({ x: v.x, y: v.y }));
 
   // 1. Snap nearly horizontal or vertical edges cleanly
@@ -133,6 +139,7 @@ function regularizeTriangleVertices(rawVerts: [Point2D, Point2D, Point2D]): Poin
   }
 
   // 2. If any corner is close to 90 deg (within 15 deg), enforce a crisp 90 deg right angle
+  let rightAngleVertexIndex: number | undefined;
   for (let i = 0; i < 3; i++) {
     const prev = verts[(i + 2) % 3];
     const curr = verts[i];
@@ -147,7 +154,6 @@ function regularizeTriangleVertices(rawVerts: [Point2D, Point2D, Point2D]): Poin
     const cosA = (v1x * v2x + v1y * v2y) / (l1 * l2);
     const deg = (Math.acos(Math.max(-1, Math.min(1, cosA))) * 180) / Math.PI;
     if (Math.abs(deg - 90) <= 15) {
-      // Project `next` onto the perpendicular to (curr -> prev)
       const ux = v1x / l1;
       const uy = v1y / l1;
       const perpX = -uy;
@@ -155,11 +161,12 @@ function regularizeTriangleVertices(rawVerts: [Point2D, Point2D, Point2D]): Poin
       const proj = v2x * perpX + v2y * perpY;
       next.x = curr.x + perpX * proj;
       next.y = curr.y + perpY * proj;
+      rightAngleVertexIndex = i;
       break;
     }
   }
 
-  return verts;
+  return { verts, rightAngleVertexIndex };
 }
 
 /**
@@ -374,11 +381,13 @@ export function recognizeSmartShape(
     const v0 = resampled[cornerIdxs[0]];
     const v1 = resampled[cornerIdxs[1]];
     const v2 = resampled[cornerIdxs[2]];
-    const snappedVerts = regularizeTriangleVertices([v0, v1, v2]);
+    const { verts: snappedVerts, rightAngleVertexIndex } =
+      regularizeTriangleVertices([v0, v1, v2]);
     return {
       kind: "polygon",
       points: snappedVerts,
       confidence: 0.9,
+      rightAngleVertexIndex,
     };
   }
 
@@ -439,6 +448,7 @@ export function recognizeSmartShape(
         { x: circleFit.cx + circleFit.r, y: circleFit.cy + circleFit.r },
       ],
       confidence: 1 - circleFit.rmsRatio,
+      isCircle: true,
     };
   }
 

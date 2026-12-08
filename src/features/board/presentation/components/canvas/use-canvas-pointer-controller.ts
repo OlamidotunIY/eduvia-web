@@ -132,11 +132,36 @@ export function useCanvasPointerController({
       const recognized = recognizeSmartShape(active.points);
       if (!recognized) return;
       hasSnappedShapeRef.current = true;
+      const diagramMeta =
+        recognized.kind === "polygon" &&
+        recognized.rightAngleVertexIndex !== undefined
+          ? {
+              diagramType: "rightTriangle" as const,
+              contextId: active.id,
+              rightAngleVertexIndex: recognized.rightAngleVertexIndex,
+              angleSymbols: ["θ", "φ"] as [string, string],
+              variables: {},
+            }
+          : recognized.kind === "ellipse" && recognized.isCircle
+            ? {
+                diagramType: "circle" as const,
+                contextId: active.id,
+                variables: {},
+              }
+            : recognized.kind === "rect"
+              ? {
+                  diagramType: "rectangle" as const,
+                  contextId: active.id,
+                  variables: {},
+                }
+              : undefined;
+
       activeStrokeRef.current = {
         ...active,
         kind: recognized.kind,
         points: recognized.points,
         penStyle: undefined,
+        diagramMeta,
       };
       paint();
     }, 520);
@@ -229,8 +254,38 @@ export function useCanvasPointerController({
       };
     } else {
       liveFilterRef.current = null;
+      const newId = crypto.randomUUID();
+      const shapeDiagramMeta =
+        kind === "rightTriangle"
+          ? {
+              diagramType: "rightTriangle" as const,
+              contextId: newId,
+              rightAngleVertexIndex: 1,
+              angleSymbols: ["θ", "φ"] as [string, string],
+              variables: {},
+            }
+          : kind === "triangleHeight"
+            ? {
+                diagramType: "triangleHeight" as const,
+                contextId: newId,
+                variables: {},
+              }
+            : kind === "rect"
+              ? {
+                  diagramType: "rectangle" as const,
+                  contextId: newId,
+                  variables: {},
+                }
+              : kind === "ellipse"
+                ? {
+                    diagramType: "circle" as const,
+                    contextId: newId,
+                    variables: {},
+                  }
+                : undefined;
+
       activeStrokeRef.current = {
-        id: crypto.randomUUID(),
+        id: newId,
         points: [{ x: worldPt.x, y: worldPt.y }],
         colorIndex,
         color: inkColor,
@@ -238,6 +293,7 @@ export function useCanvasPointerController({
         isHighlighter: false,
         kind,
         fill: shapeFill,
+        diagramMeta: shapeDiagramMeta,
       };
     }
     paint();

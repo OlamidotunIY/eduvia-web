@@ -7,8 +7,10 @@ import {
   computeAllBounds,
   computeFitViewport,
   evaluateInkGesture,
+  recognizeHandwrittenSymbol,
   renderBoardFrame,
   translateStroke,
+  tryAutoRecognizeAsterisk,
   worldToScreen,
   zoomAtPoint,
   type PendingStrikeState,
@@ -154,6 +156,20 @@ export function BoardCanvasStage({
         if (gesture.type === "adjusted_stroke") {
           pendingStrikeRef.current = null;
           onStrokeCommitted(gesture.stroke);
+          return;
+        }
+
+        // Auto-recognize 3-stroke asterisk '*' and snap cleanly into a crisp 6-ray vector asterisk
+        const autoAsterisk = tryAutoRecognizeAsterisk(stroke, strokesRef.current);
+        if (autoAsterisk) {
+          pendingStrikeRef.current = null;
+          const next = [
+            ...strokesRef.current.filter(
+              (s) => !autoAsterisk.replaceIds.has(s.id),
+            ),
+            autoAsterisk.symbolStroke,
+          ];
+          onStrokesReplaced(next);
           return;
         }
 
@@ -335,6 +351,78 @@ export function BoardCanvasStage({
       onStrokesReplaced(aligned);
     }
   }, [canEdit, onStrokesReplaced, selectedIds, surfaceStyle]);
+
+  const handleSnapSelectedSymbol = useCallback(
+    (symbol: string) => {
+      if (!canEdit || selectedIds.size === 0) return;
+      const targetStrokes = strokesRef.current.filter((s) =>
+        selectedIds.has(s.id),
+      );
+      if (targetStrokes.length === 0) return;
+      const bounds = computeAllBounds(targetStrokes);
+      if (!bounds) return;
+
+      const template = targetStrokes[0];
+      const symbolStroke: BoardCanvasStroke = {
+        ...template,
+        id: crypto.randomUUID(),
+        kind: "symbol",
+        symbol,
+        penStyle: undefined,
+        points: [
+          { x: bounds.minX, y: bounds.minY },
+          { x: bounds.maxX, y: bounds.maxY },
+        ],
+      };
+
+      const next = [
+        ...strokesRef.current.filter((s) => !selectedIds.has(s.id)),
+        symbolStroke,
+      ];
+      onStrokesReplaced(next);
+      setSelectedIds(new Set([symbolStroke.id]));
+    },
+    [canEdit, onStrokesReplaced, selectedIds],
+  );
+
+  const selectedDiagramStroke = useMemo(() => {
+    if (selectedIds.size === 0) return null;
+    for (const s of strokes) {
+      if (selectedIds.has(s.id) && s.diagramMeta) {
+        return s;
+      }
+    }
+    return null;
+  }, [selectedIds, strokes]);
+
+  const symbolCandidates = useMemo(() => {
+    if (selectedIds.size === 0 || selectedIds.size > 6) return [];
+    const freehandSelected = strokes.filter(
+      (s) => selectedIds.has(s.id) && (s.kind ?? "freehand") === "freehand",
+    );
+    if (freehandSelected.length === 0) return [];
+    return recognizeHandwrittenSymbol(freehandSelected, 5);
+  }, [selectedIds, strokes]);
+
+  const handleUpdateDiagramVariables = useCallback(
+    (variables: Record<string, string>) => {
+      if (!canEdit || !selectedDiagramStroke?.diagramMeta) return;
+      const targetId = selectedDiagramStroke.id;
+      const next = strokesRef.current.map((s) =>
+        s.id === targetId && s.diagramMeta
+          ? {
+              ...s,
+              diagramMeta: {
+                ...s.diagramMeta,
+                variables,
+              },
+            }
+          : s,
+      );
+      onStrokesReplaced(next);
+    },
+    [canEdit, onStrokesReplaced, selectedDiagramStroke],
+  );
 
   const handleDeleteSelection = useCallback(() => {
     if (!canEdit || selectedIds.size === 0) return;
@@ -545,10 +633,14 @@ export function BoardCanvasStage({
           bounds={selectionScreenBounds}
           containerSize={size}
           canEdit={canEdit}
+          symbolCandidates={symbolCandidates}
+          selectedDiagramMeta={selectedDiagramStroke?.diagramMeta ?? null}
           onDuplicate={handleDuplicateSelection}
           onCopy={handleCopySelection}
           onCut={handleCutSelection}
           onBeautify={handleBeautifySelection}
+          onSnapSymbol={handleSnapSelectedSymbol}
+          onUpdateDiagramVariables={handleUpdateDiagramVariables}
           onDelete={handleDeleteSelection}
         />
       ) : null}

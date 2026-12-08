@@ -8,3 +8,8 @@ export {
   type PendingStrikeState,
 } from "./gesture-recognizer";
 export { alignSmartLists } from "./list-aligner";
+export {
+  recognizeHandwrittenSymbol,
+  tryAutoRecognizeAsterisk,
+  type RecognizedSymbolCandidate,
+} from "./symbol-recognizer";

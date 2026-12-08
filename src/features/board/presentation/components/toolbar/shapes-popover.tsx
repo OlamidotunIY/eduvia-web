@@ -62,8 +62,23 @@ const SHAPE_OPTIONS: ShapeOption[] = [
   },
   {
     id: "rightTriangle",
-    label: "Right Triangle",
-    glyph: <polygon points="5 4 5 20 20 20" />,
+    label: "Right Triangle (90° + θ, φ)",
+    glyph: (
+      <>
+        <polygon points="5 4 5 20 20 20" />
+        <polyline points="5 16 9 16 9 20" />
+      </>
+    ),
+  },
+  {
+    id: "triangleHeight",
+    label: "Triangle with Height (b, h)",
+    glyph: (
+      <>
+        <polygon points="12 4 21 19 3 19" />
+        <line x1="12" y1="4" x2="12" y2="19" strokeDasharray="2 2" />
+      </>
+    ),
   },
   {
     id: "diamond",

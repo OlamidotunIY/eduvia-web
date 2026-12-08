@@ -25,7 +25,7 @@ export type BoardPenVariant = Extract<
 
 export type BoardShapeKind = Exclude<
   BoardStrokeKind,
-  "freehand" | "text" | "polygon"
+  "freehand" | "text" | "polygon" | "symbol"
 >;
 
 export const PEN_WIDTH_STOPS = [1, 2, 4, 6, 9, 13] as const;

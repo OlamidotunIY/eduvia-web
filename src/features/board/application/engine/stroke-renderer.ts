@@ -1,5 +1,12 @@
 import { getStroke } from "perfect-freehand";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import {
+  renderCircleAnnotations,
+  renderRectangleAnnotations,
+  renderRightTriangleAnnotations,
+  renderTriangleHeightAnnotations,
+  renderVectorSymbol,
+} from "./smart-diagram-renderer";
 import type { Point2D, ViewportState } from "./viewport-transform";
 
 export const BOARD_INK_PALETTE = [
@@ -268,7 +275,9 @@ export function renderStroke(
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
 
-  if (kind === "text" && stroke.text) {
+  if (kind === "symbol" && stroke.symbol) {
+    renderVectorSymbol(ctx, stroke, color);
+  } else if (kind === "text" && stroke.text) {
     const fontSize = Math.max(16, stroke.strokeWidth * 6);
     ctx.font = `500 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
     ctx.textBaseline = "top";
@@ -299,6 +308,9 @@ export function renderStroke(
     ctx.rect(minX, minY, w, h);
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+    if (stroke.diagramMeta?.diagramType === "rectangle") {
+      renderRectangleAnnotations(ctx, minX, minY, maxX, maxY, stroke.diagramMeta, color);
+    }
   } else if (kind === "roundedRect") {
     const r = Math.min(18, Math.min(w, h) * 0.22);
     ctx.beginPath();
@@ -306,10 +318,26 @@ export function renderStroke(
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
   } else if (kind === "ellipse") {
+    const rx = Math.max(1, w / 2);
+    const ry = Math.max(1, h / 2);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+    if (
+      stroke.diagramMeta?.diagramType === "circle" &&
+      Math.abs(rx - ry) <= Math.max(rx, ry) * 0.12
+    ) {
+      renderCircleAnnotations(
+        ctx,
+        cx,
+        cy,
+        (rx + ry) / 2,
+        stroke.diagramMeta,
+        color,
+        stroke.strokeWidth,
+      );
+    }
   } else if (kind === "triangle") {
     ctx.beginPath();
     ctx.moveTo(cx, minY);
@@ -319,13 +347,49 @@ export function renderStroke(
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
   } else if (kind === "rightTriangle") {
+    const verts: [Point2D, Point2D, Point2D] = [
+      { x: minX, y: minY },
+      { x: minX, y: maxY },
+      { x: maxX, y: maxY },
+    ];
     ctx.beginPath();
-    ctx.moveTo(minX, minY);
-    ctx.lineTo(minX, maxY);
-    ctx.lineTo(maxX, maxY);
+    ctx.moveTo(verts[0].x, verts[0].y);
+    ctx.lineTo(verts[1].x, verts[1].y);
+    ctx.lineTo(verts[2].x, verts[2].y);
     ctx.closePath();
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+    renderRightTriangleAnnotations(
+      ctx,
+      verts,
+      stroke.diagramMeta ?? {
+        diagramType: "rightTriangle",
+        contextId: stroke.id,
+        rightAngleVertexIndex: 1,
+        angleSymbols: ["θ", "φ"],
+        variables: {},
+      },
+      color,
+      stroke.strokeWidth,
+    );
+  } else if (kind === "triangleHeight") {
+    ctx.beginPath();
+    ctx.moveTo(cx, minY);
+    ctx.lineTo(maxX, maxY);
+    ctx.lineTo(minX, maxY);
+    ctx.closePath();
+    applyOptionalFill(ctx, stroke.fill);
+    ctx.stroke();
+    renderTriangleHeightAnnotations(
+      ctx,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      stroke.diagramMeta,
+      color,
+      stroke.strokeWidth,
+    );
   } else if (kind === "diamond") {
     ctx.beginPath();
     ctx.moveTo(cx, minY);
@@ -376,6 +440,18 @@ export function renderStroke(
     ctx.closePath();
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+    if (
+      stroke.points.length === 3 &&
+      stroke.diagramMeta?.diagramType === "rightTriangle"
+    ) {
+      renderRightTriangleAnnotations(
+        ctx,
+        [stroke.points[0], stroke.points[1], stroke.points[2]],
+        stroke.diagramMeta,
+        color,
+        stroke.strokeWidth,
+      );
+    }
   } else if (kind === "axes") {
     // 2D Cartesian X/Y axes with arrowheads
     ctx.beginPath();

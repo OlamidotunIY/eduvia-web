@@ -157,6 +157,7 @@ export type BoardStrokeKind =
   | "ellipse"
   | "triangle"
   | "rightTriangle"
+  | "triangleHeight"
   | "diamond"
   | "pentagon"
   | "hexagon"
@@ -166,7 +167,26 @@ export type BoardStrokeKind =
   | "axes"
   | "speechBubble"
   | "polygon"
+  | "symbol"
   | "text";
+
+export type SmartDiagramType =
+  | "rightTriangle"
+  | "triangleHeight"
+  | "rectangle"
+  | "circle";
+
+export interface BoardDiagramMeta {
+  diagramType: SmartDiagramType;
+  /** Question or diagram context ID isolating variables per problem */
+  contextId: string;
+  /** Vertex index (0..2) carrying the 90-degree angle on a right triangle */
+  rightAngleVertexIndex?: number;
+  /** Variable labels -> values scoped strictly to this diagram (e.g. { "θ": "32°", "a": "5" }) */
+  variables: Record<string, string>;
+  /** Custom angle symbol names for the two acute angles of a right triangle */
+  angleSymbols?: [string, string];
+}
 
 export type BoardPenStyle =
   | "ballpoint"
@@ -186,4 +206,8 @@ export interface BoardCanvasStroke {
   penStyle?: BoardPenStyle;
   text?: string;
   fill?: boolean;
+  /** Crisp recognized math/science/set symbol glyph (when kind === "symbol") */
+  symbol?: string;
+  /** Scoped parametric diagram metadata (angles, 90-deg marker, side/radius variables) */
+  diagramMeta?: BoardDiagramMeta;
 }
