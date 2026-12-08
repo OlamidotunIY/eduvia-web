@@ -467,7 +467,11 @@ export function LessonBoardPage() {
 
           {activeStudents.map((enrollment) => {
             const label =
-              enrollment.studentName?.trim() ||
+              [enrollment.learner?.firstName, enrollment.learner?.lastName]
+                .filter(Boolean)
+                .join(" ")
+                .trim() ||
+              enrollment.learner?.email ||
               `Student ${enrollment.studentId.slice(0, 6)}`;
             const isSelected = selectedStudentId === enrollment.studentId;
             return (
