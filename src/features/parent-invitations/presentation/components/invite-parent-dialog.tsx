@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
   Copy,
@@ -88,8 +88,11 @@ export function InviteParentDialog({
       ),
     [classroomsQuery.data],
   );
-  const subjects = subjectsQuery.data ?? [];
-  const plans = plansQuery.data ?? [];
+  const subjects = useMemo(
+    () => subjectsQuery.data ?? [],
+    [subjectsQuery.data],
+  );
+  const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
 
   // Parent & child fields
   const [inviteeEmail, setInviteeEmail] = useState("");
@@ -125,30 +128,10 @@ export function InviteParentDialog({
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      if (defaultClassroomId) {
-        setClassroomId(defaultClassroomId);
-      } else if (!classroomId && activeClassrooms.length > 0) {
-        setClassroomId(activeClassrooms[0].id);
-      }
-      if (!newClassSubjectId && subjects.length > 0) {
-        setNewClassSubjectId(subjects[0].id);
-      }
-      if (!planId && plans.length > 0) {
-        setPlanId(plans[0].id);
-      }
-    }
-  }, [
-    open,
-    defaultClassroomId,
-    activeClassrooms,
-    subjects,
-    plans,
-    classroomId,
-    newClassSubjectId,
-    planId,
-  ]);
+  const effectiveClassroomId =
+    classroomId || defaultClassroomId || activeClassrooms[0]?.id || "";
+  const effectiveNewClassSubjectId = newClassSubjectId || subjects[0]?.id || "";
+  const effectivePlanId = planId || plans[0]?.id || "";
 
   const resetForAnother = () => {
     setSentResult(null);
@@ -180,7 +163,7 @@ export function InviteParentDialog({
 
   const handleCreateInlineClassroom = async () => {
     setErrorMessage(null);
-    if (!newClassName.trim() || !newClassSubjectId) {
+    if (!newClassName.trim() || !effectiveNewClassSubjectId) {
       setErrorMessage("Please enter a classroom name and select a subject.");
       return;
     }
@@ -194,7 +177,7 @@ export function InviteParentDialog({
       const createdName = newClassName.trim();
       await createClassroom.mutateAsync({
         name: createdName,
-        subjectId: newClassSubjectId,
+        subjectId: effectiveNewClassSubjectId,
         primaryTeacherId: currentUser?.id,
         lessonDurationMins: Number(newClassDuration) || 60,
         maxStudents: Math.max(1, Number(newClassMaxStudents) || 1),
@@ -238,13 +221,13 @@ export function InviteParentDialog({
       setErrorMessage("Please enter the parent's email address.");
       return;
     }
-    if (!classroomId) {
+    if (!effectiveClassroomId) {
       setErrorMessage(
         "Please select an existing classroom or create a new one.",
       );
       return;
     }
-    if (pricingMode === "existing_plan" && !planId) {
+    if (pricingMode === "existing_plan" && !effectivePlanId) {
       setErrorMessage("Please select an active tuition plan.");
       return;
     }
@@ -265,9 +248,9 @@ export function InviteParentDialog({
         inviteeEmail: inviteeEmail.trim().toLowerCase(),
         inviteeName: inviteeName.trim() || undefined,
         studentNameHint: studentNameHint.trim() || undefined,
-        classroomId,
+        classroomId: effectiveClassroomId,
         pricingMode,
-        planId: pricingMode === "existing_plan" ? planId : undefined,
+        planId: pricingMode === "existing_plan" ? effectivePlanId : undefined,
         priceAmount: pricingMode === "custom_price" ? minorAmount : undefined,
         currency: pricingMode === "custom_price" ? currency : undefined,
         billingInterval:
@@ -517,7 +500,7 @@ export function InviteParentDialog({
                     <div className="space-y-1">
                       <Label className="text-xs">Subject</Label>
                       <Select
-                        value={newClassSubjectId}
+                        value={effectiveNewClassSubjectId}
                         onValueChange={(v) => setNewClassSubjectId(v ?? "")}
                       >
                         <SelectTrigger>
@@ -608,7 +591,7 @@ export function InviteParentDialog({
               ) : (
                 <div className="space-y-1.5">
                   <Select
-                    value={classroomId}
+                    value={effectiveClassroomId}
                     onValueChange={(v) => setClassroomId(v ?? "")}
                   >
                     <SelectTrigger>
@@ -681,7 +664,7 @@ export function InviteParentDialog({
                 <div className="space-y-1.5">
                   <Label className="text-xs">Tuition Plan</Label>
                   <Select
-                    value={planId}
+                    value={effectivePlanId}
                     onValueChange={(v) => setPlanId(v ?? "")}
                   >
                     <SelectTrigger>

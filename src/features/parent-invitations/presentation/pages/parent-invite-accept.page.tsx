@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -109,20 +109,34 @@ export function ParentInviteAcceptPage() {
     }
   }, [isAuthenticated, currentUser]);
 
-  // Step 1: Inline auth state
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
-  const [authEmail, setAuthEmail] = useState("");
+  // Step 1: Inline auth state (overrides over preview defaults)
+  const [authModeOverride, setAuthModeOverride] = useState<
+    "login" | "register" | null
+  >(null);
+  const [authEmailOverride, setAuthEmailOverride] = useState<string | null>(
+    null,
+  );
   const [authPassword, setAuthPassword] = useState("");
-  const [authFirstName, setAuthFirstName] = useState("");
-  const [authLastName, setAuthLastName] = useState("");
+  const [authFirstNameOverride, setAuthFirstNameOverride] = useState<
+    string | null
+  >(null);
+  const [authLastNameOverride, setAuthLastNameOverride] = useState<
+    string | null
+  >(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [confirmedEmailMismatch, setConfirmedEmailMismatch] = useState(false);
 
   // Step 2: Child state
-  const [selectedChildId, setSelectedChildId] = useState<string>("");
+  const [selectedChildIdOverride, setSelectedChildIdOverride] = useState<
+    string | null
+  >(null);
   const [addChildDialogOpen, setAddChildDialogOpen] = useState(false);
-  const [childFirstName, setChildFirstName] = useState("");
-  const [childLastName, setChildLastName] = useState("");
+  const [childFirstNameOverride, setChildFirstNameOverride] = useState<
+    string | null
+  >(null);
+  const [childLastNameOverride, setChildLastNameOverride] = useState<
+    string | null
+  >(null);
   const [childEmail, setChildEmail] = useState("");
   const [childPassword, setChildPassword] = useState("");
   const [childDob, setChildDob] = useState("2014-06-15");
@@ -135,45 +149,37 @@ export function ParentInviteAcceptPage() {
   const [completedResult, setCompletedResult] =
     useState<CompleteParentInvitationResponse | null>(null);
 
-  // Sync defaults once preview loads
-  useEffect(() => {
-    if (!preview) return;
-    setAuthMode(preview.accountExists ? "login" : "register");
-    setAuthEmail(preview.inviteeEmail);
-    if (preview.inviteeName) {
-      const parts = preview.inviteeName.trim().split(/\s+/);
-      setAuthFirstName(parts[0] ?? "");
-      setAuthLastName(parts.slice(1).join(" ") || "");
-    }
-    if (preview.studentNameHint) {
-      const parts = preview.studentNameHint.trim().split(/\s+/);
-      setChildFirstName(parts[0] ?? "");
-      setChildLastName(parts.slice(1).join(" ") || "");
-    }
-  }, [preview]);
+  const authMode: "login" | "register" =
+    authModeOverride ?? (preview?.accountExists ? "login" : "register");
+  const authEmail = authEmailOverride ?? preview?.inviteeEmail ?? "";
+  const defaultParentParts = (preview?.inviteeName ?? "").trim().split(/\s+/);
+  const authFirstName = authFirstNameOverride ?? (defaultParentParts[0] || "");
+  const authLastName =
+    authLastNameOverride ?? defaultParentParts.slice(1).join(" ");
 
-  const children = useMemo(
-    () => (isAuthenticated ? (childrenQuery.data ?? []) : []),
-    [isAuthenticated, childrenQuery.data],
-  );
+  const defaultChildParts = (preview?.studentNameHint ?? "")
+    .trim()
+    .split(/\s+/);
+  const childFirstName =
+    childFirstNameOverride ?? (defaultChildParts[0] || "");
+  const childLastName =
+    childLastNameOverride ?? defaultChildParts.slice(1).join(" ");
 
-  // Auto-select child if 1 child exists or matches studentNameHint
-  useEffect(() => {
-    if (!isAuthenticated || selectedChildId || children.length === 0) return;
+  const children = isAuthenticated ? (childrenQuery.data ?? []) : [];
+
+  const autoSelectedChildId = (() => {
+    if (!isAuthenticated || children.length === 0) return "";
     if (preview?.studentNameHint) {
       const hint = preview.studentNameHint.trim().toLowerCase();
       const matched = children.find((c) =>
         `${c.firstName} ${c.lastName}`.toLowerCase().includes(hint),
       );
-      if (matched) {
-        setSelectedChildId(matched.id);
-        return;
-      }
+      if (matched) return matched.id;
     }
-    if (children.length === 1) {
-      setSelectedChildId(children[0].id);
-    }
-  }, [isAuthenticated, children, selectedChildId, preview?.studentNameHint]);
+    return children.length === 1 ? children[0].id : "";
+  })();
+
+  const selectedChildId = selectedChildIdOverride ?? autoSelectedChildId;
 
   const hasEmailMismatch = Boolean(
     isAuthenticated &&
@@ -186,10 +192,8 @@ export function ParentInviteAcceptPage() {
     isAuthenticated && (!hasEmailMismatch || confirmedEmailMismatch);
   const childStepDone = accountStepDone && Boolean(selectedChildId);
 
-  const selectedChild = useMemo(
-    () => children.find((c) => c.id === selectedChildId) ?? null,
-    [children, selectedChildId],
-  );
+  const selectedChild =
+    children.find((c) => c.id === selectedChildId) ?? null;
 
   const handleSwitchAccount = () => {
     if (token) {
@@ -197,7 +201,7 @@ export function ParentInviteAcceptPage() {
     }
     authStore.getState().clear();
     sessionStore.getState().clearCurrentUser();
-    setSelectedChildId("");
+    setSelectedChildIdOverride(null);
     setClientSecret(null);
     setConfirmedEmailMismatch(false);
   };
@@ -297,7 +301,7 @@ export function ParentInviteAcceptPage() {
         dateOfBirth: childDob,
         gradeLevel: childGrade,
       });
-      setSelectedChildId(created.id);
+      setSelectedChildIdOverride(created.id);
       toast.add({
         title: "Child profile registered",
         description: `${created.firstName} is ready to enroll.`,
@@ -705,8 +709,8 @@ export function ParentInviteAcceptPage() {
                         size="sm"
                         onClick={() => {
                           setAuthError(null);
-                          setAuthMode((m) =>
-                            m === "login" ? "register" : "login",
+                          setAuthModeOverride(
+                            authMode === "login" ? "register" : "login",
                           );
                         }}
                       >
@@ -731,7 +735,7 @@ export function ParentInviteAcceptPage() {
                             type="email"
                             required
                             value={authEmail}
-                            onChange={(e) => setAuthEmail(e.target.value)}
+                            onChange={(e) => setAuthEmailOverride(e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -766,7 +770,7 @@ export function ParentInviteAcceptPage() {
                             <Input
                               required
                               value={authFirstName}
-                              onChange={(e) => setAuthFirstName(e.target.value)}
+                              onChange={(e) => setAuthFirstNameOverride(e.target.value)}
                               placeholder="First name"
                             />
                           </div>
@@ -775,7 +779,7 @@ export function ParentInviteAcceptPage() {
                             <Input
                               required
                               value={authLastName}
-                              onChange={(e) => setAuthLastName(e.target.value)}
+                              onChange={(e) => setAuthLastNameOverride(e.target.value)}
                               placeholder="Last name"
                             />
                           </div>
@@ -786,7 +790,7 @@ export function ParentInviteAcceptPage() {
                             type="email"
                             required
                             value={authEmail}
-                            onChange={(e) => setAuthEmail(e.target.value)}
+                            onChange={(e) => setAuthEmailOverride(e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -866,7 +870,7 @@ export function ParentInviteAcceptPage() {
                               required
                               value={childFirstName}
                               onChange={(e) =>
-                                setChildFirstName(e.target.value)
+                                setChildFirstNameOverride(e.target.value)
                               }
                               placeholder="e.g., Darasimi"
                             />
@@ -876,7 +880,7 @@ export function ParentInviteAcceptPage() {
                             <Input
                               required
                               value={childLastName}
-                              onChange={(e) => setChildLastName(e.target.value)}
+                              onChange={(e) => setChildLastNameOverride(e.target.value)}
                               placeholder="Last name"
                             />
                           </div>
@@ -957,7 +961,7 @@ export function ParentInviteAcceptPage() {
                               key={child.id}
                               type="button"
                               onClick={() => {
-                                setSelectedChildId(child.id);
+                                setSelectedChildIdOverride(child.id);
                                 setClientSecret(null);
                               }}
                               className={`flex items-center justify-between rounded-xl border p-3 text-left transition-all ${
@@ -1072,7 +1076,7 @@ export function ParentInviteAcceptPage() {
         open={addChildDialogOpen}
         onOpenChange={setAddChildDialogOpen}
         onRegistered={(child) => {
-          setSelectedChildId(child.id);
+          setSelectedChildIdOverride(child.id);
           setClientSecret(null);
         }}
       />
