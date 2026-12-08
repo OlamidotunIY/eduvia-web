@@ -3,7 +3,8 @@ import type { BoardSurfaceStyle } from "@/shared/domain";
 import { clampZoom, type ViewportState } from "../engine/viewport-transform";
 
 export type BoardSaveStatus = "idle" | "saving" | "saved" | "error";
-export type BoardDrawerTab = "plan" | "classwork" | "materials" | null;
+export type BoardDrawerTab = "plan" | "questions" | "materials" | null;
+export type BoardUiMode = "plan" | "teach" | "classwork" | "assignment";
 export type BoardToolId =
   | "select"
   | "hand"
@@ -48,7 +49,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   activeTool: "pen",
   inkColor: "#0f172a",
   strokeWidth: 3,
-  surfaceStyle: "blank",
+  surfaceStyle: "whiteboard",
   viewport: DEFAULT_VIEWPORT,
   saveStatus: "idle",
   lastSavedAt: null,
@@ -58,7 +59,8 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   initSession: (boardId, surfaceStyle) =>
     set({
       boardId,
-      surfaceStyle: surfaceStyle ?? "blank",
+      surfaceStyle:
+        !surfaceStyle || surfaceStyle === "blank" ? "whiteboard" : surfaceStyle,
       viewport: DEFAULT_VIEWPORT,
       saveStatus: "idle",
       recentOpIds: [],
@@ -67,16 +69,34 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   setActiveTool: (activeTool) => set({ activeTool }),
   setInkColor: (inkColor) => set({ inkColor }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
-  setSurfaceStyle: (surfaceStyle) => set({ surfaceStyle }),
+  setSurfaceStyle: (surfaceStyle) =>
+    set((state) => ({
+      surfaceStyle: surfaceStyle === "blank" ? "whiteboard" : surfaceStyle,
+      viewport:
+        surfaceStyle === "notebook"
+          ? { panX: 0, panY: Math.min(0, state.viewport.panY), zoom: 1 }
+          : state.viewport,
+    })),
 
   setViewport: (partial) =>
-    set((state) => ({
-      viewport: {
-        panX: partial.panX ?? state.viewport.panX,
-        panY: partial.panY ?? state.viewport.panY,
-        zoom: clampZoom(partial.zoom ?? state.viewport.zoom),
-      },
-    })),
+    set((state) => {
+      if (state.surfaceStyle === "notebook") {
+        return {
+          viewport: {
+            panX: 0,
+            panY: Math.min(0, partial.panY ?? state.viewport.panY),
+            zoom: 1,
+          },
+        };
+      }
+      return {
+        viewport: {
+          panX: partial.panX ?? state.viewport.panX,
+          panY: partial.panY ?? state.viewport.panY,
+          zoom: clampZoom(partial.zoom ?? state.viewport.zoom),
+        },
+      };
+    }),
 
   resetViewport: () => set({ viewport: DEFAULT_VIEWPORT }),
 

@@ -45,16 +45,20 @@ export function BoardViewportControls({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="blank">Blank</SelectItem>
-            <SelectItem value="notebook">Notebook</SelectItem>
-            <SelectItem value="grid">Grid</SelectItem>
             <SelectItem value="whiteboard">Whiteboard</SelectItem>
             <SelectItem value="blackboard">Blackboard</SelectItem>
+            <SelectItem value="notebook">Notebook</SelectItem>
+            <SelectItem value="grid">Grid</SelectItem>
           </SelectContent>
         </Select>
       ) : null}
 
-      <div className="flex items-center gap-0.5">
+      {surfaceStyle === "notebook" ? (
+        <span className="px-2 text-[11px] font-medium text-muted-foreground">
+          100% · Vertical
+        </span>
+      ) : (
+        <div className="flex items-center gap-0.5">
         <Button
           type="button"
           variant="ghost"
@@ -110,6 +114,7 @@ export function BoardViewportControls({
           <RotateCcw className="size-3" />
         </Button>
       </div>
+      )}
     </div>
   );
 }

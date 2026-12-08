@@ -13,12 +13,14 @@ const TAB_META: Record<
   { title: string; description: string }
 > = {
   plan: {
-    title: "Lesson Plan",
-    description: "Learning objectives, topics covered, notes, and homework.",
+    title: "Teacher Lesson Guide",
+    description:
+      "Your private teaching guide, worked examples, solutions, and quick-pin controls.",
   },
-  classwork: {
-    title: "Classwork & Responses",
-    description: "Attached questions, student submissions, and teacher marks.",
+  questions: {
+    title: "Board Questions",
+    description:
+      "Attach questions from your Question Bank for worked examples, classwork, or assignments.",
   },
   materials: {
     title: "Board Materials",
@@ -30,7 +32,7 @@ interface BoardSideDrawerProps {
   activeTab: BoardDrawerTab;
   onClose: () => void;
   planContent: ReactNode;
-  classworkContent: ReactNode;
+  questionsContent: ReactNode;
   materialsContent: ReactNode;
 }
 
@@ -38,7 +40,7 @@ export function BoardSideDrawer({
   activeTab,
   onClose,
   planContent,
-  classworkContent,
+  questionsContent,
   materialsContent,
 }: BoardSideDrawerProps) {
   const meta = activeTab ? TAB_META[activeTab] : null;
@@ -59,7 +61,7 @@ export function BoardSideDrawer({
         ) : null}
 
         {activeTab === "plan" ? planContent : null}
-        {activeTab === "classwork" ? classworkContent : null}
+        {activeTab === "questions" ? questionsContent : null}
         {activeTab === "materials" ? materialsContent : null}
       </SheetContent>
     </Sheet>

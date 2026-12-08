@@ -1,5 +1,4 @@
 export * from "./board-top-bar";
-export * from "./board-section-tabs";
 export * from "./board-floating-toolbar";
 export * from "./board-viewport-controls";
 export * from "./board-side-drawer";

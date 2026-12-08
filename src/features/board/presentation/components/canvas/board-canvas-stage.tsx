@@ -67,11 +67,31 @@ export function BoardCanvasStage({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
+  const [penCursor, setPenCursor] = useState<{
+    x: number;
+    y: number;
+    active: boolean;
+  } | null>(null);
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
     strokesRef.current = strokes;
   }, [strokes]);
+
+  // Prevent Windows Ink / tablet touch gestures from hijacking stylus input on the canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const blockTouch = (ev: TouchEvent) => {
+      ev.preventDefault();
+    };
+    canvas.addEventListener("touchstart", blockTouch, { passive: false });
+    canvas.addEventListener("touchmove", blockTouch, { passive: false });
+    return () => {
+      canvas.removeEventListener("touchstart", blockTouch);
+      canvas.removeEventListener("touchmove", blockTouch);
+    };
+  }, []);
 
   const effectiveTool: BoardToolId = spacePressed
     ? "hand"
@@ -85,6 +105,7 @@ export function BoardCanvasStage({
     strokes,
     strokesRef,
     viewport,
+    surfaceStyle,
     effectiveTool,
     inkColor,
     strokeWidth,
@@ -95,6 +116,7 @@ export function BoardCanvasStage({
     onStartTextDraft: (world) => setTextDraft({ world, value: "" }),
     onStrokeCommitted,
     onStrokesReplaced,
+    onPenCursorChange: setPenCursor,
     paint: () => paintRef.current(),
   });
 
@@ -222,8 +244,11 @@ export function BoardCanvasStage({
         onPointerMove={pointer.handlePointerMove}
         onPointerUp={pointer.handlePointerUp}
         onPointerCancel={pointer.handlePointerUp}
-        className="block h-full w-full"
+        onPointerLeave={pointer.handlePointerLeave}
+        onContextMenu={(e) => e.preventDefault()}
+        className="block h-full w-full touch-none select-none"
         style={{
+          touchAction: "none",
           cursor:
             effectiveTool === "hand"
               ? "grab"
@@ -234,6 +259,27 @@ export function BoardCanvasStage({
                   : "crosshair",
         }}
       />
+
+      {/* Live stylus / digital pen cursor reticle so cursor never disappears during Windows Ink contact */}
+      {penCursor ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-transform duration-75"
+          style={{
+            left: penCursor.x,
+            top: penCursor.y,
+            width: Math.max(8, strokeWidth * 2 + 4),
+            height: Math.max(8, strokeWidth * 2 + 4),
+            borderColor:
+              effectiveTool === "eraser" ? "#ef4444" : inkColor,
+            backgroundColor: penCursor.active
+              ? effectiveTool === "eraser"
+                ? "rgba(239,68,68,0.2)"
+                : "rgba(37,99,235,0.18)"
+              : "transparent",
+          }}
+        />
+      ) : null}
 
       {children ? (
         <div

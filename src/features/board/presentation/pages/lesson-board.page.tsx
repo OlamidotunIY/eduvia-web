@@ -1,11 +1,19 @@
+import { Users } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { useParams } from "react-router-dom";
+import {
+  useClassroomDetailQuery,
+  useClassroomStudentsQuery,
+  useLessonQuery,
+  useOrganizationSubjectsQuery,
+} from "@/features/classroom/application";
 import {
   boardWsConnection,
   lessonWsConnection,
@@ -17,9 +25,9 @@ import type {
   BoardSurfaceStyle,
   WhiteboardObject,
 } from "@/shared/domain";
+import { cn } from "@/shared/lib/utils";
 import { sessionStore } from "@/shared/store";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import {
   boardRealtimeService,
   boardSessionStore,
@@ -37,21 +45,19 @@ import {
   pushSnapshot,
   redoSnapshot,
   undoSnapshot,
-  useAddBoardSectionMutation,
   useAttachBoardQuestionMutation,
   useBoardByLessonQuery,
   useCompleteBoardPlanMutation,
   useRemoveBoardQuestionMutation,
-  useRemoveBoardSectionMutation,
   useSaveBoardPlanMutation,
   useSwitchBoardModeMutation,
-  useToggleBoardLockMutation,
   useUploadBoardMaterialMutation,
+  type BoardUiMode,
   type HistoryStack,
 } from "../../application";
 import { lessonBoardApi } from "../../infrastructure";
 import { BoardMaterialsPanel } from "../components/board-materials-panel";
-import { BoardSectionTabs } from "../components/board-section-tabs";
+import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
 import { BoardTopBar } from "../components/board-top-bar";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
@@ -61,16 +67,49 @@ import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
 const SAVE_DEBOUNCE_MS = 1200;
 
+interface TaggedStroke extends BoardCanvasStroke {
+  workspaceKey?: string;
+}
+
+function getStrokeWorkspaceKey(stroke: BoardCanvasStroke): string {
+  return (stroke as TaggedStroke).workspaceKey ?? "shared";
+}
+
+function normalizeUiMode(rawMode?: string): BoardUiMode {
+  if (rawMode === "classwork") return "classwork";
+  if (rawMode === "assignment") return "assignment";
+  return "teach";
+}
+
 export function LessonBoardPage() {
   const { lessonId = "" } = useParams<{ lessonId: string }>();
   const currentUser = sessionStore((s) => s.currentUser);
   const userType = currentUser?.user?.userType;
+  const currentUserId = currentUser?.user?.id ?? "";
   const orgId = currentUser?.activeOrganization?.id;
   const canManageBoard = userType !== "student" && userType !== "parent";
 
   const boardQuery = useBoardByLessonQuery(lessonId);
   const board = boardQuery.data;
   const boardId = board?.id;
+
+  const lessonQuery = useLessonQuery(orgId, lessonId);
+  const classroomId = lessonQuery.data?.classroomId;
+  const classroomQuery = useClassroomDetailQuery(orgId, classroomId);
+  const subjectsQuery = useOrganizationSubjectsQuery(orgId);
+  const studentsQuery = useClassroomStudentsQuery(orgId, classroomId);
+
+  const activeStudents = useMemo(
+    () =>
+      (studentsQuery.data ?? []).filter((s) => s.status === "active"),
+    [studentsQuery.data],
+  );
+
+  const subjectName = classroomQuery.data?.subjectId
+    ? (subjectsQuery.data?.find(
+        (item) => item.id === classroomQuery.data?.subjectId,
+      )?.name ?? null)
+    : null;
 
   useScopedWsConnection(boardWsConnection, "/board", Boolean(boardId));
   useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
@@ -82,11 +121,8 @@ export function LessonBoardPage() {
   );
 
   const switchModeMutation = useSwitchBoardModeMutation(boardId, lessonId);
-  const toggleLockMutation = useToggleBoardLockMutation(boardId, lessonId);
   const savePlanMutation = useSaveBoardPlanMutation(boardId, lessonId);
   const completePlanMutation = useCompleteBoardPlanMutation(boardId, lessonId);
-  const addSectionMutation = useAddBoardSectionMutation(boardId, lessonId);
-  const removeSectionMutation = useRemoveBoardSectionMutation(boardId, lessonId);
   const attachQuestionMutation = useAttachBoardQuestionMutation(
     boardId,
     lessonId,
@@ -108,14 +144,18 @@ export function LessonBoardPage() {
   const setSaveStatus = boardSessionStore((s) => s.setSaveStatus);
   const setActiveDrawerTab = boardSessionStore((s) => s.setActiveDrawerTab);
 
+  // Local Plan mode toggle (Plan is teacher-only UI workspace; Teach/Classwork/Assignment sync to backend)
+  const [isPlanModeActive, setIsPlanModeActive] = useState(false);
+  // Multi-student switcher for Classwork & Assignment modes ("shared" or studentId)
+  const [selectedStudentId, setSelectedStudentId] = useState<string>("shared");
+
   const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
     createHistory([]),
   );
   const [objects, setObjects] = useState<WhiteboardObject[]>([]);
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const strokes = history.present;
+  const allStrokes = history.present;
   const saveTimerRef = useRef<number | null>(null);
   const hydratedBoardIdRef = useRef<string | null>(null);
 
@@ -125,9 +165,11 @@ export function LessonBoardPage() {
     hydratedBoardIdRef.current = board.id;
 
     const initialStrokes = board.canvasState?.strokes ?? [];
-    const initialSurface =
-      (board.canvasState?.surfaceStyle as BoardSurfaceStyle | undefined) ??
-      "blank";
+    const rawSurface = board.canvasState?.surfaceStyle as
+      | BoardSurfaceStyle
+      | undefined;
+    const initialSurface: BoardSurfaceStyle =
+      !rawSurface || rawSurface === "blank" ? "whiteboard" : rawSurface;
 
     initSession(board.id, initialSurface);
     queueMicrotask(() => {
@@ -161,7 +203,7 @@ export function LessonBoardPage() {
         setHistory(createHistory([]));
       },
       onRemoteSurfaceChange: (style) => {
-        setSurfaceStyle(style);
+        setSurfaceStyle(style === "blank" ? "whiteboard" : style);
       },
       onRemoteObjectUpserted: (obj) => {
         setObjects((prev) => {
@@ -203,33 +245,81 @@ export function LessonBoardPage() {
     [boardId, setSaveStatus],
   );
 
+  const backendMode = normalizeUiMode(board?.mode);
+  const activeUiMode: BoardUiMode =
+    canManageBoard && isPlanModeActive ? "plan" : backendMode;
+
+  // Determine active stroke bucket:
+  // - Teach mode: always "shared"
+  // - Classwork / Assignment: students write on their own isolated board; teachers can view Shared or any Student's board
+  const activeWorkspaceKey = useMemo(() => {
+    if (activeUiMode === "teach" || activeUiMode === "plan") {
+      return "shared";
+    }
+    if (!canManageBoard) {
+      return `${activeUiMode}:${currentUserId || "student"}`;
+    }
+    if (selectedStudentId === "shared") {
+      return "shared";
+    }
+    return `${activeUiMode}:${selectedStudentId}`;
+  }, [activeUiMode, canManageBoard, currentUserId, selectedStudentId]);
+
+  const visibleStrokes = useMemo(
+    () =>
+      allStrokes.filter((s) => getStrokeWorkspaceKey(s) === activeWorkspaceKey),
+    [allStrokes, activeWorkspaceKey],
+  );
+
+  // Teacher's board is NEVER locked. Students are locked in Teach mode, unlocked in Classwork & Assignment.
   const canEditCanvas = Boolean(
     board &&
       (canManageBoard
-        ? !board.isLocked
-        : !board.isLocked &&
-          (board.mode === "classwork" || board.mode === "assignment")),
+        ? activeUiMode !== "plan"
+        : activeUiMode === "classwork" || activeUiMode === "assignment"),
   );
+
+  const handleModeChange = (nextMode: BoardUiMode) => {
+    if (nextMode === "plan") {
+      setIsPlanModeActive(true);
+      setActiveDrawerTab(null);
+      return;
+    }
+    setIsPlanModeActive(false);
+    switchModeMutation.mutate({ mode: nextMode as BoardMode });
+  };
 
   const handleStrokeCommitted = useCallback(
     (stroke: BoardCanvasStroke) => {
       if (!boardId) return;
-      const next = [...strokes, stroke];
+      const tagged: TaggedStroke = {
+        ...stroke,
+        workspaceKey: activeWorkspaceKey,
+      };
+      const next = [...allStrokes, tagged];
       setHistory((prev) => pushSnapshot(prev, next));
-      emitBoardStroke(boardId, stroke);
+      emitBoardStroke(boardId, tagged);
       schedulePersist(next, surfaceStyle);
     },
-    [boardId, schedulePersist, strokes, surfaceStyle],
+    [activeWorkspaceKey, allStrokes, boardId, schedulePersist, surfaceStyle],
   );
 
   const handleStrokesReplaced = useCallback(
-    (next: BoardCanvasStroke[]) => {
+    (nextVisible: BoardCanvasStroke[]) => {
       if (!boardId) return;
-      setHistory((prev) => pushSnapshot(prev, next));
-      emitBoardCanvasReplace(boardId, next);
-      schedulePersist(next, surfaceStyle);
+      const otherWorkspaceStrokes = allStrokes.filter(
+        (s) => getStrokeWorkspaceKey(s) !== activeWorkspaceKey,
+      );
+      const taggedVisible: TaggedStroke[] = nextVisible.map((s) => ({
+        ...s,
+        workspaceKey: activeWorkspaceKey,
+      }));
+      const merged = [...otherWorkspaceStrokes, ...taggedVisible];
+      setHistory((prev) => pushSnapshot(prev, merged));
+      emitBoardCanvasReplace(boardId, merged);
+      schedulePersist(merged, surfaceStyle);
     },
-    [boardId, schedulePersist, surfaceStyle],
+    [activeWorkspaceKey, allStrokes, boardId, schedulePersist, surfaceStyle],
   );
 
   const handleUndo = useCallback(() => {
@@ -250,20 +340,27 @@ export function LessonBoardPage() {
 
   const handleClearCanvas = useCallback(() => {
     if (!boardId) return;
-    setHistory((prev) => pushSnapshot(prev, []));
-    emitBoardClear(boardId);
-    schedulePersist([], surfaceStyle);
-  }, [boardId, schedulePersist, surfaceStyle]);
+    const remaining = allStrokes.filter(
+      (s) => getStrokeWorkspaceKey(s) !== activeWorkspaceKey,
+    );
+    setHistory((prev) => pushSnapshot(prev, remaining));
+    if (remaining.length === 0) {
+      emitBoardClear(boardId);
+    } else {
+      emitBoardCanvasReplace(boardId, remaining);
+    }
+    schedulePersist(remaining, surfaceStyle);
+  }, [activeWorkspaceKey, allStrokes, boardId, schedulePersist, surfaceStyle]);
 
   const handleSurfaceStyleChange = useCallback(
     (style: BoardSurfaceStyle) => {
       setSurfaceStyle(style);
       if (boardId) {
         emitBoardSurfaceStyle(boardId, style);
-        schedulePersist(strokes, style);
+        schedulePersist(allStrokes, style);
       }
     },
-    [boardId, schedulePersist, setSurfaceStyle, strokes],
+    [allStrokes, boardId, schedulePersist, setSurfaceStyle],
   );
 
   const handleAddStickyNote = (text: string) => {
@@ -273,16 +370,24 @@ export function LessonBoardPage() {
       type: "text",
       x: 120 + objects.length * 24,
       y: 120 + objects.length * 24,
-      width: 220,
+      width: 260,
       height: 140,
       content: text,
       color: "#fef08a",
       authorType: canManageBoard ? "teacher" : "student",
-      authorId: currentUser?.user?.id ?? "",
+      authorId: currentUserId,
       createdAt: new Date().toISOString(),
     } as unknown as WhiteboardObject;
     setObjects((prev) => [...prev, obj]);
     emitBoardObjectUpsert(boardId, obj);
+  };
+
+  const handlePinExampleToTeachBoard = (text: string) => {
+    handleAddStickyNote(text);
+    if (isPlanModeActive) {
+      setIsPlanModeActive(false);
+      switchModeMutation.mutate({ mode: "teach" });
+    }
   };
 
   const handleDeleteObject = (objectId: string) => {
@@ -303,67 +408,138 @@ export function LessonBoardPage() {
 
   if (boardQuery.isLoading || !board) {
     return (
-      <div className="flex h-screen w-screen flex-col bg-background p-4 gap-4">
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-background p-4 gap-4">
         <Skeleton className="h-12 w-full rounded-xl" />
         <Skeleton className="flex-1 w-full rounded-2xl" />
       </div>
     );
   }
 
-  const lessonTitle = "Lesson Board";
+  const lessonTitle = classroomQuery.data?.name
+    ? `${classroomQuery.data.name}${subjectName ? ` · ${subjectName}` : ""}`
+    : "Lesson Board";
+
+  const showStudentSwitcher =
+    canManageBoard &&
+    (activeUiMode === "classwork" || activeUiMode === "assignment");
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
       <BoardTopBar
         lessonId={lessonId}
         title={lessonTitle}
-        mode={board.mode as BoardMode}
-        isLocked={board.isLocked}
+        mode={activeUiMode}
         isConnected={isBoardWsConnected}
         saveStatus={saveStatus}
         canManageBoard={canManageBoard}
         isFullscreen={isFullscreen}
         activeDrawerTab={activeDrawerTab}
-        onModeChange={(mode) => switchModeMutation.mutate({ mode })}
-        onToggleLock={() => toggleLockMutation.mutate(!board.isLocked)}
+        questionCount={board.questions?.length ?? 0}
+        onModeChange={handleModeChange}
         onSelectDrawerTab={setActiveDrawerTab}
         onToggleFullscreen={handleToggleFullscreen}
       />
 
-      <BoardSectionTabs
-        sections={board.sections ?? []}
-        activeSectionId={activeSectionId}
-        canManageBoard={canManageBoard}
-        onSelectSection={setActiveSectionId}
-        onAddSection={() =>
-          addSectionMutation.mutate({
-            type: "text",
-            content: `Section ${(board.sections?.length ?? 0) + 1}`,
-          })
-        }
-        onRemoveSection={(sectionId) => removeSectionMutation.mutate(sectionId)}
-      />
+      {/* Multi-student switcher bar in Classwork & Assignment modes */}
+      {showStudentSwitcher ? (
+        <div className="flex h-10 w-full min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-border/60 bg-muted/25 px-3 text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground">
+            <Users className="size-3.5 text-primary" />
+            <span>
+              {activeUiMode === "classwork"
+                ? "Live Student Boards:"
+                : "Student Assignment Boards:"}
+            </span>
+          </span>
 
-      <main className="relative flex flex-1 min-h-0 overflow-hidden">
-        <BoardCanvasStage
-          strokes={strokes}
-          surfaceStyle={surfaceStyle}
-          canEdit={canEditCanvas}
-          canUndo={canUndo(history)}
-          canRedo={canRedo(history)}
-          onStrokeCommitted={handleStrokeCommitted}
-          onStrokesReplaced={handleStrokesReplaced}
-          onClearCanvas={handleClearCanvas}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onSurfaceStyleChange={handleSurfaceStyleChange}
-        >
-          <BoardObjectsLayer
-            objects={objects}
+          <button
+            type="button"
+            onClick={() => setSelectedStudentId("shared")}
+            className={cn(
+              "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+              selectedStudentId === "shared"
+                ? "bg-primary text-primary-foreground"
+                : "bg-background text-muted-foreground hover:text-foreground border border-border/60",
+            )}
+          >
+            Shared Board
+          </button>
+
+          {activeStudents.map((enrollment) => {
+            const label =
+              enrollment.studentName?.trim() ||
+              `Student ${enrollment.studentId.slice(0, 6)}`;
+            const isSelected = selectedStudentId === enrollment.studentId;
+            return (
+              <button
+                key={enrollment.studentId}
+                type="button"
+                onClick={() => setSelectedStudentId(enrollment.studentId)}
+                className={cn(
+                  "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  isSelected
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-background text-muted-foreground hover:text-foreground border border-border/60",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+
+          {activeStudents.length === 0 ? (
+            <span className="text-[11px] text-muted-foreground">
+              No enrolled learners yet — students will appear here automatically.
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Main Workspace: Full Plan Mode OR Full-Bleed Canvas Stage */}
+      <main className="relative flex flex-1 min-h-0 min-w-0 w-full overflow-hidden">
+        {activeUiMode === "plan" ? (
+          <div className="flex-1 min-h-0 w-full overflow-y-auto bg-background">
+            <BoardPlanDrawerContent
+              organizationId={orgId}
+              classroomId={classroomId}
+              subjectName={subjectName}
+              plan={board.plan}
+              attachedQuestions={board.questions ?? []}
+              canEdit={canManageBoard}
+              isSaving={savePlanMutation.isPending}
+              isCompleting={completePlanMutation.isPending}
+              variant="workspace"
+              onSavePlan={(input) => savePlanMutation.mutate(input)}
+              onCompletePlan={() => completePlanMutation.mutate()}
+              onPinToTeachBoard={handlePinExampleToTeachBoard}
+              onOpenQuestionPicker={(targetMode) => {
+                setIsPlanModeActive(false);
+                switchModeMutation.mutate({ mode: targetMode });
+                setActiveDrawerTab("questions");
+              }}
+            />
+          </div>
+        ) : (
+          <BoardCanvasStage
+            strokes={visibleStrokes}
+            surfaceStyle={surfaceStyle}
             canEdit={canEditCanvas}
-            onDeleteObject={handleDeleteObject}
-          />
-        </BoardCanvasStage>
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
+            onStrokeCommitted={handleStrokeCommitted}
+            onStrokesReplaced={handleStrokesReplaced}
+            onClearCanvas={handleClearCanvas}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onSurfaceStyleChange={handleSurfaceStyleChange}
+          >
+            <BoardObjectsLayer
+              objects={objects}
+              canEdit={canEditCanvas}
+              onDeleteObject={handleDeleteObject}
+            />
+          </BoardCanvasStage>
+        )}
       </main>
 
       <BoardSideDrawer
@@ -371,15 +547,22 @@ export function LessonBoardPage() {
         onClose={() => setActiveDrawerTab(null)}
         planContent={
           <BoardPlanDrawerContent
+            organizationId={orgId}
+            classroomId={classroomId}
+            subjectName={subjectName}
             plan={board.plan}
+            attachedQuestions={board.questions ?? []}
             canEdit={canManageBoard}
             isSaving={savePlanMutation.isPending}
             isCompleting={completePlanMutation.isPending}
+            variant="drawer"
             onSavePlan={(input) => savePlanMutation.mutate(input)}
             onCompletePlan={() => completePlanMutation.mutate()}
+            onPinToTeachBoard={handlePinExampleToTeachBoard}
+            onOpenQuestionPicker={() => setActiveDrawerTab("questions")}
           />
         }
-        classworkContent={
+        questionsContent={
           canManageBoard ? (
             <TeacherClassworkView
               boardId={board.id}
@@ -397,7 +580,7 @@ export function LessonBoardPage() {
             <StudentClassworkView
               boardId={board.id}
               mode={board.mode as BoardMode}
-              isLocked={board.isLocked}
+              isLocked={activeUiMode === "teach"}
               questions={board.questions ?? []}
             />
           )

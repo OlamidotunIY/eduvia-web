@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { BoardCanvasStroke } from "@/shared/domain";
+import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
   findTopmostStrokeAt,
@@ -18,6 +18,7 @@ interface UseCanvasPointerControllerParams {
   strokes: BoardCanvasStroke[];
   strokesRef: React.RefObject<BoardCanvasStroke[]>;
   viewport: ViewportState;
+  surfaceStyle: BoardSurfaceStyle;
   effectiveTool: BoardToolId;
   inkColor: string;
   strokeWidth: number;
@@ -28,6 +29,7 @@ interface UseCanvasPointerControllerParams {
   onStartTextDraft: (world: Point2D) => void;
   onStrokeCommitted: (stroke: BoardCanvasStroke) => void;
   onStrokesReplaced: (strokes: BoardCanvasStroke[]) => void;
+  onPenCursorChange?: (cursor: { x: number; y: number; active: boolean } | null) => void;
   paint: () => void;
 }
 
@@ -36,6 +38,7 @@ export function useCanvasPointerController({
   strokes,
   strokesRef,
   viewport,
+  surfaceStyle,
   effectiveTool,
   inkColor,
   strokeWidth,
@@ -46,9 +49,12 @@ export function useCanvasPointerController({
   onStartTextDraft,
   onStrokeCommitted,
   onStrokesReplaced,
+  onPenCursorChange,
   paint,
 }: UseCanvasPointerControllerParams) {
+  const activePointerIdRef = useRef<number | null>(null);
   const activeStrokeRef = useRef<BoardCanvasStroke | null>(null);
+  const isErasingRef = useRef(false);
   const marqueeRef = useRef<{ start: Point2D; current: Point2D } | null>(null);
   const panStartRef = useRef<{
     screen: Point2D;
@@ -59,19 +65,29 @@ export function useCanvasPointerController({
     null,
   );
 
-  const getLocalScreenPoint = (
-    e: React.PointerEvent | React.WheelEvent,
-  ): Point2D => {
+  const isNotebook = surfaceStyle === "notebook";
+
+  const getLocalScreenPoint = (clientX: number, clientY: number): Point2D => {
     const rect = canvasRef.current?.getBoundingClientRect();
     return {
-      x: e.clientX - (rect?.left ?? 0),
-      y: e.clientY - (rect?.top ?? 0),
+      x: clientX - (rect?.left ?? 0),
+      y: clientY - (rect?.top ?? 0),
     };
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    const screenPt = getLocalScreenPoint(e);
+    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+    if (isNotebook) {
+      // Notebook mode is locked to 100% width — vertical scrolling only
+      setViewport({
+        panX: 0,
+        panY: Math.min(0, viewport.panY - e.deltaY),
+        zoom: 1,
+      });
+      return;
+    }
+
     if (e.ctrlKey || e.metaKey) {
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
       setViewport(zoomAtPoint(viewport, screenPt, viewport.zoom * factor));
@@ -84,9 +100,29 @@ export function useCanvasPointerController({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const screenPt = getLocalScreenPoint(e);
+    // Ignore secondary touches / palm touches while an active stylus or pointer is drawing
+    if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) {
+      return;
+    }
+    if (!e.isPrimary && e.pointerType !== "pen") {
+      return;
+    }
+
+    e.preventDefault();
+    activePointerIdRef.current = e.pointerId;
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some Windows Ink / Wacom drivers reject setPointerCapture on pen contact — safe to ignore
+    }
+
+    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
     const worldPt = screenToWorld(screenPt, viewport);
+
+    if (e.pointerType === "pen") {
+      onPenCursorChange?.({ x: screenPt.x, y: screenPt.y, active: true });
+    }
 
     if (effectiveTool === "hand" || e.button === 1) {
       panStartRef.current = {
@@ -118,11 +154,16 @@ export function useCanvasPointerController({
 
     if (effectiveTool === "text") {
       onStartTextDraft(worldPt);
+      activePointerIdRef.current = null;
       return;
     }
 
-    if (effectiveTool === "eraser") {
-      const hit = findTopmostStrokeAt(worldPt, strokes, 14 / viewport.zoom);
+    // Support both the toolbar eraser AND stylus hardware eraser end (button === 5 or buttons & 32)
+    const isHardwareEraser =
+      e.pointerType === "pen" && (e.button === 5 || (e.buttons & 32) !== 0);
+    if (effectiveTool === "eraser" || isHardwareEraser) {
+      isErasingRef.current = true;
+      const hit = findTopmostStrokeAt(worldPt, strokes, 16 / viewport.zoom);
       if (hit) {
         onStrokesReplaced(strokes.filter((s) => s.id !== hit.id));
       }
@@ -157,17 +198,39 @@ export function useCanvasPointerController({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const screenPt = getLocalScreenPoint(e);
+    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+
+    if (e.pointerType === "pen") {
+      onPenCursorChange?.({
+        x: screenPt.x,
+        y: screenPt.y,
+        active: e.pressure > 0 || (e.buttons & 1) !== 0 || activePointerIdRef.current === e.pointerId,
+      });
+    }
+
+    if (
+      activePointerIdRef.current !== null &&
+      activePointerIdRef.current !== e.pointerId
+    ) {
+      return;
+    }
+
     const worldPt = screenToWorld(screenPt, viewport);
 
     if (panStartRef.current) {
       setViewport({
-        panX:
-          panStartRef.current.panX +
-          (screenPt.x - panStartRef.current.screen.x),
-        panY:
-          panStartRef.current.panY +
-          (screenPt.y - panStartRef.current.screen.y),
+        panX: isNotebook
+          ? 0
+          : panStartRef.current.panX +
+            (screenPt.x - panStartRef.current.screen.x),
+        panY: isNotebook
+          ? Math.min(
+              0,
+              panStartRef.current.panY +
+                (screenPt.y - panStartRef.current.screen.y),
+            )
+          : panStartRef.current.panY +
+            (screenPt.y - panStartRef.current.screen.y),
       });
       return;
     }
@@ -193,11 +256,11 @@ export function useCanvasPointerController({
       return;
     }
 
-    if (effectiveTool === "eraser" && e.buttons === 1 && canEdit) {
+    if (isErasingRef.current && canEdit) {
       const hit = findTopmostStrokeAt(
         worldPt,
         strokesRef.current,
-        14 / viewport.zoom,
+        16 / viewport.zoom,
       );
       if (hit) {
         onStrokesReplaced(strokesRef.current.filter((s) => s.id !== hit.id));
@@ -209,14 +272,50 @@ export function useCanvasPointerController({
     if (!active) return;
 
     if (active.kind === "freehand") {
-      active.points.push({ x: worldPt.x, y: worldPt.y });
+      // Use coalesced events for high-Hz digital pens / tablets so strokes are silky smooth
+      const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      if (coalesced.length > 0) {
+        for (const ce of coalesced) {
+          const pt = screenToWorld(
+            getLocalScreenPoint(ce.clientX, ce.clientY),
+            viewport,
+          );
+          active.points.push({ x: pt.x, y: pt.y });
+        }
+      } else {
+        active.points.push({ x: worldPt.x, y: worldPt.y });
+      }
     } else {
       active.points = [active.points[0], { x: worldPt.x, y: worldPt.y }];
     }
     paint();
   };
 
-  const handlePointerUp = () => {
+  const finishInteraction = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      e &&
+      activePointerIdRef.current !== null &&
+      activePointerIdRef.current !== e.pointerId
+    ) {
+      return;
+    }
+
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore capture release errors
+      }
+      if (e.pointerType === "pen") {
+        const pt = getLocalScreenPoint(e.clientX, e.clientY);
+        onPenCursorChange?.({ x: pt.x, y: pt.y, active: false });
+      }
+    }
+
+    activePointerIdRef.current = null;
+    isErasingRef.current = false;
     panStartRef.current = null;
     dragSelectionRef.current = null;
 
@@ -241,12 +340,19 @@ export function useCanvasPointerController({
     }
   };
 
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === "pen") {
+      onPenCursorChange?.(null);
+    }
+  };
+
   return {
     activeStrokeRef,
     marqueeRef,
     handleWheel,
     handlePointerDown,
     handlePointerMove,
-    handlePointerUp,
+    handlePointerUp: finishInteraction,
+    handlePointerLeave,
   };
 }
