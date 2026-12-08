@@ -86,11 +86,41 @@ export function BoardCanvasStage({
       }
       ev.preventDefault();
     };
+    let moveLogged = 0;
+    const logNativePointer = (ev: PointerEvent) => {
+      if (ev.type === "pointermove") {
+        if (moveLogged >= 3) return;
+        if (ev.pointerType === "mouse" && ev.buttons === 0) return;
+        moveLogged += 1;
+      }
+      console.log(`[EduviaBoard:Native] ${ev.type}`, {
+        pointerType: ev.pointerType,
+        button: ev.button,
+        buttons: ev.buttons,
+        pressure: ev.pressure,
+        target: (ev.target as HTMLElement | null)?.tagName,
+      });
+    };
+    const logMouseDown = (ev: MouseEvent) => {
+      console.log("[EduviaBoard:Native] mousedown", {
+        button: ev.button,
+        buttons: ev.buttons,
+        target: (ev.target as HTMLElement | null)?.tagName,
+      });
+    };
     canvas.addEventListener("touchstart", blockTouch, { passive: false });
     canvas.addEventListener("touchmove", blockTouch, { passive: false });
+    window.addEventListener("pointerdown", logNativePointer, true);
+    window.addEventListener("pointercancel", logNativePointer, true);
+    window.addEventListener("pointermove", logNativePointer, true);
+    window.addEventListener("mousedown", logMouseDown, true);
     return () => {
       canvas.removeEventListener("touchstart", blockTouch);
       canvas.removeEventListener("touchmove", blockTouch);
+      window.removeEventListener("pointerdown", logNativePointer, true);
+      window.removeEventListener("pointercancel", logNativePointer, true);
+      window.removeEventListener("pointermove", logNativePointer, true);
+      window.removeEventListener("mousedown", logMouseDown, true);
     };
   }, []);
 
