@@ -387,56 +387,267 @@ export function recognizeHandwrittenSymbol(
   return scored.slice(0, topK);
 }
 
+function findSelfIntersections(pts: Point2D[]): Point2D[] {
+  const hits: Point2D[] = [];
+  if (pts.length < 6) return hits;
+
+  const intersect = (a: Point2D, b: Point2D, c: Point2D, d: Point2D): Point2D | null => {
+    const denom = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+    if (Math.abs(denom) < 1e-6) return null;
+    const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / denom;
+    const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / denom;
+    if (t > 0.02 && t < 0.98 && u > 0.02 && u < 0.98) {
+      return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    }
+    return null;
+  };
+
+  for (let i = 0; i < pts.length - 3; i++) {
+    for (let j = i + 2; j < pts.length - 1; j++) {
+      if (i === 0 && j >= pts.length - 3) continue;
+      const pt = intersect(pts[i], pts[i + 1], pts[j], pts[j + 1]);
+      if (pt) hits.push(pt);
+    }
+  }
+  return hits;
+}
+
+function resampleSingle(pts: Point2D[], count = 32): Point2D[] {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  if (total < 1e-4) return pts;
+  const step = total / (count - 1);
+  const out: Point2D[] = [{ x: pts[0].x, y: pts[0].y }];
+  let acc = 0;
+  let prev = pts[0];
+  for (let i = 1; i < pts.length; i++) {
+    const curr = pts[i];
+    let d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    while (acc + d >= step && d > 1e-6 && out.length < count) {
+      const t = (step - acc) / d;
+      const np = { x: prev.x + t * (curr.x - prev.x), y: prev.y + t * (curr.y - prev.y) };
+      out.push(np);
+      prev = np;
+      d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      acc = 0;
+    }
+    acc += d;
+    prev = curr;
+  }
+  while (out.length < count) {
+    out.push({ ...pts[pts.length - 1] });
+  }
+  return out;
+}
+
 /**
- * Recognize a single-stroke symbol on Draw-and-Hold (e.g. '{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω', '∠').
- * Only returns a match when confidence is high (>= 0.68) so normal handwriting is never disturbed.
+ * Match a closing '}' brace to the exact vertical size & alignment of its partner '{' brace on the same line.
+ */
+function matchOpeningBraceBounds(
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  existingStrokes: BoardCanvasStroke[],
+): { minX: number; minY: number; maxX: number; maxY: number } {
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const h = bounds.maxY - bounds.minY;
+  const cx = (bounds.minX + bounds.maxX) / 2;
+
+  for (let i = existingStrokes.length - 1; i >= 0; i--) {
+    const s = existingStrokes[i];
+    if (s.kind !== "symbol" || s.symbol !== "{") continue;
+    const b = computeStrokeBounds(s);
+    if (!b) continue;
+    const openCy = (b.minY + b.maxY) / 2;
+    const openH = b.maxY - b.minY;
+    const openW = b.maxX - b.minX;
+    // Partner '{' sits to the left on roughly the same horizontal band
+    if (b.maxX < bounds.minX + 10 && Math.abs(openCy - cy) <= Math.max(h, openH) * 0.9) {
+      const halfW = Math.max(8, openW / 2);
+      return {
+        minX: cx - halfW,
+        maxX: cx + halfW,
+        minY: b.minY,
+        maxY: b.maxY,
+      };
+    }
+  }
+  return bounds;
+}
+
+/**
+ * Structural & Topological Single-Stroke Symbol Recognizer (runs on Draw-and-Hold).
+ * Uses each symbol's true stroke structure (crossings, endpoint positions, cusps, stem)
+ * so '3' never becomes 'β'/pentagon, '{' never becomes '}'/'∫', and 'α'/'∞' never become polygons!
  */
 export function recognizeSingleStrokeSymbol(
   points: Point2D[],
+  existingStrokes: BoardCanvasStroke[] = [],
 ): { symbol: string; bounds: { minX: number; minY: number; maxX: number; maxY: number } } | null {
-  if (points.length < 6) return null;
+  if (points.length < 8) return null;
+
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  let minXPt = points[0];
+  let maxXPt = points[0];
+  let minYPt = points[0];
+  let maxYPt = points[0];
+
   for (const pt of points) {
-    if (pt.x < minX) minX = pt.x;
-    if (pt.y < minY) minY = pt.y;
-    if (pt.x > maxX) maxX = pt.x;
-    if (pt.y > maxY) maxY = pt.y;
-  }
-  const diag = Math.hypot(maxX - minX, maxY - minY);
-  if (diag < 18 || diag > 220) return null;
-
-  const singleStrokeSymbols = new Set([
-    "{",
-    "}",
-    "Σ",
-    "α",
-    "β",
-    "∞",
-    "√",
-    "∫",
-    "Ω",
-    "∠",
-  ]);
-
-  const candidateCloud = resampleCloud([points], CLOUD_SIZE);
-  let bestSymbol: string | null = null;
-  let bestScore = 0;
-
-  for (const tpl of COMPILED_TEMPLATES) {
-    if (!singleStrokeSymbols.has(tpl.symbol)) continue;
-    const dist = greedyCloudMatch(candidateCloud, tpl.cloud);
-    const score = Math.max(0, Math.min(1, 1 - (dist - 1.2) / 9.5));
-    if (score > bestScore) {
-      bestScore = score;
-      bestSymbol = tpl.symbol;
+    if (pt.x < minX) {
+      minX = pt.x;
+      minXPt = pt;
+    }
+    if (pt.x > maxX) {
+      maxX = pt.x;
+      maxXPt = pt;
+    }
+    if (pt.y < minY) {
+      minY = pt.y;
+      minYPt = pt;
+    }
+    if (pt.y > maxY) {
+      maxY = pt.y;
+      maxYPt = pt;
     }
   }
 
-  if (!bestSymbol || bestScore < 0.64) return null;
-  return { symbol: bestSymbol, bounds: { minX, minY, maxX, maxY } };
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const diag = Math.hypot(w, h);
+  if (diag < 18 || diag > 260) return null;
+
+  const cx = (minX + maxX) / 2;
+  const first = points[0];
+  const last = points[points.length - 1];
+  const endGap = Math.hypot(last.x - first.x, last.y - first.y);
+
+  const resampled = resampleSingle(points, 32);
+  const crossings = findSelfIntersections(resampled);
+  const bounds = { minX, minY, maxX, maxY };
+
+  // --- GROUP A: Self-Intersecting Symbols ('∞' Infinity, 'α' Alpha) ---
+  if (crossings.length >= 1) {
+    const cross = crossings[0];
+    const hasLeftLobe = minX < cross.x - w * 0.22;
+    const hasRightLobe = maxX > cross.x + w * 0.22;
+
+    // Infinity '∞': wider than tall, crosses near center, loops on BOTH left & right, ends near each other
+    if (w >= h * 1.1 && hasLeftLobe && hasRightLobe && endGap <= diag * 0.45) {
+      return { symbol: "∞", bounds };
+    }
+
+    // Alpha 'α': loop on the left of the crossing, open tails extending to the right
+    if (
+      hasLeftLobe &&
+      first.x >= cross.x - w * 0.1 &&
+      last.x >= cross.x - w * 0.1 &&
+      endGap >= h * 0.22
+    ) {
+      return { symbol: "α", bounds };
+    }
+
+    return null;
+  }
+
+  // --- GROUP B: Non-Self-Intersecting Open Symbols ('{', '}', '∫', 'Σ', '√', 'Ω', 'β') ---
+  const isOpen = endGap >= Math.max(12, diag * 0.32);
+  if (!isOpen) return null;
+
+  // 1. Open Curly Brace '{': tall, both start & end on RIGHT, leftward cusp in the middle vertical band
+  const bothEndsRight = first.x >= minX + w * 0.42 && last.x >= minX + w * 0.42;
+  const bothEndsLeft = first.x <= minX + w * 0.58 && last.x <= minX + w * 0.58;
+  const verticalSpanOk = Math.abs(last.y - first.y) >= h * 0.65;
+
+  if (h >= w * 1.2 && verticalSpanOk && bothEndsRight && !bothEndsLeft) {
+    const cuspInMiddle =
+      minXPt.y >= minY + h * 0.22 && minXPt.y <= minY + h * 0.78;
+    // Distinguish '{' from 'Σ': '{' stays curved/indented left in the middle, whereas 'Σ' has sharp far-left top/bottom corners and indents RIGHT in the middle!
+    const midPt = resampled[Math.floor(resampled.length / 2)];
+    if (cuspInMiddle && midPt.x <= cx + w * 0.08) {
+      return { symbol: "{", bounds };
+    }
+  }
+
+  // 2. Close Curly Brace '}': mirror of '{' — both ends on LEFT, rightward cusp in middle vertical band
+  //    Automatically matches the exact height & Y-alignment of its opening '{'!
+  if (h >= w * 1.2 && verticalSpanOk && bothEndsLeft && !bothEndsRight) {
+    const cuspInMiddle =
+      maxXPt.y >= minY + h * 0.22 && maxXPt.y <= minY + h * 0.78;
+    const midPt = resampled[Math.floor(resampled.length / 2)];
+    if (cuspInMiddle && midPt.x >= cx - w * 0.08) {
+      return {
+        symbol: "}",
+        bounds: matchOpeningBraceBounds(bounds, existingStrokes),
+      };
+    }
+  }
+
+  // 3. Sigma 'Σ': starts top-right, ends bottom-right, visits far-left near top & bottom, indents RIGHT in the middle
+  const startsTopRight = first.y <= minY + h * 0.28 && first.x >= cx;
+  const endsBottomRight = last.y >= maxY - h * 0.28 && last.x >= cx;
+  if (startsTopRight && endsBottomRight && w >= h * 0.45) {
+    const upperLeft = resampled.slice(3, 14).some((pt) => pt.x <= minX + w * 0.28 && pt.y <= minY + h * 0.35);
+    const lowerLeft = resampled.slice(18, 29).some((pt) => pt.x <= minX + w * 0.28 && pt.y >= maxY - h * 0.35);
+    const midPt = resampled[Math.floor(resampled.length / 2)];
+    if (upperLeft && lowerLeft && midPt.x >= minX + w * 0.32) {
+      return { symbol: "Σ", bounds };
+    }
+  }
+
+  // 4. Square Root '√': valley at bottom-left, shoots up to top-mid, horizontal roof to top-right
+  if (
+    w >= h * 0.6 &&
+    first.x <= minX + w * 0.32 &&
+    maxYPt.x <= cx + w * 0.1 &&
+    minYPt.x > maxYPt.x &&
+    last.x >= maxX - w * 0.15 &&
+    last.y <= minY + h * 0.32
+  ) {
+    return { symbol: "√", bounds };
+  }
+
+  // 5. Omega 'Ω': both feet at bottom (left & right), high arch centered at top
+  if (
+    w >= h * 0.75 &&
+    first.y >= maxY - h * 0.28 &&
+    last.y >= maxY - h * 0.28 &&
+    first.x < cx &&
+    last.x > cx &&
+    minYPt.x >= minX + w * 0.22 &&
+    minYPt.x <= maxX - w * 0.22
+  ) {
+    return { symbol: "Ω", bounds };
+  }
+
+  // 6. Integral '∫': very tall & narrow S-curve, top end hooks RIGHT, bottom end hooks LEFT
+  const topEnd = first.y < last.y ? first : last;
+  const botEnd = first.y < last.y ? last : first;
+  if (
+    h >= w * 1.75 &&
+    verticalSpanOk &&
+    topEnd.x >= cx &&
+    botEnd.x <= cx
+  ) {
+    return { symbol: "∫", bounds };
+  }
+
+  // 7. Beta 'β': requires a clear long vertical stem on the far-left first (so '3' NEVER becomes 'β'!)
+  if (h >= w * 1.15) {
+    const stemPts = resampled.slice(0, 10);
+    const stemSpanY =
+      Math.max(...stemPts.map((pt) => pt.y)) -
+      Math.min(...stemPts.map((pt) => pt.y));
+    const stemAllLeft = stemPts.every((pt) => pt.x <= minX + w * 0.42);
+    const hasRightBumps = maxXPt.x >= cx + w * 0.2;
+    if (stemSpanY >= h * 0.58 && stemAllLeft && hasRightBumps) {
+      return { symbol: "β", bounds };
+    }
+  }
+
+  return null;
 }
 
 function makeSymbolReplacement(

@@ -88,6 +88,7 @@ export function useCanvasPointerController({
   const activePointerIdRef = useRef<number | null>(null);
   const activeStrokeRef = useRef<BoardCanvasStroke | null>(null);
   const isErasingRef = useRef(false);
+  const lastEraseWorldRef = useRef<Point2D | null>(null);
   const lassoRef = useRef<Point2D[] | null>(null);
   const panStartRef = useRef<{
     screen: Point2D;
@@ -134,8 +135,11 @@ export function useCanvasPointerController({
       }
       const recognized = recognizeSmartShape(active.points);
       if (!recognized) {
-        // Fallback: check Draw-and-Hold single-stroke math/set symbol ('{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω', '∠')
-        const symMatch = recognizeSingleStrokeSymbol(active.points);
+        // Structural single-stroke symbol recognition ('{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω')
+        const symMatch = recognizeSingleStrokeSymbol(
+          active.points,
+          strokesRef.current,
+        );
         if (!symMatch) return;
         hasSnappedShapeRef.current = true;
         activeStrokeRef.current = {
@@ -225,9 +229,13 @@ export function useCanvasPointerController({
   };
 
   const applyEraseAt = (worldPt: Point2D) => {
+    const segStart = lastEraseWorldRef.current ?? worldPt;
+    lastEraseWorldRef.current = worldPt;
     const worldRadius = Math.max(6, eraserWidth / (2 * viewport.zoom));
+
     if (eraserMode === "partial") {
       const { changed, nextStrokes } = eraseStrokesPartially(
+        segStart,
         worldPt,
         worldRadius,
         strokesRef.current,
@@ -239,11 +247,26 @@ export function useCanvasPointerController({
       return;
     }
 
-    const hit = findTopmostStrokeAt(worldPt, strokesRef.current, worldRadius);
-    if (hit) {
-      const next = strokesRef.current.filter((s) => s.id !== hit.id);
-      strokesRef.current = next;
-      onStrokesReplaced(next);
+    // Stroke Eraser: sample along the sweep segment so fast swipes never miss a stroke
+    const dist = Math.hypot(worldPt.x - segStart.x, worldPt.y - segStart.y);
+    const steps = Math.max(1, Math.ceil(dist / Math.max(6, worldRadius * 0.6)));
+    let current = strokesRef.current;
+    let removedAny = false;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const probe = {
+        x: segStart.x + (worldPt.x - segStart.x) * t,
+        y: segStart.y + (worldPt.y - segStart.y) * t,
+      };
+      const hit = findTopmostStrokeAt(probe, current, worldRadius);
+      if (hit) {
+        current = current.filter((st) => st.id !== hit.id);
+        removedAny = true;
+      }
+    }
+    if (removedAny) {
+      strokesRef.current = current;
+      onStrokesReplaced(current);
     }
   };
 
@@ -437,6 +460,7 @@ export function useCanvasPointerController({
       isPen && (e.button === 5 || (e.buttons & 32) !== 0);
     if (effectiveTool === "eraser" || isHardwareEraser) {
       isErasingRef.current = true;
+      lastEraseWorldRef.current = worldPt;
       applyEraseAt(worldPt);
       return;
     }
@@ -624,6 +648,7 @@ export function useCanvasPointerController({
 
     activePointerIdRef.current = null;
     isErasingRef.current = false;
+    lastEraseWorldRef.current = null;
     panStartRef.current = null;
     dragSelectionRef.current = null;
 

@@ -323,11 +323,51 @@ function findShortStrawCorners(resampled: Point2D[]): number[] {
   return filtered;
 }
 
+function hasSelfIntersection(pts: Point2D[]): boolean {
+  if (pts.length < 6) return false;
+  const ccw = (a: Point2D, b: Point2D, c: Point2D) =>
+    (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
+  const segsCross = (a: Point2D, b: Point2D, c: Point2D, d: Point2D) =>
+    ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+
+  for (let i = 0; i < pts.length - 3; i++) {
+    for (let j = i + 2; j < pts.length - 1; j++) {
+      // Ignore endpoint closure (first segment meeting last segment)
+      if (i === 0 && j >= pts.length - 3) continue;
+      if (segsCross(pts[i], pts[i + 1], pts[j], pts[j + 1])) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Measure average perpendicular deviation of resampled points from the straight edges
+ * connecting detected polygon corners. Rejects curvy letters like '3', 'α', '∞' from
+ * ever being misclassified as pentagons, triangles, or rectangles.
+ */
+function meanPolygonEdgeError(resampled: Point2D[], cornerIdxs: number[]): number {
+  let totalErr = 0;
+  let count = 0;
+  for (let k = 0; k < cornerIdxs.length - 1; k++) {
+    const start = cornerIdxs[k];
+    const end = cornerIdxs[k + 1];
+    const a = resampled[start];
+    const b = resampled[end];
+    for (let i = start + 1; i < end; i++) {
+      totalErr += perpDistToLine(resampled[i], a, b);
+      count += 1;
+    }
+  }
+  return count > 0 ? totalErr / count : 0;
+}
+
 /**
  * Layer 2 Smart Shape Recognizer:
+ * - Strictly requires closed, non-self-intersecting paths for shapes (so '3', 'α', '∞', '{' NEVER become polygons!)
+ * - Verifies straight-edge fidelity for triangles, rectangles, diamonds, pentagons, hexagons
  * - Preserves exact triangle geometry (right-angle in any orientation, isosceles, scalene)
- * - Disambiguates rectangles with rounded corners from ovals using rectangularity + corner checks
- * - Uses Taubin fit for circles and strict normalized residual for ellipses
  */
 export function recognizeSmartShape(
   rawPoints: Point2D[],
@@ -335,10 +375,10 @@ export function recognizeSmartShape(
   if (rawPoints.length < 6) return null;
 
   const bounds = getBounds(rawPoints);
-  if (bounds.diag < 32) return null;
+  if (bounds.diag < 34) return null;
 
   const totalLen = polylineLength(rawPoints);
-  if (totalLen < 32) return null;
+  if (totalLen < 34) return null;
 
   const first = rawPoints[0];
   const last = rawPoints[rawPoints.length - 1];
@@ -360,14 +400,19 @@ export function recognizeSmartShape(
     }
   }
 
-  // Closed-shape checks
-  const isClosed = chord < Math.max(38, bounds.diag * 0.36);
+  // Closed-shape checks: must genuinely close (end gap <= 24% of diag)
+  const isClosed = chord < Math.min(26, bounds.diag * 0.24);
   if (!isClosed) return null;
 
-  const spacing = Math.max(4, bounds.diag / 44);
+  const spacing = Math.max(4, bounds.diag / 40);
   const resampled = resamplePolyline(rawPoints, spacing);
+
+  // Self-intersecting strokes ('α', '∞', figure-8s) are NEVER geometric polygons or circles!
+  if (hasSelfIntersection(resampled)) return null;
+
   const cornerIdxs = findShortStrawCorners(resampled);
   const vertexCount = Math.max(0, cornerIdxs.length - 1);
+  const edgeErrRatio = meanPolygonEdgeError(resampled, cornerIdxs) / bounds.diag;
 
   const bboxArea = Math.max(1, bounds.w * bounds.h);
   const fillRatio = polygonArea(resampled) / bboxArea;
@@ -376,8 +421,8 @@ export function recognizeSmartShape(
   const cx = (bounds.minX + bounds.maxX) / 2;
   const cy = (bounds.minY + bounds.maxY) / 2;
 
-  // 2. Check Triangles FIRST (3 clear corners — preserves right-angle & arbitrary orientation!)
-  if (vertexCount === 3) {
+  // 2. Triangles (3 clear corners + straight sides)
+  if (vertexCount === 3 && edgeErrRatio < 0.065) {
     const v0 = resampled[cornerIdxs[0]];
     const v1 = resampled[cornerIdxs[1]];
     const v2 = resampled[cornerIdxs[2]];
@@ -391,9 +436,8 @@ export function recognizeSmartShape(
     };
   }
 
-  // 3. Check Rectangles / Squares / Diamonds BEFORE Ellipse so rounded-corner rectangles never turn into ovals!
-  // A rectangle fills ~83–100% of its bounding box (ellipse fills ~78.5%).
-  if (vertexCount === 4 || fillRatio > 0.84) {
+  // 3. Rectangles / Squares / Diamonds (4 corners with straight edges OR high rectangular fill)
+  if ((vertexCount === 4 && edgeErrRatio < 0.07) || fillRatio > 0.85) {
     if (vertexCount === 4) {
       const verts = cornerIdxs.slice(0, 4).map((idx) => resampled[idx]);
       let diamondScore = 0;
@@ -415,7 +459,6 @@ export function recognizeSmartShape(
     }
 
     if (fillRatio >= 0.78) {
-      // Snap near-square to an exact square
       if (aspect < 1.15) {
         const side = (bounds.w + bounds.h) / 2;
         return {
@@ -475,26 +518,26 @@ export function recognizeSmartShape(
     }
   }
 
-  // 5. Higher polygons (Pentagon / Hexagon)
-  if (vertexCount === 5) {
+  // 5. Higher polygons (Pentagon / Hexagon) ONLY when edges are genuinely straight
+  if (vertexCount === 5 && edgeErrRatio < 0.05) {
     return {
       kind: "pentagon",
       points: [
         { x: bounds.minX, y: bounds.minY },
         { x: bounds.maxX, y: bounds.maxY },
       ],
-      confidence: 0.82,
+      confidence: 0.85,
     };
   }
 
-  if (vertexCount === 6) {
+  if (vertexCount === 6 && edgeErrRatio < 0.05) {
     return {
       kind: "hexagon",
       points: [
         { x: bounds.minX, y: bounds.minY },
         { x: bounds.maxX, y: bounds.maxY },
       ],
-      confidence: 0.82,
+      confidence: 0.85,
     };
   }
 

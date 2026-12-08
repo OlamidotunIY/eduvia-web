@@ -157,72 +157,230 @@ export function selectStrokesInLasso(
   return ids;
 }
 
+function sampleLine(a: Point2D, b: Point2D, step = 4): Point2D[] {
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  const count = Math.max(2, Math.ceil(dist / step));
+  const pts: Point2D[] = [];
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  }
+  return pts;
+}
+
+function sampleClosedPolygon(verts: Point2D[], step = 4): Point2D[] {
+  const out: Point2D[] = [];
+  for (let i = 0; i < verts.length; i++) {
+    const seg = sampleLine(verts[i], verts[(i + 1) % verts.length], step);
+    if (i > 0) seg.shift();
+    out.push(...seg);
+  }
+  return out;
+}
+
 /**
- * Partial / Area Eraser: splits freehand strokes wherever points fall within `radius`
- * of `worldPoint`, leaving untouched parts intact as crisp vector strokes.
- * Non-freehand shapes/text are removed when hit.
+ * Convert any geometric shape stroke into a dense outline polyline so Area Eraser
+ * erases ONLY the exact patch touched by the duster (instead of deleting the whole shape!).
+ */
+function sampleShapeToOutline(stroke: BoardCanvasStroke, step = 4): Point2D[] | null {
+  const kind = stroke.kind ?? "freehand";
+  if (kind === "text" || kind === "symbol" || stroke.points.length < 2) {
+    return null;
+  }
+
+  if (kind === "polygon" && stroke.points.length >= 3) {
+    return sampleClosedPolygon(stroke.points, step);
+  }
+
+  const first = stroke.points[0];
+  const last = stroke.points[stroke.points.length - 1];
+  const minX = Math.min(first.x, last.x);
+  const minY = Math.min(first.y, last.y);
+  const maxX = Math.max(first.x, last.x);
+  const maxY = Math.max(first.y, last.y);
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  if (kind === "line" || kind === "dashedLine" || kind === "arrow" || kind === "doubleArrow") {
+    return sampleLine(first, last, step);
+  }
+  if (kind === "rect" || kind === "roundedRect") {
+    return sampleClosedPolygon(
+      [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY },
+      ],
+      step,
+    );
+  }
+  if (kind === "triangle" || kind === "triangleHeight") {
+    return sampleClosedPolygon(
+      [
+        { x: cx, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY },
+      ],
+      step,
+    );
+  }
+  if (kind === "rightTriangle") {
+    return sampleClosedPolygon(
+      [
+        { x: minX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY },
+      ],
+      step,
+    );
+  }
+  if (kind === "diamond") {
+    return sampleClosedPolygon(
+      [
+        { x: cx, y: minY },
+        { x: maxX, y: cy },
+        { x: cx, y: maxY },
+        { x: minX, y: cy },
+      ],
+      step,
+    );
+  }
+  if (kind === "parallelogram") {
+    const skew = w * 0.22;
+    return sampleClosedPolygon(
+      [
+        { x: minX + skew, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX - skew, y: maxY },
+        { x: minX, y: maxY },
+      ],
+      step,
+    );
+  }
+  if (kind === "trapezoid") {
+    const inset = w * 0.2;
+    return sampleClosedPolygon(
+      [
+        { x: minX + inset, y: minY },
+        { x: maxX - inset, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY },
+      ],
+      step,
+    );
+  }
+  if (kind === "pentagon" || kind === "hexagon") {
+    const sides = kind === "pentagon" ? 5 : 6;
+    const startAngle = kind === "pentagon" ? -Math.PI / 2 : 0;
+    const verts: Point2D[] = [];
+    for (let i = 0; i < sides; i++) {
+      const a = startAngle + (i * Math.PI * 2) / sides;
+      verts.push({ x: cx + Math.cos(a) * (w / 2), y: cy + Math.sin(a) * (h / 2) });
+    }
+    return sampleClosedPolygon(verts, step);
+  }
+  if (kind === "ellipse") {
+    const rx = Math.max(1, w / 2);
+    const ry = Math.max(1, h / 2);
+    const approxPerim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    const steps = Math.max(24, Math.ceil(approxPerim / step));
+    const pts: Point2D[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (i * Math.PI * 2) / steps;
+      pts.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+    }
+    return pts;
+  }
+
+  return null;
+}
+
+/**
+ * Smooth Capsule Area Eraser:
+ * Sweeps continuously from `segStart` to `segEnd` (zero skipped gaps on fast swipes!)
+ * and slices ONLY the touched portion of freehand strokes AND geometric shapes!
  */
 export function eraseStrokesPartially(
-  worldPoint: Point2D,
+  segStart: Point2D,
+  segEnd: Point2D,
   radius: number,
   strokes: BoardCanvasStroke[],
 ): { changed: boolean; nextStrokes: BoardCanvasStroke[] } {
   let changed = false;
   const nextStrokes: BoardCanvasStroke[] = [];
 
+  const sweepMinX = Math.min(segStart.x, segEnd.x) - radius;
+  const sweepMaxX = Math.max(segStart.x, segEnd.x) + radius;
+  const sweepMinY = Math.min(segStart.y, segEnd.y) - radius;
+  const sweepMaxY = Math.max(segStart.y, segEnd.y) + radius;
+
   for (const stroke of strokes) {
     const b = computeStrokeBounds(stroke);
     if (
       !b ||
-      worldPoint.x < b.minX - radius ||
-      worldPoint.x > b.maxX + radius ||
-      worldPoint.y < b.minY - radius ||
-      worldPoint.y > b.maxY + radius
+      sweepMaxX < b.minX ||
+      sweepMinX > b.maxX ||
+      sweepMaxY < b.minY ||
+      sweepMinY > b.maxY
     ) {
       nextStrokes.push(stroke);
       continue;
     }
 
     const kind = stroke.kind ?? "freehand";
-    if (kind !== "freehand") {
-      if (hitTestStroke(worldPoint, stroke, radius)) {
-        changed = true;
-      } else {
-        nextStrokes.push(stroke);
-      }
-      continue;
-    }
+    let sourcePoints: typeof stroke.points;
 
-    // Subdivide long segments so fast strokes can still be cleanly sliced in the middle
-    const expanded: typeof stroke.points = [];
-    const maxSeg = Math.max(4, radius * 0.45);
-    for (let i = 0; i < stroke.points.length; i++) {
-      const curr = stroke.points[i];
-      expanded.push(curr);
-      if (i < stroke.points.length - 1) {
-        const next = stroke.points[i + 1];
-        const dist = Math.hypot(next.x - curr.x, next.y - curr.y);
-        if (dist > maxSeg) {
-          const steps = Math.ceil(dist / maxSeg);
-          for (let s = 1; s < steps; s++) {
-            const t = s / steps;
-            expanded.push({
-              ...curr,
-              x: curr.x + (next.x - curr.x) * t,
-              y: curr.y + (next.y - curr.y) * t,
-            });
+    if (kind === "freehand") {
+      // Subdivide long segments so fast freehand strokes slice cleanly anywhere
+      const expanded: typeof stroke.points = [];
+      const maxSeg = Math.max(3, Math.min(6, radius * 0.35));
+      for (let i = 0; i < stroke.points.length; i++) {
+        const curr = stroke.points[i];
+        expanded.push(curr);
+        if (i < stroke.points.length - 1) {
+          const next = stroke.points[i + 1];
+          const dist = Math.hypot(next.x - curr.x, next.y - curr.y);
+          if (dist > maxSeg) {
+            const steps = Math.ceil(dist / maxSeg);
+            for (let s = 1; s < steps; s++) {
+              const t = s / steps;
+              expanded.push({
+                ...curr,
+                x: curr.x + (next.x - curr.x) * t,
+                y: curr.y + (next.y - curr.y) * t,
+              });
+            }
           }
         }
       }
+      sourcePoints = expanded;
+    } else {
+      const outline = sampleShapeToOutline(stroke, Math.max(3, Math.min(5, radius * 0.3)));
+      if (!outline) {
+        // Text / Vector symbol glyph
+        if (
+          hitTestStroke(segEnd, stroke, radius) ||
+          hitTestStroke(segStart, stroke, radius)
+        ) {
+          changed = true;
+        } else {
+          nextStrokes.push(stroke);
+        }
+        continue;
+      }
+      sourcePoints = outline;
     }
 
-    const eraseR = radius + stroke.strokeWidth * 0.5;
+    const eraseR = radius + stroke.strokeWidth * 0.45;
     const chunks: Array<typeof stroke.points> = [];
     let currentChunk: typeof stroke.points = [];
     let removedAny = false;
 
-    for (const pt of expanded) {
-      const dist = Math.hypot(pt.x - worldPoint.x, pt.y - worldPoint.y);
+    for (const pt of sourcePoints) {
+      const dist = distanceToSegment(pt, segStart, segEnd);
       if (dist <= eraseR) {
         removedAny = true;
         if (currentChunk.length >= 2) {
@@ -245,6 +403,9 @@ export function eraseStrokesPartially(
         nextStrokes.push({
           ...stroke,
           id: idx === 0 ? stroke.id : crypto.randomUUID(),
+          kind: "freehand",
+          diagramMeta: undefined,
+          fill: undefined,
           points: pts,
         });
       });
