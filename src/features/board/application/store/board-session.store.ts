@@ -11,6 +11,7 @@ export type BoardSaveStatus = "idle" | "saving" | "saved" | "error";
 export type BoardDrawerTab = "plan" | "questions" | "materials" | null;
 export type BoardUiMode = "plan" | "teach" | "classwork" | "assignment";
 export type BoardToolId =
+  | "pointer"
   | "select"
   | "hand"
   | "pen"

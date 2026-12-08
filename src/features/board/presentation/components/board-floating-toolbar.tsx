@@ -3,6 +3,7 @@ import {
   Feather,
   Hand,
   Lasso,
+  MousePointer2,
   Pencil,
   PenTool,
   Redo2,
@@ -220,13 +221,30 @@ export function BoardFloatingToolbar({
       {/* Compact Redesigned Bottom Toolbar */}
       <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-background/92 px-2 py-1.5 shadow-lg backdrop-blur-md">
         <div className="flex items-center gap-0.5">
+          {/* Object Select (Click & Drag Corner Handles to Resize) */}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant={activeTool === "pointer" ? "secondary" : "ghost"}
+            onClick={() => handleSimpleToolClick("pointer")}
+            title="Select Object & Resize (V)"
+            aria-label="Select Object"
+            className={cn(
+              "size-8 rounded-xl",
+              activeTool === "pointer" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
+          >
+            <MousePointer2 className="size-4" />
+          </Button>
+
           {/* Freehand Lasso Select */}
           <Button
             type="button"
             size="icon-xs"
             variant={activeTool === "select" ? "secondary" : "ghost"}
             onClick={() => handleSimpleToolClick("select")}
-            title="Freehand Select (V)"
+            title="Freehand Lasso Select (L)"
             aria-label="Freehand Select"
             className={cn(
               "size-8 rounded-xl",

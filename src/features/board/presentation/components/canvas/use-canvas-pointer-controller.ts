@@ -424,6 +424,28 @@ export function useCanvasPointerController({
       return;
     }
 
+    if (effectiveTool === "pointer") {
+      const hit = findTopmostStrokeAt(
+        worldPt,
+        strokesRef.current,
+        14 / viewport.zoom,
+      );
+      if (hit) {
+        setSelectedLasso(null);
+        selectedLassoRef.current = null;
+        setSelectedIds(new Set([hit.id]));
+        if (canEdit) {
+          dragSelectionRef.current = { lastWorld: worldPt, moved: false };
+        }
+      } else {
+        setSelectedIds(new Set());
+        setSelectedLasso(null);
+        selectedLassoRef.current = null;
+      }
+      paint();
+      return;
+    }
+
     if (effectiveTool === "select") {
       const existingLasso = selectedLassoRef.current;
       if (

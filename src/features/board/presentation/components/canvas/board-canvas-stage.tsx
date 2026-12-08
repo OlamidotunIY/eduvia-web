@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Info, Maximize2, Minimize2, Tag, X } from "lucide-react";
+import { Eye, EyeOff, Info, Tag, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BoardCanvasStroke,
@@ -271,7 +271,7 @@ export function BoardCanvasStage({
 
   const handleSelectTool = useCallback(
     (tool: BoardToolId) => {
-      if (tool !== "select") {
+      if (tool !== "select" && tool !== "pointer") {
         clearSelection();
       }
       setActiveTool(tool);
@@ -628,29 +628,6 @@ export function BoardCanvasStage({
     [clearSelection, onUpsertBoardObject, selectedIds],
   );
 
-  const handleScaleDiagramOrSymbol = useCallback(
-    (targetId: string, factor: number) => {
-      if (!canEdit) return;
-      const next = strokesRef.current.map((s) => {
-        if (s.id !== targetId) return s;
-        const b = computeStrokeBounds(s);
-        if (!b) return s;
-        const cx = (b.minX + b.maxX) / 2;
-        const cy = (b.minY + b.maxY) / 2;
-        return {
-          ...s,
-          points: s.points.map((pt) => ({
-            ...pt,
-            x: cx + (pt.x - cx) * factor,
-            y: cy + (pt.y - cy) * factor,
-          })),
-        };
-      });
-      onStrokesReplaced(next);
-    },
-    [canEdit, onStrokesReplaced],
-  );
-
   const handleToggleDiagramMetaField = useCallback(
     (targetId: string, field: "showLabels" | "showTrigRoles") => {
       if (!canEdit) return;
@@ -670,9 +647,79 @@ export function BoardCanvasStage({
     [canEdit, onStrokesReplaced],
   );
 
+  // Interactive corner drag-to-resize for Object Select ('pointer') mode
+  const handleStartCornerResize = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    targetStroke: BoardCanvasStroke,
+    corner: "nw" | "ne" | "se" | "sw",
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const origBounds = computeStrokeBounds(targetStroke);
+    if (!origBounds) return;
+    const origPoints = targetStroke.points.map((pt) => ({ ...pt }));
+    const origW = Math.max(12, origBounds.maxX - origBounds.minX);
+    const origH = Math.max(12, origBounds.maxY - origBounds.minY);
+    const anchorX =
+      corner === "nw" || corner === "sw" ? origBounds.maxX : origBounds.minX;
+    const anchorY =
+      corner === "nw" || corner === "ne" ? origBounds.maxY : origBounds.minY;
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const worldPt = screenToWorld(
+        { x: ev.clientX - rect.left, y: ev.clientY - rect.top },
+        viewport,
+      );
+      const newW =
+        corner === "nw" || corner === "sw"
+          ? Math.max(20, anchorX - worldPt.x)
+          : Math.max(20, worldPt.x - anchorX);
+      const newH =
+        corner === "nw" || corner === "ne"
+          ? Math.max(20, anchorY - worldPt.y)
+          : Math.max(20, worldPt.y - anchorY);
+
+      const sx = newW / origW;
+      const sy = newH / origH;
+      const isCircle =
+        targetStroke.diagramMeta?.diagramType === "circle" ||
+        targetStroke.kind === "symbol";
+      const uniform = isCircle ? Math.max(sx, sy) : null;
+      const scaleX = uniform ?? sx;
+      const scaleY = uniform ?? sy;
+
+      const next = strokesRef.current.map((s) =>
+        s.id === targetStroke.id
+          ? {
+              ...s,
+              points: origPoints.map((pt) => ({
+                ...pt,
+                x: anchorX + (pt.x - anchorX) * scaleX,
+                y: anchorY + (pt.y - anchorY) * scaleY,
+              })),
+            }
+          : s,
+      );
+      onStrokesReplaced(next);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
   const handleCanvasHoverMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointer.handlePointerMove(e);
-    if (e.buttons !== 0 || !canEdit) return;
+    if (effectiveTool !== "pointer" || e.buttons !== 0 || !canEdit) {
+      if (hoveredObjectId !== null) setHoveredObjectId(null);
+      return;
+    }
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const worldPt = screenToWorld(
@@ -682,7 +729,7 @@ export function BoardCanvasStage({
     let foundId: string | null = null;
     for (let i = strokesRef.current.length - 1; i >= 0; i--) {
       const s = strokesRef.current[i];
-      if (!s.diagramMeta && s.kind !== "symbol") continue;
+      if (!s.diagramMeta) continue;
       const b = computeStrokeBounds(s);
       if (!b) continue;
       const pad = 16 / viewport.zoom;
@@ -702,20 +749,43 @@ export function BoardCanvasStage({
   };
 
   const hoveredObjectOverlay = useMemo(() => {
-    if (!hoveredObjectId || !canEdit || selectedIds.size > 0) return null;
+    if (effectiveTool !== "pointer" || !hoveredObjectId || !canEdit) return null;
     const target = strokes.find((s) => s.id === hoveredObjectId);
-    if (!target || (!target.diagramMeta && target.kind !== "symbol")) {
-      return null;
-    }
+    if (!target?.diagramMeta) return null;
     const b = computeStrokeBounds(target);
     if (!b) return null;
-    const topRight = worldToScreen({ x: b.maxX, y: b.minY }, viewport);
+    // Anchor snugly right above the shape's top-most point (never floating in empty space!)
+    let topPt = { x: (b.minX + b.maxX) / 2, y: b.minY };
+    if (target.points.length >= 2) {
+      let best = target.points[0];
+      for (const pt of target.points) {
+        if (pt.y < best.y) best = pt;
+      }
+      topPt = { x: Math.max(b.minX + 20, best.x + 18), y: b.minY };
+    }
+    const anchorScreen = worldToScreen(topPt, viewport);
     return {
       stroke: target,
-      left: Math.max(48, Math.min(size.width - 140, topRight.x - 16)),
-      top: Math.max(12, topRight.y - 36),
+      left: Math.max(16, Math.min(size.width - 72, anchorScreen.x)),
+      top: Math.max(8, anchorScreen.y - 26),
     };
-  }, [canEdit, hoveredObjectId, selectedIds.size, size.width, strokes, viewport]);
+  }, [canEdit, effectiveTool, hoveredObjectId, size.width, strokes, viewport]);
+
+  const selectedResizableObject = useMemo(() => {
+    if (effectiveTool !== "pointer" || !canEdit || selectedIds.size !== 1) {
+      return null;
+    }
+    const onlyId = Array.from(selectedIds)[0];
+    const target = strokes.find((s) => s.id === onlyId);
+    if (!target || (target.kind ?? "freehand") === "freehand") return null;
+    const b = computeStrokeBounds(target);
+    if (!b) return null;
+    const nw = worldToScreen({ x: b.minX, y: b.minY }, viewport);
+    const ne = worldToScreen({ x: b.maxX, y: b.minY }, viewport);
+    const se = worldToScreen({ x: b.maxX, y: b.maxY }, viewport);
+    const sw = worldToScreen({ x: b.minX, y: b.maxY }, viewport);
+    return { stroke: target, corners: { nw, ne, se, sw } };
+  }, [canEdit, effectiveTool, selectedIds, strokes, viewport]);
 
   const handleDeleteSelection = useCallback(() => {
     if (!canEdit || selectedIds.size === 0) return;
@@ -728,7 +798,10 @@ export function BoardCanvasStage({
 
   const effectiveTool: BoardToolId = spacePressed
     ? "hand"
-    : !canEdit && activeTool !== "select" && activeTool !== "hand"
+    : !canEdit &&
+        activeTool !== "select" &&
+        activeTool !== "pointer" &&
+        activeTool !== "hand"
       ? "hand"
       : activeTool;
 
@@ -914,50 +987,50 @@ export function BoardCanvasStage({
           cursor:
             effectiveTool === "hand"
               ? "grab"
-              : effectiveTool === "select"
-                ? "crosshair"
-                : effectiveTool === "text"
-                  ? "text"
-                  : "none",
+              : effectiveTool === "pointer"
+                ? "default"
+                : effectiveTool === "select"
+                  ? "crosshair"
+                  : effectiveTool === "text"
+                    ? "text"
+                    : "none",
         }}
       />
 
-      {/* Icon-Only Hover Mini-Toolbar for Diagrams & Symbols (Labels, Trig Roles, Resize) */}
-      {hoveredObjectOverlay ? (
+      {/* Borderless, Transparent 2-Icon Hover Controls (Object Select mode only, hugging shape edge) */}
+      {hoveredObjectOverlay && hoveredObjectOverlay.stroke.diagramMeta ? (
         <div
-          className="pointer-events-auto absolute z-20 flex items-center gap-0.5 rounded-lg border border-border/80 bg-popover/95 p-1 shadow-md backdrop-blur-md"
+          className="pointer-events-auto absolute z-20 flex items-center gap-1"
           style={{
             left: hoveredObjectOverlay.left,
             top: hoveredObjectOverlay.top,
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {hoveredObjectOverlay.stroke.diagramMeta ? (
-            <button
-              type="button"
-              onClick={() =>
-                handleToggleDiagramMetaField(
-                  hoveredObjectOverlay.stroke.id,
-                  "showLabels",
-                )
-              }
-              title={
-                hoveredObjectOverlay.stroke.diagramMeta.showLabels === false
-                  ? "Show value labels"
-                  : "Hide value labels"
-              }
-              aria-label="Toggle value labels"
-              className="grid size-6 place-items-center rounded-md text-foreground hover:bg-secondary cursor-pointer"
-            >
-              {hoveredObjectOverlay.stroke.diagramMeta.showLabels === false ? (
-                <EyeOff className="size-3.5 text-muted-foreground" />
-              ) : (
-                <Eye className="size-3.5 text-primary" />
-              )}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() =>
+              handleToggleDiagramMetaField(
+                hoveredObjectOverlay.stroke.id,
+                "showLabels",
+              )
+            }
+            title={
+              hoveredObjectOverlay.stroke.diagramMeta.showLabels === false
+                ? "Show value labels"
+                : "Hide value labels"
+            }
+            aria-label="Toggle value labels"
+            className="grid size-6 place-items-center rounded-full text-foreground/85 transition-transform hover:scale-110 hover:text-primary cursor-pointer"
+          >
+            {hoveredObjectOverlay.stroke.diagramMeta.showLabels === false ? (
+              <EyeOff className="size-4 opacity-60" />
+            ) : (
+              <Eye className="size-4" />
+            )}
+          </button>
 
-          {hoveredObjectOverlay.stroke.diagramMeta?.diagramType ===
+          {hoveredObjectOverlay.stroke.diagramMeta.diagramType ===
           "rightTriangle" ? (
             <button
               type="button"
@@ -973,43 +1046,52 @@ export function BoardCanvasStage({
                   : "Hide Hypotenuse / Opposite / Adjacent"
               }
               aria-label="Toggle Hypotenuse, Opposite, Adjacent labels"
-              className="grid size-6 place-items-center rounded-md text-foreground hover:bg-secondary cursor-pointer"
+              className="grid size-6 place-items-center rounded-full text-foreground/85 transition-transform hover:scale-110 hover:text-primary cursor-pointer"
             >
               <Tag
                 className={
                   hoveredObjectOverlay.stroke.diagramMeta.showTrigRoles ===
                   false
-                    ? "size-3.5 text-muted-foreground"
-                    : "size-3.5 text-primary"
+                    ? "size-4 opacity-50"
+                    : "size-4 text-primary"
                 }
               />
             </button>
           ) : null}
-
-          <button
-            type="button"
-            onClick={() =>
-              handleScaleDiagramOrSymbol(hoveredObjectOverlay.stroke.id, 1.15)
-            }
-            title="Increase size"
-            aria-label="Increase size"
-            className="grid size-6 place-items-center rounded-md text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <Maximize2 className="size-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleScaleDiagramOrSymbol(hoveredObjectOverlay.stroke.id, 0.87)
-            }
-            title="Decrease size"
-            aria-label="Decrease size"
-            className="grid size-6 place-items-center rounded-md text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <Minimize2 className="size-3.5" />
-          </button>
         </div>
+      ) : null}
+
+      {/* Interactive Corner Drag-to-Resize Handles (Object Select mode only) */}
+      {selectedResizableObject ? (
+        <>
+          {(
+            [
+              ["nw", selectedResizableObject.corners.nw, "nwse-resize"],
+              ["ne", selectedResizableObject.corners.ne, "nesw-resize"],
+              ["se", selectedResizableObject.corners.se, "nwse-resize"],
+              ["sw", selectedResizableObject.corners.sw, "nesw-resize"],
+            ] as const
+          ).map(([corner, pt, cursor]) => (
+            <button
+              key={corner}
+              type="button"
+              aria-label={`Resize ${corner} corner`}
+              onPointerDown={(e) =>
+                handleStartCornerResize(
+                  e,
+                  selectedResizableObject.stroke,
+                  corner,
+                )
+              }
+              style={{
+                left: pt.x,
+                top: pt.y,
+                cursor,
+              }}
+              className="pointer-events-auto absolute z-20 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-background shadow-sm transition-transform hover:scale-125"
+            />
+          ))}
+        </>
       ) : null}
 
       {/* Contextual Selection Action Bar (only visible when an area with content is selected) */}

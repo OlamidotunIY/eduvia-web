@@ -32,7 +32,8 @@ function drawLabel(
 }
 
 /**
- * Draw text rotated cleanly parallel to an edge (sitting along the line, always right-side-up).
+ * Draw text rotated cleanly parallel to an edge at parametric position `t` (0..1 from p to q),
+ * sitting cleanly along the line (always right-side-up).
  */
 function drawRotatedEdgeLabel(
   ctx: CanvasRenderingContext2D,
@@ -45,12 +46,13 @@ function drawRotatedEdgeLabel(
   fontSize = 13,
   alpha = 1,
   italic = false,
+  t = 0.5,
 ): void {
   const u = unitVec(p, q);
   if (u.len < 28) return;
 
-  const mx = (p.x + q.x) / 2;
-  const my = (p.y + q.y) / 2;
+  const mx = p.x + (q.x - p.x) * t;
+  const my = p.y + (q.y - p.y) * t;
 
   // Outward unit normal pointing away from the shape's centroid
   let nx = -u.y;
@@ -196,17 +198,25 @@ export function renderRightTriangleAnnotations(
     y: (R.y + A.y + B.y) / 3,
   };
 
-  // Relative to θ at vertex A:
-  // - R->A is Adjacent (a)
-  // - R->B is Opposite (b)
-  // - A->B is Hypotenuse (c)
-  const edges: Array<{ p: Point2D; q: Point2D; sym: string; role: string }> = [
-    { p: R, q: A, sym: "a", role: "Adjacent" },
-    { p: R, q: B, sym: "b", role: "Opposite" },
-    { p: A, q: B, sym: "c", role: "Hypotenuse" },
+  // Orientation-independent parametric placement (works for ANY right-angle triangle orientation!):
+  // - Value labels sit centered (t = 0.5) along each edge
+  // - Adjacent sits directly on edge R->A near the 90-deg corner R (t = 0.22)
+  // - Opposite sits directly on edge R->B near the second angle φ at B (t = 0.78)
+  // - Hypotenuse sits directly on edge B->A near angle θ at A (t = 0.78)
+  const edges: Array<{
+    p: Point2D;
+    q: Point2D;
+    sym: string;
+    role: string;
+    roleT: number;
+  }> = [
+    { p: R, q: A, sym: "a", role: "Adjacent", roleT: 0.22 },
+    { p: R, q: B, sym: "b", role: "Opposite", roleT: 0.78 },
+    { p: B, q: A, sym: "c", role: "Hypotenuse", roleT: 0.78 },
   ];
 
   for (const edge of edges) {
+    const edgeLen = unitVec(edge.p, edge.q).len;
     if (showValues) {
       drawRotatedEdgeLabel(
         ctx,
@@ -219,20 +229,22 @@ export function renderRightTriangleAnnotations(
         13,
         1,
         false,
+        0.5,
       );
     }
-    if (showTrigRoles) {
+    if (showTrigRoles && edgeLen >= 64) {
       drawRotatedEdgeLabel(
         ctx,
         edge.role,
         edge.p,
         edge.q,
         centroid,
-        showValues ? 25 : 13,
+        12,
         color,
         9.5,
-        0.72,
+        0.74,
         true,
+        edge.roleT,
       );
     }
   }

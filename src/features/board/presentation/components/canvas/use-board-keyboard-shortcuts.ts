@@ -3,7 +3,8 @@ import type { BoardCanvasStroke } from "@/shared/domain";
 import type { BoardToolId } from "../../../application/store/board-session.store";
 
 const KEY_TO_TOOL: Record<string, BoardToolId> = {
-  v: "select",
+  v: "pointer",
+  l: "select",
   h: "hand",
   p: "pen",
   e: "eraser",
