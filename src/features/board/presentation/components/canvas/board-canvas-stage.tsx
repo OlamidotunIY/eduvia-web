@@ -82,6 +82,7 @@ export function BoardCanvasStage({
   const eraserWidth = boardSessionStore((s) => s.eraserWidth);
   const activeShape = boardSessionStore((s) => s.activeShape);
   const shapeFill = boardSessionStore((s) => s.shapeFill);
+  const shapeShowLabels = boardSessionStore((s) => s.shapeShowLabels);
   const viewport = boardSessionStore((s) => s.viewport);
 
   const setActiveTool = boardSessionStore((s) => s.setActiveTool);
@@ -92,6 +93,7 @@ export function BoardCanvasStage({
   const setEraserWidth = boardSessionStore((s) => s.setEraserWidth);
   const setActiveShape = boardSessionStore((s) => s.setActiveShape);
   const setShapeFill = boardSessionStore((s) => s.setShapeFill);
+  const setShapeShowLabels = boardSessionStore((s) => s.setShapeShowLabels);
   const setViewport = boardSessionStore((s) => s.setViewport);
   const resetViewport = boardSessionStore((s) => s.resetViewport);
 
@@ -424,6 +426,26 @@ export function BoardCanvasStage({
     [canEdit, onStrokesReplaced, selectedDiagramStroke],
   );
 
+  const handleToggleDiagramLabels = useCallback(
+    (show: boolean) => {
+      if (!canEdit || !selectedDiagramStroke?.diagramMeta) return;
+      const targetId = selectedDiagramStroke.id;
+      const next = strokesRef.current.map((s) =>
+        s.id === targetId && s.diagramMeta
+          ? {
+              ...s,
+              diagramMeta: {
+                ...s.diagramMeta,
+                showLabels: show,
+              },
+            }
+          : s,
+      );
+      onStrokesReplaced(next);
+    },
+    [canEdit, onStrokesReplaced, selectedDiagramStroke],
+  );
+
   const handleDeleteSelection = useCallback(() => {
     if (!canEdit || selectedIds.size === 0) return;
     const nextStrokes = strokesRef.current.filter(
@@ -454,6 +476,7 @@ export function BoardCanvasStage({
     eraserWidth,
     activeShape,
     shapeFill,
+    shapeShowLabels,
     canEdit,
     selectedIds,
     selectedLassoRef,
@@ -641,6 +664,7 @@ export function BoardCanvasStage({
           onBeautify={handleBeautifySelection}
           onSnapSymbol={handleSnapSelectedSymbol}
           onUpdateDiagramVariables={handleUpdateDiagramVariables}
+          onToggleDiagramLabels={handleToggleDiagramLabels}
           onDelete={handleDeleteSelection}
         />
       ) : null}
@@ -734,6 +758,7 @@ export function BoardCanvasStage({
             eraserWidth={eraserWidth}
             activeShape={activeShape}
             shapeFill={shapeFill}
+            shapeShowLabels={shapeShowLabels}
             canUndo={canUndo}
             canRedo={canRedo}
             canEdit={canEdit}
@@ -745,6 +770,7 @@ export function BoardCanvasStage({
             onSelectEraserWidth={setEraserWidth}
             onSelectShape={setActiveShape}
             onToggleShapeFill={setShapeFill}
+            onToggleShapeLabels={setShapeShowLabels}
             onUndo={onUndo}
             onRedo={onRedo}
             onClear={onClearCanvas}

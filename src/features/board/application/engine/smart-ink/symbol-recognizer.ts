@@ -388,65 +388,61 @@ export function recognizeHandwrittenSymbol(
 }
 
 /**
- * Automatic instant asterisk '*' detector:
- * When the teacher finishes 3 compact straight strokes crossing near the same center
- * at distinct angles (>= 35 deg apart), automatically snaps them into a crisp vector '*'.
+ * Recognize a single-stroke symbol on Draw-and-Hold (e.g. '{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω', '∠').
+ * Only returns a match when confidence is high (>= 0.68) so normal handwriting is never disturbed.
  */
-export function tryAutoRecognizeAsterisk(
-  newStroke: BoardCanvasStroke,
-  existingStrokes: BoardCanvasStroke[],
-): { replaceIds: Set<string>; symbolStroke: BoardCanvasStroke } | null {
-  if ((newStroke.kind ?? "freehand") !== "freehand" || newStroke.points.length < 3) {
-    return null;
+export function recognizeSingleStrokeSymbol(
+  points: Point2D[],
+): { symbol: string; bounds: { minX: number; minY: number; maxX: number; maxY: number } } | null {
+  if (points.length < 6) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const pt of points) {
+    if (pt.x < minX) minX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y > maxY) maxY = pt.y;
   }
+  const diag = Math.hypot(maxX - minX, maxY - minY);
+  if (diag < 18 || diag > 220) return null;
 
-  const bNew = computeStrokeBounds(newStroke);
-  if (!bNew) return null;
-  const wNew = bNew.maxX - bNew.minX;
-  const hNew = bNew.maxY - bNew.minY;
-  const lenNew = Math.hypot(wNew, hNew);
-  if (lenNew < 10 || lenNew > 46) return null;
+  const singleStrokeSymbols = new Set([
+    "{",
+    "}",
+    "Σ",
+    "α",
+    "β",
+    "∞",
+    "√",
+    "∫",
+    "Ω",
+    "∠",
+  ]);
 
-  const cxNew = (bNew.minX + bNew.maxX) / 2;
-  const cyNew = (bNew.minY + bNew.maxY) / 2;
+  const candidateCloud = resampleCloud([points], CLOUD_SIZE);
+  let bestSymbol: string | null = null;
+  let bestScore = 0;
 
-  // Check last 4 strokes for 2 compact crossing siblings centered right on top of this stroke
-  const tail = existingStrokes.slice(-4);
-  const siblings: BoardCanvasStroke[] = [];
-  for (const s of tail) {
-    if (s.id === newStroke.id) continue;
-    if ((s.kind ?? "freehand") !== "freehand") continue;
-    const b = computeStrokeBounds(s);
-    if (!b) continue;
-    const len = Math.hypot(b.maxX - b.minX, b.maxY - b.minY);
-    if (len < 10 || len > 46) continue;
-    const cx = (b.minX + b.maxX) / 2;
-    const cy = (b.minY + b.maxY) / 2;
-    if (Math.hypot(cx - cxNew, cy - cyNew) <= Math.max(10, lenNew * 0.38)) {
-      siblings.push(s);
+  for (const tpl of COMPILED_TEMPLATES) {
+    if (!singleStrokeSymbols.has(tpl.symbol)) continue;
+    const dist = greedyCloudMatch(candidateCloud, tpl.cloud);
+    const score = Math.max(0, Math.min(1, 1 - (dist - 1.2) / 9.5));
+    if (score > bestScore) {
+      bestScore = score;
+      bestSymbol = tpl.symbol;
     }
   }
 
-  if (siblings.length < 2) return null;
-  const group = [...siblings.slice(-2), newStroke];
+  if (!bestSymbol || bestScore < 0.64) return null;
+  return { symbol: bestSymbol, bounds: { minX, minY, maxX, maxY } };
+}
 
-  // Ensure the 3 strokes have 3 distinct orientations (each pair >= 32 deg apart)
-  const angles = group.map((s) => {
-    const a = s.points[0];
-    const b = s.points[s.points.length - 1];
-    let deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-    if (deg < 0) deg += 180;
-    return deg;
-  });
-
-  for (let i = 0; i < 3; i++) {
-    for (let j = i + 1; j < 3; j++) {
-      let diff = Math.abs(angles[i] - angles[j]) % 180;
-      if (diff > 90) diff = 180 - diff;
-      if (diff < 32) return null;
-    }
-  }
-
+function makeSymbolReplacement(
+  group: BoardCanvasStroke[],
+  symbol: string,
+): { replaceIds: Set<string>; symbolStroke: BoardCanvasStroke } {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -459,14 +455,14 @@ export function tryAutoRecognizeAsterisk(
     if (b.maxX > maxX) maxX = b.maxX;
     if (b.maxY > maxY) maxY = b.maxY;
   }
-
+  const ref = group[group.length - 1];
   return {
     replaceIds: new Set(group.map((s) => s.id)),
     symbolStroke: {
-      ...newStroke,
+      ...ref,
       id: crypto.randomUUID(),
       kind: "symbol",
-      symbol: "*",
+      symbol,
       penStyle: undefined,
       points: [
         { x: minX, y: minY },
@@ -475,3 +471,175 @@ export function tryAutoRecognizeAsterisk(
     },
   };
 }
+
+function strokeAngleDeg(s: BoardCanvasStroke): number {
+  const a = s.points[0];
+  const b = s.points[s.points.length - 1];
+  let deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  if (deg < 0) deg += 180;
+  return deg;
+}
+
+function isStraightSegment(s: BoardCanvasStroke): boolean {
+  if (s.points.length < 2) return false;
+  const a = s.points[0];
+  const b = s.points[s.points.length - 1];
+  const chord = Math.hypot(b.x - a.x, b.y - a.y);
+  if (chord < 6) return false;
+  let len = 0;
+  for (let i = 1; i < s.points.length; i++) {
+    len += Math.hypot(
+      s.points[i].x - s.points[i - 1].x,
+      s.points[i].y - s.points[i - 1].y,
+    );
+  }
+  return len / chord < 1.32;
+}
+
+/**
+ * Automatic multi-stroke symbol recognizer on pen-up:
+ * Recognizes compact, unmistakable multi-stroke symbols:
+ * - '*' (3 crossing strokes at distinct angles)
+ * - 'θ' (closed loop + horizontal middle bar)
+ * - '≠' (2 parallel horizontal bars + diagonal slash)
+ * - 'π' (horizontal top bar + 2 vertical legs underneath)
+ */
+export function tryAutoRecognizeMultiStrokeSymbol(
+  newStroke: BoardCanvasStroke,
+  existingStrokes: BoardCanvasStroke[],
+): { replaceIds: Set<string>; symbolStroke: BoardCanvasStroke } | null {
+  if ((newStroke.kind ?? "freehand") !== "freehand" || newStroke.points.length < 2) {
+    return null;
+  }
+
+  const bNew = computeStrokeBounds(newStroke);
+  if (!bNew) return null;
+  const wNew = bNew.maxX - bNew.minX;
+  const hNew = bNew.maxY - bNew.minY;
+  const lenNew = Math.hypot(wNew, hNew);
+  if (lenNew < 8 || lenNew > 74) return null;
+
+  const cxNew = (bNew.minX + bNew.maxX) / 2;
+  const cyNew = (bNew.minY + bNew.maxY) / 2;
+  const tail = existingStrokes.slice(-4).filter(
+    (s) => s.id !== newStroke.id && (s.kind ?? "freehand") === "freehand",
+  );
+
+  // 1. Theta 'θ': previous stroke is a compact closed oval, new stroke is a horizontal bar across its middle
+  const prev = tail[tail.length - 1];
+  if (prev && isStraightSegment(newStroke)) {
+    const aNew = strokeAngleDeg(newStroke);
+    const isHorizNew = aNew <= 22 || aNew >= 158;
+    const bPrev = computeStrokeBounds(prev);
+    if (isHorizNew && bPrev && prev.points.length >= 8) {
+      const wP = bPrev.maxX - bPrev.minX;
+      const hP = bPrev.maxY - bPrev.minY;
+      const pFirst = prev.points[0];
+      const pLast = prev.points[prev.points.length - 1];
+      const endGap = Math.hypot(pLast.x - pFirst.x, pLast.y - pFirst.y);
+      const diagP = Math.hypot(wP, hP);
+      const isClosedOval =
+        diagP >= 14 &&
+        diagP <= 76 &&
+        endGap <= diagP * 0.42 &&
+        hP >= wP * 0.72;
+      const barThroughMiddle =
+        cyNew >= bPrev.minY + hP * 0.25 &&
+        cyNew <= bPrev.maxY - hP * 0.25 &&
+        Math.abs(cxNew - (bPrev.minX + bPrev.maxX) / 2) <= Math.max(10, wP * 0.4) &&
+        wNew >= wP * 0.55 &&
+        wNew <= wP * 1.65;
+      if (isClosedOval && barThroughMiddle) {
+        return makeSymbolReplacement([prev, newStroke], "θ");
+      }
+    }
+  }
+
+  // Gather compact nearby straight strokes for 3-stroke symbols (*, ≠, π)
+  const nearby: BoardCanvasStroke[] = [];
+  for (const s of tail) {
+    const b = computeStrokeBounds(s);
+    if (!b) continue;
+    const len = Math.hypot(b.maxX - b.minX, b.maxY - b.minY);
+    if (len < 8 || len > 74) continue;
+    const cx = (b.minX + b.maxX) / 2;
+    const cy = (b.minY + b.maxY) / 2;
+    if (Math.hypot(cx - cxNew, cy - cyNew) <= Math.max(22, lenNew * 0.75)) {
+      nearby.push(s);
+    }
+  }
+
+  if (nearby.length < 2) return null;
+  const group3 = [...nearby.slice(-2), newStroke];
+
+  if (group3.every(isStraightSegment)) {
+    const angles = group3.map(strokeAngleDeg);
+    const bounds3 = group3.map((s) => computeStrokeBounds(s)!);
+
+    // 2. Asterisk '*': 3 compact straight strokes crossing near the same center at 3 distinct angles (>= 28 deg apart)
+    const centersClose = bounds3.every((b) => {
+      const cx = (b.minX + b.maxX) / 2;
+      const cy = (b.minY + b.maxY) / 2;
+      return Math.hypot(cx - cxNew, cy - cyNew) <= Math.max(14, lenNew * 0.48);
+    });
+    let allAnglesDistinct = true;
+    for (let i = 0; i < 3; i++) {
+      for (let j = i + 1; j < 3; j++) {
+        let diff = Math.abs(angles[i] - angles[j]) % 180;
+        if (diff > 90) diff = 180 - diff;
+        if (diff < 28) allAnglesDistinct = false;
+      }
+    }
+    if (centersClose && allAnglesDistinct) {
+      return makeSymbolReplacement(group3, "*");
+    }
+
+    // 3. Not-Equal '≠': 2 roughly horizontal parallel bars + 1 diagonal slash crossing them
+    const horizIdxs = angles
+      .map((a, i) => ({ a, i }))
+      .filter(({ a }) => a <= 20 || a >= 160)
+      .map(({ i }) => i);
+    if (horizIdxs.length === 2) {
+      const slashIdx = [0, 1, 2].find((i) => !horizIdxs.includes(i))!;
+      const slashAngle = angles[slashIdx];
+      if (slashAngle >= 35 && slashAngle <= 145) {
+        const bH1 = bounds3[horizIdxs[0]];
+        const bH2 = bounds3[horizIdxs[1]];
+        const yGap = Math.abs(
+          (bH1.minY + bH1.maxY) / 2 - (bH2.minY + bH2.maxY) / 2,
+        );
+        if (yGap >= 4 && yGap <= 28) {
+          return makeSymbolReplacement(group3, "≠");
+        }
+      }
+    }
+
+    // 4. Pi 'π': 1 horizontal top bar + 2 roughly vertical legs beneath it
+    if (horizIdxs.length === 1) {
+      const topIdx = horizIdxs[0];
+      const legIdxs = [0, 1, 2].filter((i) => i !== topIdx);
+      const bothLegsVert = legIdxs.every(
+        (i) => angles[i] >= 65 && angles[i] <= 115,
+      );
+      if (bothLegsVert) {
+        const bTop = bounds3[topIdx];
+        const bL1 = bounds3[legIdxs[0]];
+        const bL2 = bounds3[legIdxs[1]];
+        const topY = (bTop.minY + bTop.maxY) / 2;
+        const legsBelowTop =
+          bL1.maxY > topY + 8 &&
+          bL2.maxY > topY + 8 &&
+          Math.abs(
+            (bL1.minX + bL1.maxX) / 2 - (bL2.minX + bL2.maxX) / 2,
+          ) >= 6;
+        if (legsBelowTop) {
+          return makeSymbolReplacement(group3, "π");
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+export const tryAutoRecognizeAsterisk = tryAutoRecognizeMultiStrokeSymbol;

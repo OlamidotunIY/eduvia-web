@@ -78,6 +78,7 @@ interface PersistedToolPrefs {
   eraserWidth: number;
   activeShape: BoardShapeKind;
   shapeFill: boolean;
+  shapeShowLabels: boolean;
 }
 
 const DEFAULT_TOOL_PREFS: PersistedToolPrefs = {
@@ -89,6 +90,7 @@ const DEFAULT_TOOL_PREFS: PersistedToolPrefs = {
   eraserWidth: 30,
   activeShape: "rect",
   shapeFill: false,
+  shapeShowLabels: true,
 };
 
 function loadToolPrefs(): PersistedToolPrefs {
@@ -119,6 +121,10 @@ function loadToolPrefs(): PersistedToolPrefs {
         typeof parsed.shapeFill === "boolean"
           ? parsed.shapeFill
           : DEFAULT_TOOL_PREFS.shapeFill,
+      shapeShowLabels:
+        typeof parsed.shapeShowLabels === "boolean"
+          ? parsed.shapeShowLabels
+          : DEFAULT_TOOL_PREFS.shapeShowLabels,
     };
   } catch {
     return { ...DEFAULT_TOOL_PREFS };
@@ -199,6 +205,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   setEraserWidth: (width: number) => void;
   setActiveShape: (shape: BoardShapeKind) => void;
   setShapeFill: (fill: boolean) => void;
+  setShapeShowLabels: (show: boolean) => void;
   setSurfaceStyle: (style: BoardSurfaceStyle) => void;
   setViewport: (viewport: Partial<ViewportState>) => void;
   resetViewport: () => void;
@@ -221,6 +228,7 @@ function extractPrefs(state: BoardSessionState): PersistedToolPrefs {
     eraserWidth: state.eraserWidth,
     activeShape: state.activeShape,
     shapeFill: state.shapeFill,
+    shapeShowLabels: state.shapeShowLabels,
   };
 }
 
@@ -302,6 +310,13 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
       const next = { ...state, shapeFill };
       persistToolPrefs(extractPrefs(next));
       return { shapeFill };
+    }),
+
+  setShapeShowLabels: (shapeShowLabels) =>
+    set((state) => {
+      const next = { ...state, shapeShowLabels };
+      persistToolPrefs(extractPrefs(next));
+      return { shapeShowLabels };
     }),
 
   setSurfaceStyle: (surfaceStyle) =>

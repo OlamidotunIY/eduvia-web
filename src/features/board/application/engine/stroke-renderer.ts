@@ -4,6 +4,7 @@ import {
   renderCircleAnnotations,
   renderRectangleAnnotations,
   renderRightTriangleAnnotations,
+  renderTriangleAnnotations,
   renderTriangleHeightAnnotations,
   renderVectorSymbol,
 } from "./smart-diagram-renderer";
@@ -339,13 +340,21 @@ export function renderStroke(
       );
     }
   } else if (kind === "triangle") {
+    const verts: [Point2D, Point2D, Point2D] = [
+      { x: cx, y: minY },
+      { x: maxX, y: maxY },
+      { x: minX, y: maxY },
+    ];
     ctx.beginPath();
-    ctx.moveTo(cx, minY);
-    ctx.lineTo(maxX, maxY);
-    ctx.lineTo(minX, maxY);
+    ctx.moveTo(verts[0].x, verts[0].y);
+    ctx.lineTo(verts[1].x, verts[1].y);
+    ctx.lineTo(verts[2].x, verts[2].y);
     ctx.closePath();
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+    if (stroke.diagramMeta?.diagramType === "triangle") {
+      renderTriangleAnnotations(ctx, verts, stroke.diagramMeta, color);
+    }
   } else if (kind === "rightTriangle") {
     const verts: [Point2D, Point2D, Point2D] = [
       { x: minX, y: minY },
@@ -450,6 +459,16 @@ export function renderStroke(
         stroke.diagramMeta,
         color,
         stroke.strokeWidth,
+      );
+    } else if (
+      stroke.points.length === 3 &&
+      stroke.diagramMeta?.diagramType === "triangle"
+    ) {
+      renderTriangleAnnotations(
+        ctx,
+        [stroke.points[0], stroke.points[1], stroke.points[2]],
+        stroke.diagramMeta,
+        color,
       );
     }
   } else if (kind === "axes") {

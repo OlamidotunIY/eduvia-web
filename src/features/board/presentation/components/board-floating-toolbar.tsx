@@ -38,6 +38,7 @@ interface BoardFloatingToolbarProps {
   eraserWidth: number;
   activeShape: BoardShapeKind;
   shapeFill: boolean;
+  shapeShowLabels: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canEdit: boolean;
@@ -49,6 +50,7 @@ interface BoardFloatingToolbarProps {
   onSelectEraserWidth: (width: number) => void;
   onSelectShape: (shape: BoardShapeKind) => void;
   onToggleShapeFill: (fill: boolean) => void;
+  onToggleShapeLabels: (show: boolean) => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -64,6 +66,7 @@ export function BoardFloatingToolbar({
   eraserWidth,
   activeShape,
   shapeFill,
+  shapeShowLabels,
   canUndo,
   canRedo,
   canEdit,
@@ -75,6 +78,7 @@ export function BoardFloatingToolbar({
   onSelectEraserWidth,
   onSelectShape,
   onToggleShapeFill,
+  onToggleShapeLabels,
   onUndo,
   onRedo,
   onClear,
@@ -192,11 +196,13 @@ export function BoardFloatingToolbar({
           <ShapesPopover
             activeShape={activeShape}
             shapeFill={shapeFill}
+            shapeShowLabels={shapeShowLabels}
             onSelectShape={(shape) => {
               onSelectShape(shape);
               setOpenPopover(null);
             }}
             onToggleFill={onToggleShapeFill}
+            onToggleLabels={onToggleShapeLabels}
           />
         </div>
       ) : null}

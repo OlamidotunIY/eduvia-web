@@ -11,6 +11,7 @@ import {
   findTopmostStrokeAt,
   optimizeCompletedStroke,
   pointInPolygon,
+  recognizeSingleStrokeSymbol,
   recognizeSmartShape,
   screenToWorld,
   selectStrokesInLasso,
@@ -39,6 +40,7 @@ interface UseCanvasPointerControllerParams {
   eraserWidth: number;
   activeShape: BoardShapeKind;
   shapeFill: boolean;
+  shapeShowLabels: boolean;
   canEdit: boolean;
   selectedIds: Set<string>;
   selectedLassoRef: React.RefObject<Point2D[] | null>;
@@ -69,6 +71,7 @@ export function useCanvasPointerController({
   eraserWidth,
   activeShape,
   shapeFill,
+  shapeShowLabels,
   canEdit,
   selectedIds,
   selectedLassoRef,
@@ -130,7 +133,25 @@ export function useCanvasPointerController({
         return;
       }
       const recognized = recognizeSmartShape(active.points);
-      if (!recognized) return;
+      if (!recognized) {
+        // Fallback: check Draw-and-Hold single-stroke math/set symbol ('{', '}', 'Σ', 'α', 'β', '∞', '√', '∫', 'Ω', '∠')
+        const symMatch = recognizeSingleStrokeSymbol(active.points);
+        if (!symMatch) return;
+        hasSnappedShapeRef.current = true;
+        activeStrokeRef.current = {
+          ...active,
+          kind: "symbol",
+          symbol: symMatch.symbol,
+          penStyle: undefined,
+          points: [
+            { x: symMatch.bounds.minX, y: symMatch.bounds.minY },
+            { x: symMatch.bounds.maxX, y: symMatch.bounds.maxY },
+          ],
+        };
+        paint();
+        return;
+      }
+
       hasSnappedShapeRef.current = true;
       const diagramMeta =
         recognized.kind === "polygon" &&
@@ -138,23 +159,33 @@ export function useCanvasPointerController({
           ? {
               diagramType: "rightTriangle" as const,
               contextId: active.id,
+              showLabels: shapeShowLabels,
               rightAngleVertexIndex: recognized.rightAngleVertexIndex,
               angleSymbols: ["θ", "φ"] as [string, string],
               variables: {},
             }
-          : recognized.kind === "ellipse" && recognized.isCircle
+          : recognized.kind === "polygon" && recognized.points.length === 3
             ? {
-                diagramType: "circle" as const,
+                diagramType: "triangle" as const,
                 contextId: active.id,
+                showLabels: shapeShowLabels,
                 variables: {},
               }
-            : recognized.kind === "rect"
+            : recognized.kind === "ellipse" && recognized.isCircle
               ? {
-                  diagramType: "rectangle" as const,
+                  diagramType: "circle" as const,
                   contextId: active.id,
+                  showLabels: shapeShowLabels,
                   variables: {},
                 }
-              : undefined;
+              : recognized.kind === "rect"
+                ? {
+                    diagramType: "rectangle" as const,
+                    contextId: active.id,
+                    showLabels: shapeShowLabels,
+                    variables: {},
+                  }
+                : undefined;
 
       activeStrokeRef.current = {
         ...active,
@@ -260,6 +291,7 @@ export function useCanvasPointerController({
           ? {
               diagramType: "rightTriangle" as const,
               contextId: newId,
+              showLabels: shapeShowLabels,
               rightAngleVertexIndex: 1,
               angleSymbols: ["θ", "φ"] as [string, string],
               variables: {},
@@ -268,21 +300,31 @@ export function useCanvasPointerController({
             ? {
                 diagramType: "triangleHeight" as const,
                 contextId: newId,
+                showLabels: shapeShowLabels,
                 variables: {},
               }
-            : kind === "rect"
+            : kind === "triangle"
               ? {
-                  diagramType: "rectangle" as const,
+                  diagramType: "triangle" as const,
                   contextId: newId,
+                  showLabels: shapeShowLabels,
                   variables: {},
                 }
-              : kind === "ellipse"
+              : kind === "rect"
                 ? {
-                    diagramType: "circle" as const,
+                    diagramType: "rectangle" as const,
                     contextId: newId,
+                    showLabels: shapeShowLabels,
                     variables: {},
                   }
-                : undefined;
+                : kind === "ellipse"
+                  ? {
+                      diagramType: "circle" as const,
+                      contextId: newId,
+                      showLabels: shapeShowLabels,
+                      variables: {},
+                    }
+                  : undefined;
 
       activeStrokeRef.current = {
         id: newId,

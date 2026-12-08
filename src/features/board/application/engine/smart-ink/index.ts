@@ -10,6 +10,8 @@ export {
 export { alignSmartLists } from "./list-aligner";
 export {
   recognizeHandwrittenSymbol,
+  recognizeSingleStrokeSymbol,
   tryAutoRecognizeAsterisk,
+  tryAutoRecognizeMultiStrokeSymbol,
   type RecognizedSymbolCandidate,
 } from "./symbol-recognizer";

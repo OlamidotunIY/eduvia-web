@@ -136,45 +136,65 @@ const SHAPE_OPTIONS: ShapeOption[] = [
 interface ShapesPopoverProps {
   activeShape: BoardShapeKind;
   shapeFill: boolean;
+  shapeShowLabels: boolean;
   onSelectShape: (shape: BoardShapeKind) => void;
   onToggleFill: (fill: boolean) => void;
+  onToggleLabels: (show: boolean) => void;
 }
 
 export function ShapesPopover({
   activeShape,
   shapeFill,
+  shapeShowLabels,
   onSelectShape,
   onToggleFill,
+  onToggleLabels,
 }: ShapesPopoverProps) {
   return (
-    <div className="w-[276px] space-y-3 rounded-2xl border border-border/80 bg-popover/98 p-3.5 text-popover-foreground shadow-xl backdrop-blur-md">
-      <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+    <div className="w-[292px] space-y-3 rounded-2xl border border-border/80 bg-popover/98 p-3.5 text-popover-foreground shadow-xl backdrop-blur-md">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
         <span>Shapes</span>
-        <div className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-[10px]">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onToggleFill(false)}
+            onClick={() => onToggleLabels(!shapeShowLabels)}
+            title="Show or hide variable labels (a, b, c, l, w, r, θ, φ) on newly drawn shapes"
             className={cn(
-              "rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer",
-              !shapeFill
-                ? "bg-primary/15 text-primary"
-                : "text-muted-foreground hover:text-foreground",
+              "rounded-lg border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer",
+              shapeShowLabels
+                ? "border-primary/60 bg-primary/15 text-primary"
+                : "border-border/70 bg-background/60 text-muted-foreground hover:text-foreground",
             )}
           >
-            Outline
+            Labels {shapeShowLabels ? "On" : "Off"}
           </button>
-          <button
-            type="button"
-            onClick={() => onToggleFill(true)}
-            className={cn(
-              "rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer",
-              shapeFill
-                ? "bg-primary/15 text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            Soft Fill
-          </button>
+
+          <div className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => onToggleFill(false)}
+              className={cn(
+                "rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer",
+                !shapeFill
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Outline
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleFill(true)}
+              className={cn(
+                "rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer",
+                shapeFill
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Fill
+            </button>
+          </div>
         </div>
       </div>
 

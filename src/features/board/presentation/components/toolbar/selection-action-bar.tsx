@@ -31,6 +31,7 @@ interface SelectionActionBarProps {
   onBeautify: () => void;
   onSnapSymbol: (symbol: string) => void;
   onUpdateDiagramVariables: (variables: Record<string, string>) => void;
+  onToggleDiagramLabels: (show: boolean) => void;
   onDelete: () => void;
 }
 
@@ -40,6 +41,7 @@ function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
     return [a1, a2, "a", "b", "c"];
   }
   if (meta.diagramType === "triangleHeight") return ["b", "h"];
+  if (meta.diagramType === "triangle") return ["a", "b", "c"];
   if (meta.diagramType === "rectangle") return ["l", "w"];
   if (meta.diagramType === "circle") return ["r"];
   return [];
@@ -61,6 +63,7 @@ export function SelectionActionBar({
   onBeautify,
   onSnapSymbol,
   onUpdateDiagramVariables,
+  onToggleDiagramLabels,
   onDelete,
 }: SelectionActionBarProps) {
   const [openSubPanel, setOpenSubPanel] = useState<"symbol" | "vars" | null>(
@@ -235,6 +238,17 @@ export function SelectionActionBar({
       {/* Scoped Per-Diagram Variable Editor */}
       {openSubPanel === "vars" && selectedDiagramMeta && diagramFields.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-popover/98 px-2.5 py-2 shadow-lg backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() =>
+              onToggleDiagramLabels(selectedDiagramMeta.showLabels === false)
+            }
+            className="rounded-md border border-border/80 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-secondary cursor-pointer"
+          >
+            {selectedDiagramMeta.showLabels === false
+              ? "Show Labels"
+              : "Hide Labels"}
+          </button>
           {diagramFields.map((field) => (
             <label
               key={field}

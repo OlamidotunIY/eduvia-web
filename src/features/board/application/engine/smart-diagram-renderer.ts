@@ -42,6 +42,7 @@ export function renderRightTriangleAnnotations(
   color: string,
   strokeWidth: number,
 ): void {
+  if (meta.showLabels === false) return;
   const rIdx = meta.rightAngleVertexIndex ?? 1;
   const R = vertices[rIdx];
   const A = vertices[(rIdx + 1) % 3];
@@ -158,6 +159,7 @@ export function renderTriangleHeightAnnotations(
   color: string,
   strokeWidth: number,
 ): void {
+  if (meta?.showLabels === false) return;
   const w = maxX - minX;
   const h = maxY - minY;
   if (w < 30 || h < 24) return;
@@ -190,6 +192,36 @@ export function renderTriangleHeightAnnotations(
   ctx.restore();
 }
 
+export function renderTriangleAnnotations(
+  ctx: CanvasRenderingContext2D,
+  vertices: [Point2D, Point2D, Point2D],
+  meta: BoardDiagramMeta,
+  color: string,
+): void {
+  if (meta.showLabels === false) return;
+  const vars = meta.variables ?? {};
+  const centroid = {
+    x: (vertices[0].x + vertices[1].x + vertices[2].x) / 3,
+    y: (vertices[0].y + vertices[1].y + vertices[2].y) / 3,
+  };
+  const labels = ["a", "b", "c"];
+  for (let i = 0; i < 3; i++) {
+    const p = vertices[i];
+    const q = vertices[(i + 1) % 3];
+    const u = unitVec(p, q);
+    if (u.len < 32) continue;
+    const mx = (p.x + q.x) / 2;
+    const my = (p.y + q.y) / 2;
+    let nx = -u.y;
+    let ny = u.x;
+    if (nx * (mx - centroid.x) + ny * (my - centroid.y) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    drawLabel(ctx, formatVarLabel(labels[i], vars), mx + nx * 15, my + ny * 15, color, 13);
+  }
+}
+
 export function renderRectangleAnnotations(
   ctx: CanvasRenderingContext2D,
   minX: number,
@@ -199,9 +231,11 @@ export function renderRectangleAnnotations(
   meta: BoardDiagramMeta,
   color: string,
 ): void {
+  if (meta.showLabels === false) return;
+  const w = maxX - minX;
+  const h = maxY - minY;
+  if (w < 24 || h < 24) return;
   const vars = meta.variables ?? {};
-  const hasAny = Boolean(vars.l || vars.w);
-  if (!hasAny) return;
   drawLabel(ctx, formatVarLabel("l", vars), (minX + maxX) / 2, maxY + 15, color, 13);
   drawLabel(ctx, formatVarLabel("w", vars), maxX + 18, (minY + maxY) / 2, color, 13);
 }
@@ -215,7 +249,7 @@ export function renderCircleAnnotations(
   color: string,
   strokeWidth: number,
 ): void {
-  if (r < 18) return;
+  if (meta.showLabels === false || r < 18) return;
   const vars = meta.variables ?? {};
   ctx.save();
   ctx.strokeStyle = color;

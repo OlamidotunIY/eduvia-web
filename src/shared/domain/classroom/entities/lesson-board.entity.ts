@@ -173,6 +173,7 @@ export type BoardStrokeKind =
 export type SmartDiagramType =
   | "rightTriangle"
   | "triangleHeight"
+  | "triangle"
   | "rectangle"
   | "circle";
 
@@ -180,6 +181,8 @@ export interface BoardDiagramMeta {
   diagramType: SmartDiagramType;
   /** Question or diagram context ID isolating variables per problem */
   contextId: string;
+  /** Toggle whether side/angle/radius variable labels are rendered on the shape */
+  showLabels?: boolean;
   /** Vertex index (0..2) carrying the 90-degree angle on a right triangle */
   rightAngleVertexIndex?: number;
   /** Variable labels -> values scoped strictly to this diagram (e.g. { "θ": "32°", "a": "5" }) */
