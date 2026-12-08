@@ -465,6 +465,11 @@ export function useCanvasPointerController({
     const active = activeStrokeRef.current;
     if (!active) return;
 
+    // Once Draw-and-Hold has snapped to a corrected shape, freeze it completely so lifting the pen never distorts it
+    if (hasSnappedShapeRef.current) {
+      return;
+    }
+
     if (active.kind === "freehand") {
       const filter = liveFilterRef.current;
       const now = performance.now();

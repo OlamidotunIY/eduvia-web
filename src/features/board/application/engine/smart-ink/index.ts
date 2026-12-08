@@ -2,3 +2,8 @@ export { OneEuroFilter1D, OneEuroFilter2D, type LiveInkSample } from "./one-euro
 export { optimizeCompletedStroke, simplifyRdp, type SmartPoint } from "./curve-optimizer";
 export { recognizeSmartShape, type RecognizedSmartShape } from "./shape-recognizer";
 export { beautifyHandwritingStrokes } from "./handwriting-beautifier";
+export {
+  evaluateInkGesture,
+  type InkGestureResult,
+  type PendingStrikeState,
+} from "./gesture-recognizer";

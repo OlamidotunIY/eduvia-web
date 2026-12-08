@@ -6,10 +6,12 @@ import {
   beautifyHandwritingStrokes,
   computeAllBounds,
   computeFitViewport,
+  evaluateInkGesture,
   renderBoardFrame,
   translateStroke,
   worldToScreen,
   zoomAtPoint,
+  type PendingStrikeState,
   type Point2D,
 } from "../../../application/engine";
 import {
@@ -109,9 +111,10 @@ export function BoardCanvasStage({
     selectedLassoRef.current = selectedLasso;
   }, [selectedLasso]);
 
-  // Always-ON Layer 3 Smart Ink: silently align recent handwriting burst after a natural pause
+  // Always-ON Layer 3 Smart Ink: silently align recent handwriting burst + evaluate strike/underline gestures
   const recentBurstIdsRef = useRef<Set<string>>(new Set());
   const autoBeautifyTimerRef = useRef<number | null>(null);
+  const pendingStrikeRef = useRef<PendingStrikeState | null>(null);
 
   useEffect(() => {
     return () => {
@@ -123,6 +126,45 @@ export function BoardCanvasStage({
 
   const handleSmartStrokeCommitted = useCallback(
     (stroke: BoardCanvasStroke) => {
+      if ((stroke.kind ?? "freehand") === "freehand") {
+        const now = Date.now();
+        const gesture = evaluateInkGesture(
+          stroke,
+          strokesRef.current,
+          pendingStrikeRef.current,
+          now,
+        );
+
+        if (gesture.type === "delete") {
+          pendingStrikeRef.current = null;
+          recentBurstIdsRef.current.clear();
+          const next = strokesRef.current.filter(
+            (s) => !gesture.removeIds.has(s.id),
+          );
+          onStrokesReplaced(next);
+          return;
+        }
+
+        if (gesture.type === "underline") {
+          pendingStrikeRef.current = null;
+          onStrokeCommitted(gesture.stroke);
+          return;
+        }
+
+        if (gesture.type === "pending_strike") {
+          pendingStrikeRef.current = gesture.pending;
+          onStrokeCommitted(stroke);
+          return;
+        }
+
+        if (
+          pendingStrikeRef.current &&
+          now - pendingStrikeRef.current.timestampMs > 1800
+        ) {
+          pendingStrikeRef.current = null;
+        }
+      }
+
       onStrokeCommitted(stroke);
       if ((stroke.kind ?? "freehand") !== "freehand") return;
 
