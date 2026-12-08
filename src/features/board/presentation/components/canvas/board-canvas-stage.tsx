@@ -314,7 +314,7 @@ export function BoardCanvasStage({
         onCancel={() => setTextDraft(null)}
       />
 
-      <div className="pointer-events-none absolute bottom-4 inset-x-0 z-10 flex justify-center px-4">
+      <div className="pointer-events-none absolute bottom-4 inset-x-4 z-10 flex items-center justify-between gap-4">
         <div className="pointer-events-auto">
           <BoardFloatingToolbar
             activeTool={effectiveTool}
@@ -331,35 +331,35 @@ export function BoardCanvasStage({
             onClear={onClearCanvas}
           />
         </div>
-      </div>
 
-      <div className="absolute bottom-4 right-4 z-10">
-        <BoardViewportControls
-          zoom={viewport.zoom}
-          surfaceStyle={surfaceStyle}
-          canChangeSurface={canEdit}
-          onZoomIn={() =>
-            setViewport(
-              zoomAtPoint(
-                viewport,
-                { x: size.width / 2, y: size.height / 2 },
-                viewport.zoom * 1.2,
-              ),
-            )
-          }
-          onZoomOut={() =>
-            setViewport(
-              zoomAtPoint(
-                viewport,
-                { x: size.width / 2, y: size.height / 2 },
-                viewport.zoom / 1.2,
-              ),
-            )
-          }
-          onResetZoom={resetViewport}
-          onFitToContent={handleFitToContent}
-          onSurfaceStyleChange={onSurfaceStyleChange}
-        />
+        <div className="pointer-events-auto">
+          <BoardViewportControls
+            zoom={viewport.zoom}
+            surfaceStyle={surfaceStyle}
+            canChangeSurface={canEdit}
+            onZoomIn={() =>
+              setViewport(
+                zoomAtPoint(
+                  viewport,
+                  { x: size.width / 2, y: size.height / 2 },
+                  viewport.zoom * 1.2,
+                ),
+              )
+            }
+            onZoomOut={() =>
+              setViewport(
+                zoomAtPoint(
+                  viewport,
+                  { x: size.width / 2, y: size.height / 2 },
+                  viewport.zoom / 1.2,
+                ),
+              )
+            }
+            onResetZoom={resetViewport}
+            onFitToContent={handleFitToContent}
+            onSurfaceStyleChange={onSurfaceStyleChange}
+          />
+        </div>
       </div>
     </div>
   );

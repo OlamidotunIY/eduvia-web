@@ -41,7 +41,7 @@ export function BoardViewportControls({
             if (val) onSurfaceStyleChange(val as BoardSurfaceStyle);
           }}
         >
-          <SelectTrigger className="h-7 w-24 border-0 bg-transparent text-xs shadow-none">
+          <SelectTrigger className="h-7 min-w-28 w-auto border-0 bg-transparent text-xs shadow-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

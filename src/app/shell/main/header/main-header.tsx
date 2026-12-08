@@ -24,7 +24,7 @@ export function MainHeader() {
   const toggleAiDrawer = aiDrawerStore((state) => state.toggle);
 
   return (
-    <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-background/95 backdrop-blur-xs pr-4 md:pr-6 pl-0">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-background/95 backdrop-blur-xs pr-4 md:pr-6 pl-0">
       <div className="flex h-full items-center min-w-0">
         <div className="flex h-full items-center px-3.5 shrink-0">
           <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
