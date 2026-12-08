@@ -526,8 +526,19 @@ export function useCommandCenterSession() {
                     decisionStatus: "pending",
                   },
                 ];
+                currentToolSteps = currentToolSteps.map((step) =>
+                  step.status === "running"
+                    ? {
+                        ...step,
+                        status: "succeeded",
+                        summary: `Completed ${step.toolName.replace(/_/g, " ")}.`,
+                      }
+                    : step,
+                );
                 updateAssistantMessage({
                   interrupts: currentInterrupts,
+                  activeTools: [],
+                  toolSteps: currentToolSteps,
                   statusLabel: undefined,
                 });
               }
@@ -686,9 +697,20 @@ export function useCommandCenterSession() {
 
               const usage = parseTurnUsage(evt.data.usage);
 
+              currentToolSteps = currentToolSteps.map((step) =>
+                step.status === "running"
+                  ? {
+                      ...step,
+                      status: "succeeded",
+                      summary: `Completed ${step.toolName.replace(/_/g, " ")}.`,
+                    }
+                  : step,
+              );
+
               updateAssistantMessage({
                 statusLabel: undefined,
                 activeTools: [],
+                toolSteps: currentToolSteps,
                 isStreaming: false,
                 ...(citations.length > 0 ? { citations } : {}),
                 ...(usage ? { usage } : {}),
@@ -699,16 +721,24 @@ export function useCommandCenterSession() {
                   ? evt.data.message
                   : "Failed to send";
               setNoticeBanner(msg);
+              currentToolSteps = currentToolSteps.map((step) =>
+                step.status === "running"
+                  ? { ...step, status: "failed", summary: msg }
+                  : step,
+              );
               setThreads((prev) =>
                 prev.map((t) =>
                   t.id === targetThreadId
                     ? t.withPatch({
+                        isRunning: false,
                         messages: t.messages.map((m) =>
                           m.id === activeUserMsgId
                             ? m.withPatch({ sendError: "Failed to send" })
                             : m.id === assistantMsgId
                               ? m.withPatch({
                                   statusLabel: undefined,
+                                  activeTools: [],
+                                  toolSteps: currentToolSteps,
                                   isStreaming: false,
                                 })
                               : m,

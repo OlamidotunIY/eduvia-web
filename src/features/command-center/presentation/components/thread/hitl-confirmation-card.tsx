@@ -12,8 +12,13 @@ interface HitlConfirmationCardProps {
 const FRIENDLY_FIELD_LABELS: Record<string, string> = {
   name: "Name",
   title: "Title",
+  subjectCode: "Subject Code",
   subjectName: "Subject",
   subjectId: "Subject",
+  recurrenceStartTime: "Start Time",
+  recurrenceTimezone: "Timezone",
+  recurrenceEffectiveFrom: "Start Date",
+  recurrenceEffectiveUntil: "End Date",
   classroomType: "Classroom Type",
   lessonDurationMins: "Lesson Duration",
   maxStudents: "Max Students",
