@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, PaperclipIcon, PencilIcon } from "lucide-react";
 import { Markdown } from "@/shared/composites/ai";
 import {
   ChatAiResponseFooter,
@@ -8,6 +8,7 @@ import {
   MessageAction,
 } from "@/shared/composites/chat";
 import type { AiMessage } from "@/shared/domain";
+import { Badge } from "@/shared/ui/badge";
 import { Bubble, BubbleContent } from "@/shared/ui/bubble";
 import {
   Message as ShadcnMessage,
@@ -15,6 +16,7 @@ import {
   MessageFooter,
 } from "@/shared/ui/message";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { CONTEXT_CATEGORY_META } from "../composer/composer-context-meta";
 import { AssistantToolTrace } from "./assistant-tool-trace";
 import { HitlConfirmationCard } from "./hitl-confirmation-card";
 import { MessageSources } from "./message-sources";
@@ -57,9 +59,41 @@ export function MessageTurn({
   }, [copiedUser]);
 
   if (message.isUser()) {
+    const hasContextsOrFiles =
+      message.contexts.length > 0 || message.attachments.length > 0;
     return (
       <ShadcnMessage align="end" className="animate-in fade-in-50 duration-200">
         <MessageContent className="gap-2">
+          {hasContextsOrFiles && (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {message.contexts.map((ctx) => {
+                const meta = CONTEXT_CATEGORY_META[ctx.category];
+                const Icon = meta?.icon;
+                return (
+                  <Badge
+                    key={`${ctx.category}-${ctx.id}`}
+                    variant="secondary"
+                    className="gap-1.5 rounded-lg border border-border/60 bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-foreground/90"
+                  >
+                    {Icon && (
+                      <Icon className="size-3 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="max-w-44 truncate">{ctx.label}</span>
+                  </Badge>
+                );
+              })}
+              {message.attachments.map((file, idx) => (
+                <Badge
+                  key={`${file.name}-${idx}`}
+                  variant="secondary"
+                  className="gap-1.5 rounded-lg border border-border/60 bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-foreground/90"
+                >
+                  <PaperclipIcon className="size-3 shrink-0 text-muted-foreground" />
+                  <span className="max-w-44 truncate">{file.name}</span>
+                </Badge>
+              ))}
+            </div>
+          )}
           <Bubble align="end" variant="muted">
             <BubbleContent>{message.content}</BubbleContent>
           </Bubble>

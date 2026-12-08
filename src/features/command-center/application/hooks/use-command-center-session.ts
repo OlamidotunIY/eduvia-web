@@ -336,6 +336,10 @@ export function useCommandCenterSession() {
       const turnContexts = options?.contexts ?? selectedContexts;
       const turnAttachments = options?.attachments ?? [];
 
+      if (!options?.contexts && selectedContexts.length > 0) {
+        setSelectedContexts([]);
+      }
+
       setIsSending(true);
       setNoticeBanner(null);
       abortControllerRef.current?.abort();
