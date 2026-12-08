@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
+  beautifyHandwritingStrokes,
   computeAllBounds,
   computeFitViewport,
   renderBoardFrame,
@@ -98,6 +99,46 @@ export function BoardCanvasStage({
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
+
+  // Always-ON Layer 3 Smart Ink: silently align recent handwriting burst after a natural pause
+  const recentBurstIdsRef = useRef<Set<string>>(new Set());
+  const autoBeautifyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (autoBeautifyTimerRef.current !== null) {
+        window.clearTimeout(autoBeautifyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSmartStrokeCommitted = useCallback(
+    (stroke: BoardCanvasStroke) => {
+      onStrokeCommitted(stroke);
+      if ((stroke.kind ?? "freehand") !== "freehand") return;
+
+      recentBurstIdsRef.current.add(stroke.id);
+      if (autoBeautifyTimerRef.current !== null) {
+        window.clearTimeout(autoBeautifyTimerRef.current);
+      }
+      autoBeautifyTimerRef.current = window.setTimeout(() => {
+        const burst = new Set(recentBurstIdsRef.current);
+        recentBurstIdsRef.current.clear();
+        if (burst.size < 3) return;
+        const aligned = beautifyHandwritingStrokes(
+          strokesRef.current,
+          burst,
+          surfaceStyle,
+          0.55,
+        );
+        if (aligned !== strokesRef.current) {
+          strokesRef.current = aligned;
+          onStrokesReplaced(aligned);
+        }
+      }, 1250);
+    },
+    [onStrokeCommitted, onStrokesReplaced, surfaceStyle],
+  );
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
@@ -238,6 +279,20 @@ export function BoardCanvasStage({
     setSelectedLasso(shiftedLasso);
   }, [canEdit, onStrokesReplaced, setActiveTool, viewport.zoom]);
 
+  const handleBeautifySelection = useCallback(() => {
+    if (!canEdit || selectedIds.size === 0) return;
+    const aligned = beautifyHandwritingStrokes(
+      strokesRef.current,
+      selectedIds,
+      surfaceStyle,
+      0.8,
+    );
+    if (aligned !== strokesRef.current) {
+      strokesRef.current = aligned;
+      onStrokesReplaced(aligned);
+    }
+  }, [canEdit, onStrokesReplaced, selectedIds, surfaceStyle]);
+
   const handleDeleteSelection = useCallback(() => {
     if (!canEdit || selectedIds.size === 0) return;
     const nextStrokes = strokesRef.current.filter(
@@ -276,7 +331,7 @@ export function BoardCanvasStage({
     setSelectedLasso,
     setViewport,
     onStartTextDraft: (world) => setTextDraft({ world, value: "" }),
-    onStrokeCommitted,
+    onStrokeCommitted: handleSmartStrokeCommitted,
     onStrokesReplaced,
     onStylusBlockedDetected: handleStylusBlockedDetected,
     onStylusWriteSucceeded: handleStylusWriteSucceeded,
@@ -451,6 +506,7 @@ export function BoardCanvasStage({
           onDuplicate={handleDuplicateSelection}
           onCopy={handleCopySelection}
           onCut={handleCutSelection}
+          onBeautify={handleBeautifySelection}
           onDelete={handleDeleteSelection}
         />
       ) : null}

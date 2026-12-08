@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type {
   BoardCanvasStroke,
   BoardEraserMode,
@@ -6,9 +6,12 @@ import type {
 } from "@/shared/domain";
 import {
   BOARD_INK_PALETTE,
+  OneEuroFilter2D,
   eraseStrokesPartially,
   findTopmostStrokeAt,
+  optimizeCompletedStroke,
   pointInPolygon,
+  recognizeSmartShape,
   screenToWorld,
   selectStrokesInLasso,
   translateStroke,
@@ -98,6 +101,47 @@ export function useCanvasPointerController({
   const penPressedOnceRef = useRef(false);
   const penTipTriggeredRef = useRef(false);
 
+  // Always-ON Smart Ink: Layer 1 (1€ Filter) + Layer 2 (Draw & Hold Shape Snap)
+  const liveFilterRef = useRef<OneEuroFilter2D | null>(null);
+  const holdSnapTimerRef = useRef<number | null>(null);
+  const holdAnchorScreenRef = useRef<Point2D | null>(null);
+  const hasSnappedShapeRef = useRef(false);
+
+  const clearHoldSnapTimer = () => {
+    if (holdSnapTimerRef.current !== null) {
+      window.clearTimeout(holdSnapTimerRef.current);
+      holdSnapTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (holdSnapTimerRef.current !== null) {
+        window.clearTimeout(holdSnapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleHoldSnapCheck = () => {
+    clearHoldSnapTimer();
+    holdSnapTimerRef.current = window.setTimeout(() => {
+      const active = activeStrokeRef.current;
+      if (!active || active.kind !== "freehand" || hasSnappedShapeRef.current) {
+        return;
+      }
+      const recognized = recognizeSmartShape(active.points);
+      if (!recognized) return;
+      hasSnappedShapeRef.current = true;
+      activeStrokeRef.current = {
+        ...active,
+        kind: recognized.kind,
+        points: recognized.points,
+        penStyle: undefined,
+      };
+      paint();
+    }, 380);
+  };
+
   const isNotebook = surfaceStyle === "notebook";
   const isCustomCursorTool =
     effectiveTool === "pen" ||
@@ -154,23 +198,48 @@ export function useCanvasPointerController({
     );
     const isShape = effectiveTool === "shape";
     const kind = isShape ? activeShape : "freehand";
+    hasSnappedShapeRef.current = false;
+    clearHoldSnapTimer();
+    holdAnchorScreenRef.current = null;
 
-    const firstPt: PressurePoint =
-      pressure !== undefined && !isShape
-        ? { x: worldPt.x, y: worldPt.y, pressure }
-        : { x: worldPt.x, y: worldPt.y };
-
-    activeStrokeRef.current = {
-      id: crypto.randomUUID(),
-      points: [firstPt],
-      colorIndex,
-      color: inkColor,
-      strokeWidth,
-      isHighlighter: false,
-      kind,
-      penStyle: isShape ? undefined : penVariant,
-      fill: isShape ? shapeFill : undefined,
-    };
+    if (!isShape) {
+      // Pen-variant tuned 1€ Filter (always ON)
+      const filter =
+        penVariant === "fountain"
+          ? new OneEuroFilter2D(1.3, 0.016, 1.0)
+          : penVariant === "pencil"
+            ? new OneEuroFilter2D(2.0, 0.022, 1.0)
+            : new OneEuroFilter2D(1.5, 0.018, 1.0);
+      liveFilterRef.current = filter;
+      const filtered = filter.filter(
+        pressure !== undefined
+          ? { x: worldPt.x, y: worldPt.y, pressure }
+          : { x: worldPt.x, y: worldPt.y },
+        performance.now(),
+      );
+      activeStrokeRef.current = {
+        id: crypto.randomUUID(),
+        points: [filtered],
+        colorIndex,
+        color: inkColor,
+        strokeWidth,
+        isHighlighter: false,
+        kind,
+        penStyle: penVariant,
+      };
+    } else {
+      liveFilterRef.current = null;
+      activeStrokeRef.current = {
+        id: crypto.randomUUID(),
+        points: [{ x: worldPt.x, y: worldPt.y }],
+        colorIndex,
+        color: inkColor,
+        strokeWidth,
+        isHighlighter: false,
+        kind,
+        fill: shapeFill,
+      };
+    }
     paint();
   };
 
@@ -397,25 +466,41 @@ export function useCanvasPointerController({
     if (!active) return;
 
     if (active.kind === "freehand") {
+      const filter = liveFilterRef.current;
+      const now = performance.now();
       const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
       let addedFromCoalesced = false;
-      for (const ce of coalesced) {
+      for (let i = 0; i < coalesced.length; i++) {
+        const ce = coalesced[i];
         if (ce.clientX === 0 && ce.clientY === 0) continue;
         const pt = screenToWorld(
           getLocalScreenPoint(ce.clientX, ce.clientY),
           viewport,
         );
-        const pPt: PressurePoint = isPen
+        const rawSample: PressurePoint = isPen
           ? { x: pt.x, y: pt.y, pressure: ce.pressure || e.pressure || 0.5 }
           : { x: pt.x, y: pt.y };
-        active.points.push(pPt);
+        const ts = ce.timeStamp > 0 ? ce.timeStamp : now + i * 0.5;
+        const filtered = filter ? filter.filter(rawSample, ts) : rawSample;
+        active.points.push(filtered);
         addedFromCoalesced = true;
       }
       if (!addedFromCoalesced) {
-        const pPt: PressurePoint = isPen
+        const rawSample: PressurePoint = isPen
           ? { x: worldPt.x, y: worldPt.y, pressure: e.pressure || 0.5 }
           : { x: worldPt.x, y: worldPt.y };
-        active.points.push(pPt);
+        const filtered = filter ? filter.filter(rawSample, now) : rawSample;
+        active.points.push(filtered);
+      }
+
+      // Draw-and-Hold Smart Shape detection: reset 380ms stillness timer whenever nib moves > 5px
+      const anchor = holdAnchorScreenRef.current;
+      if (
+        !anchor ||
+        Math.hypot(screenPt.x - anchor.x, screenPt.y - anchor.y) > 5
+      ) {
+        holdAnchorScreenRef.current = screenPt;
+        scheduleHoldSnapCheck();
       }
     } else {
       active.points = [active.points[0], { x: worldPt.x, y: worldPt.y }];
@@ -464,10 +549,19 @@ export function useCanvasPointerController({
       return;
     }
 
+    clearHoldSnapTimer();
+    holdAnchorScreenRef.current = null;
+    hasSnappedShapeRef.current = false;
+    liveFilterRef.current = null;
+
     const active = activeStrokeRef.current;
     if (active) {
       activeStrokeRef.current = null;
-      onStrokeCommitted(active);
+      const finalized =
+        (active.kind ?? "freehand") === "freehand"
+          ? optimizeCompletedStroke(active)
+          : active;
+      onStrokeCommitted(finalized);
       paint();
     }
   };

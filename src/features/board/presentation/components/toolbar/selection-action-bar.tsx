@@ -1,4 +1,4 @@
-import { Copy, CopyPlus, Scissors, Trash2 } from "lucide-react";
+import { Copy, CopyPlus, Scissors, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 
 export interface ScreenSelectionBounds {
@@ -15,6 +15,7 @@ interface SelectionActionBarProps {
   onDuplicate: () => void;
   onCopy: () => void;
   onCut: () => void;
+  onBeautify: () => void;
   onDelete: () => void;
 }
 
@@ -29,6 +30,7 @@ export function SelectionActionBar({
   onDuplicate,
   onCopy,
   onCut,
+  onBeautify,
   onDelete,
 }: SelectionActionBarProps) {
   const centerX = (bounds.minX + bounds.maxX) / 2;
@@ -83,6 +85,20 @@ export function SelectionActionBar({
             >
               <Scissors className="size-3.5" />
               <span>Cut</span>
+            </Button>
+
+            <div className="mx-0.5 h-4 w-px bg-border/70" />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onBeautify}
+              title="Beautify & align selected handwriting"
+              className="h-7 gap-1.5 rounded-lg px-2 text-xs font-medium text-primary hover:text-primary"
+            >
+              <Sparkles className="size-3.5" />
+              <span>Beautify</span>
             </Button>
 
             <div className="mx-0.5 h-4 w-px bg-border/70" />
