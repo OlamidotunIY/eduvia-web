@@ -49,10 +49,10 @@ export function CommandCenterPage() {
 
   const { noticeBanner, setNoticeBanner, revertedDraft } = session;
 
-  useEffect(() => {
-    if (!revertedDraft) return;
-    setPrefillPrompt(revertedDraft);
-  }, [revertedDraft]);
+  const activePrefillPrompt =
+    revertedDraft && (!prefillPrompt || revertedDraft.id >= prefillPrompt.id)
+      ? revertedDraft
+      : prefillPrompt;
 
   useEffect(() => {
     if (!noticeBanner) return;
@@ -133,7 +133,7 @@ export function CommandCenterPage() {
           selectedContexts={session.selectedContexts}
           contextUsage={session.contextUsage}
           isGenerating={session.isSending}
-          prefillPrompt={prefillPrompt}
+          prefillPrompt={activePrefillPrompt}
           onEffortChange={session.setEffort}
           onToggleContext={session.handleToggleContext}
           onSend={(text, attachments) =>
