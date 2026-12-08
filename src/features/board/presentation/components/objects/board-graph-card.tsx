@@ -1,5 +1,7 @@
 import {
   Grid3X3,
+  Pin,
+  PinOff,
   Plus,
   RotateCcw,
   X,
@@ -81,15 +83,39 @@ interface BoardGraphCardProps {
   graph: GraphObject;
   width: number;
   height: number;
+  canEdit?: boolean;
+  onUpdateGraph?: (patch: Partial<GraphObject>) => void;
 }
 
-export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
+export function BoardGraphCard({
+  graph,
+  width,
+  height,
+  canEdit = true,
+  onUpdateGraph,
+}: BoardGraphCardProps) {
   const baseVp = graph.viewport ?? { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
   const [vp, setVp] = useState(baseVp);
-  const [showGrid, setShowGrid] = useState(graph.showGrid !== false);
-  const [equations, setEquations] = useState<string[]>(
+  const [localShowGrid, setLocalShowGrid] = useState(graph.showGrid !== false);
+  const [localEquations, setLocalEquations] = useState<string[]>(
     graph.equations.length > 0 ? graph.equations : ["x"],
   );
+  const equations = onUpdateGraph
+    ? graph.equations.length > 0
+      ? graph.equations
+      : ["x"]
+    : localEquations;
+  const showGrid = onUpdateGraph ? graph.showGrid !== false : localShowGrid;
+  const isPinned = Boolean(graph.pinned);
+
+  const updateEquations = (updater: (prev: string[]) => string[]) => {
+    const next = updater(equations);
+    if (onUpdateGraph) {
+      onUpdateGraph({ equations: next });
+    } else {
+      setLocalEquations(next);
+    }
+  };
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [addingEq, setAddingEq] = useState(false);
@@ -276,12 +302,14 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
     setVp((curr) => {
       const cx = centerMathX ?? (curr.xMin + curr.xMax) / 2;
       const cy = centerMathY ?? (curr.yMin + curr.yMax) / 2;
-      return {
+      const next = {
         xMin: cx - (cx - curr.xMin) * factor,
         xMax: cx + (curr.xMax - cx) * factor,
         yMin: cy - (cy - curr.yMin) * factor,
         yMax: cy + (curr.yMax - cy) * factor,
       };
+      onUpdateGraph?.({ viewport: next });
+      return next;
     });
   };
 
@@ -367,6 +395,9 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    if (panDragRef.current) {
+      onUpdateGraph?.({ viewport: vp });
+    }
     panDragRef.current = null;
   };
 
@@ -374,7 +405,7 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
     if (editingIdx === null) return;
     const trimmed = editDraft.trim();
     if (trimmed) {
-      setEquations((prev) =>
+      updateEquations((prev) =>
         prev.map((eq, i) => (i === editingIdx ? trimmed : eq)),
       );
     }
@@ -384,7 +415,7 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
   const commitAddEquation = () => {
     const trimmed = newEqDraft.trim();
     if (trimmed) {
-      setEquations((prev) => [...prev, trimmed]);
+      updateEquations((prev) => [...prev, trimmed]);
     }
     setNewEqDraft("");
     setAddingEq(false);
@@ -450,7 +481,7 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
                   <button
                     type="button"
                     onClick={() =>
-                      setEquations((prev) => prev.filter((_, i) => i !== idx))
+                      updateEquations((prev) => prev.filter((_, i) => i !== idx))
                     }
                     className="text-muted-foreground hover:text-destructive cursor-pointer"
                     aria-label="Remove equation"
@@ -491,11 +522,42 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
+          {canEdit && onUpdateGraph ? (
+            <Button
+              type="button"
+              variant={isPinned ? "secondary" : "ghost"}
+              size="icon-xs"
+              onClick={() => onUpdateGraph({ pinned: !isPinned })}
+              title={
+                isPinned
+                  ? "Pinned to board — click to unpin"
+                  : "Pin graph at this position"
+              }
+              aria-label={isPinned ? "Unpin graph" : "Pin graph"}
+              className={
+                isPinned
+                  ? "size-6.5 border border-primary/40 bg-primary/15 text-primary hover:bg-primary/20"
+                  : "size-6.5"
+              }
+            >
+              {isPinned ? (
+                <PinOff className="size-3.5" />
+              ) : (
+                <Pin className="size-3.5" />
+              )}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant={showGrid ? "secondary" : "ghost"}
             size="icon-xs"
-            onClick={() => setShowGrid((g) => !g)}
+            onClick={() => {
+              if (onUpdateGraph) {
+                onUpdateGraph({ showGrid: !showGrid });
+              } else {
+                setLocalShowGrid((g) => !g);
+              }
+            }}
             title="Toggle coordinate grid"
             className="size-6.5"
           >
@@ -525,7 +587,11 @@ export function BoardGraphCard({ graph, width, height }: BoardGraphCardProps) {
             type="button"
             variant="ghost"
             size="icon-xs"
-            onClick={() => setVp(baseVp)}
+            onClick={() => {
+              const resetVp = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+              setVp(resetVp);
+              onUpdateGraph?.({ viewport: resetVp });
+            }}
             title="Reset graph view"
             className="size-6.5"
           >

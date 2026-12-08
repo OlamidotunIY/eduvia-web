@@ -96,6 +96,7 @@ export interface GraphObject {
   sliders?: Record<string, GraphSlider>;
   showGrid: boolean;
   showTangentAtX?: number;
+  pinned?: boolean;
   position: Point2D;
   dimensions: Dimensions2D;
   createdAt: string;

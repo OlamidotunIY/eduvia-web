@@ -67,6 +67,80 @@ import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
 const SAVE_DEBOUNCE_MS = 1200;
 
+function readCachedBoardObjects(boardId: string): WhiteboardObject[] {
+  try {
+    const raw = window.localStorage.getItem(`eduvia.board.objects.${boardId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as WhiteboardObject[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedBoardObjects(boardId: string, objs: WhiteboardObject[]) {
+  try {
+    window.localStorage.setItem(
+      `eduvia.board.objects.${boardId}`,
+      JSON.stringify(objs),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/**
+ * Enforce a single GraphObject instance per board:
+ * - If a new GraphObject is plotted while one already exists, merge its equations into the existing graph
+ *   and keep the existing graph's position, dimensions, and pinned state intact.
+ * - If updating the same object by id, replace it in place.
+ */
+function mergeUpsertBoardObject(
+  prev: WhiteboardObject[],
+  incoming: WhiteboardObject,
+): { nextObjects: WhiteboardObject[]; emitted: WhiteboardObject } {
+  if (incoming.type === "graph") {
+    const existingGraph = prev.find((o) => o.type === "graph");
+    if (existingGraph && existingGraph.type === "graph") {
+      if (existingGraph.id === incoming.id) {
+        return {
+          nextObjects: prev.map((o) => (o.id === incoming.id ? incoming : o)),
+          emitted: incoming,
+        };
+      }
+      const existingSet = new Set(
+        existingGraph.equations.map((eq) => eq.trim().toLowerCase()),
+      );
+      const mergedEquations = [...existingGraph.equations];
+      for (const eq of incoming.equations) {
+        const trimmed = eq.trim();
+        if (trimmed && !existingSet.has(trimmed.toLowerCase())) {
+          mergedEquations.push(trimmed);
+          existingSet.add(trimmed.toLowerCase());
+        }
+      }
+      const mergedGraph: WhiteboardObject = {
+        ...existingGraph,
+        equations: mergedEquations,
+      };
+      return {
+        nextObjects: prev.map((o) =>
+          o.id === existingGraph.id ? mergedGraph : o,
+        ),
+        emitted: mergedGraph,
+      };
+    }
+  }
+
+  const exists = prev.some((o) => o.id === incoming.id);
+  return {
+    nextObjects: exists
+      ? prev.map((o) => (o.id === incoming.id ? incoming : o))
+      : [...prev, incoming],
+    emitted: incoming,
+  };
+}
+
 interface TaggedStroke extends BoardCanvasStroke {
   workspaceKey?: string;
 }
@@ -153,6 +227,10 @@ export function LessonBoardPage() {
     createHistory([]),
   );
   const [objects, setObjects] = useState<WhiteboardObject[]>([]);
+  const objectsRef = useRef<WhiteboardObject[]>([]);
+  useEffect(() => {
+    objectsRef.current = objects;
+  }, [objects]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const boardRootRef = useRef<HTMLDivElement | null>(null);
@@ -174,6 +252,11 @@ export function LessonBoardPage() {
     hydratedBoardIdRef.current = board.id;
 
     const initialStrokes = board.canvasState?.strokes ?? [];
+    const serverObjects = board.canvasState?.objects;
+    const initialObjects =
+      serverObjects !== undefined
+        ? serverObjects
+        : readCachedBoardObjects(board.id);
     const rawSurface = board.canvasState?.surfaceStyle as
       | BoardSurfaceStyle
       | undefined;
@@ -183,7 +266,7 @@ export function LessonBoardPage() {
     initSession(board.id, initialSurface);
     queueMicrotask(() => {
       setHistory(createHistory(initialStrokes));
-      setObjects([]);
+      setObjects(initialObjects);
     });
   }, [board, initSession]);
 
@@ -216,10 +299,8 @@ export function LessonBoardPage() {
       },
       onRemoteObjectUpserted: (obj) => {
         setObjects((prev) => {
-          const exists = prev.some((o) => o.id === obj.id);
-          return exists
-            ? prev.map((o) => (o.id === obj.id ? obj : o))
-            : [...prev, obj];
+          const { nextObjects } = mergeUpsertBoardObject(prev, obj);
+          return nextObjects;
         });
       },
       onRemoteObjectDeleted: (objectId) => {
@@ -234,8 +315,14 @@ export function LessonBoardPage() {
   }, [boardId, setSurfaceStyle]);
 
   const schedulePersist = useCallback(
-    (nextStrokes: BoardCanvasStroke[], nextSurface: BoardSurfaceStyle) => {
+    (
+      nextStrokes: BoardCanvasStroke[],
+      nextSurface: BoardSurfaceStyle,
+      nextObjects?: WhiteboardObject[],
+    ) => {
       if (!boardId) return;
+      const objectsToSave = nextObjects ?? objectsRef.current;
+      writeCachedBoardObjects(boardId, objectsToSave);
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       setSaveStatus("saving");
 
@@ -243,6 +330,7 @@ export function LessonBoardPage() {
         try {
           await lessonBoardApi.saveCanvasState(boardId, {
             strokes: nextStrokes,
+            objects: objectsToSave,
             surfaceStyle: nextSurface,
           });
           setSaveStatus("saved");
@@ -372,23 +460,36 @@ export function LessonBoardPage() {
     [allStrokes, boardId, schedulePersist, setSurfaceStyle],
   );
 
+  const handleUpsertBoardObject = useCallback(
+    (incoming: WhiteboardObject) => {
+      if (!boardId) return;
+      const { nextObjects, emitted } = mergeUpsertBoardObject(
+        objectsRef.current,
+        incoming,
+      );
+      objectsRef.current = nextObjects;
+      setObjects(nextObjects);
+      emitBoardObjectUpsert(boardId, emitted);
+      schedulePersist(allStrokes, surfaceStyle, nextObjects);
+    },
+    [allStrokes, boardId, schedulePersist, surfaceStyle],
+  );
+
   const handleAddStickyNote = (text: string) => {
     if (!boardId) return;
     const obj = {
       id: crypto.randomUUID(),
       type: "text",
-      x: 120 + objects.length * 24,
-      y: 120 + objects.length * 24,
-      width: 260,
-      height: 140,
+      position: {
+        x: 120 + objects.length * 24,
+        y: 120 + objects.length * 24,
+      },
+      dimensions: { width: 260, height: 140 },
       content: text,
       color: "#fef08a",
-      authorType: canManageBoard ? "teacher" : "student",
-      authorId: currentUserId,
       createdAt: new Date().toISOString(),
-    } as unknown as WhiteboardObject;
-    setObjects((prev) => [...prev, obj]);
-    emitBoardObjectUpsert(boardId, obj);
+    } as WhiteboardObject;
+    handleUpsertBoardObject(obj);
   };
 
   const handlePinExampleToTeachBoard = (text: string) => {
@@ -399,11 +500,19 @@ export function LessonBoardPage() {
     }
   };
 
-  const handleDeleteObject = (objectId: string) => {
-    if (!boardId) return;
-    setObjects((prev) => prev.filter((o) => o.id !== objectId));
-    emitBoardObjectDelete(boardId, objectId);
-  };
+  const handleDeleteObject = useCallback(
+    (objectId: string) => {
+      if (!boardId) return;
+      const target = objectsRef.current.find((o) => o.id === objectId);
+      if (target?.type === "graph" && target.pinned) return;
+      const nextObjects = objectsRef.current.filter((o) => o.id !== objectId);
+      objectsRef.current = nextObjects;
+      setObjects(nextObjects);
+      emitBoardObjectDelete(boardId, objectId);
+      schedulePersist(allStrokes, surfaceStyle, nextObjects);
+    },
+    [allStrokes, boardId, schedulePersist, surfaceStyle],
+  );
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -551,15 +660,12 @@ export function LessonBoardPage() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onSurfaceStyleChange={handleSurfaceStyleChange}
-            onUpsertBoardObject={(obj) => {
-              if (!boardId) return;
-              setObjects((prev) => [...prev, obj]);
-              emitBoardObjectUpsert(boardId, obj);
-            }}
+            onUpsertBoardObject={handleUpsertBoardObject}
           >
             <BoardObjectsLayer
               objects={objects}
               canEdit={canEditCanvas}
+              onUpdateObject={handleUpsertBoardObject}
               onDeleteObject={handleDeleteObject}
             />
           </BoardCanvasStage>

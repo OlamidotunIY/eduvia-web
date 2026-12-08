@@ -1,4 +1,4 @@
-import { GripHorizontal, Trash2 } from "lucide-react";
+import { GripHorizontal, Pin, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
@@ -7,6 +7,7 @@ import { BoardGraphCard } from "./board-graph-card";
 interface BoardObjectsLayerProps {
   objects: WhiteboardObject[];
   canEdit: boolean;
+  onUpdateObject?: (object: WhiteboardObject) => void;
   onDeleteObject?: (objectId: string) => void;
 }
 
@@ -25,6 +26,7 @@ interface ObjectBoxOverride {
 export function BoardObjectsLayer({
   objects,
   canEdit,
+  onUpdateObject,
   onDeleteObject,
 }: BoardObjectsLayerProps) {
   const [boxOverrides, setBoxOverrides] = useState<
@@ -33,16 +35,45 @@ export function BoardObjectsLayer({
 
   if (!objects.length) return null;
 
+  const commitGeometry = (obj: WhiteboardObject, finalBox: ObjectBoxOverride) => {
+    if (!onUpdateObject) return;
+    if (obj.type === "graph") {
+      onUpdateObject({
+        ...obj,
+        position: { x: finalBox.x, y: finalBox.y },
+        dimensions: { width: finalBox.width, height: finalBox.height },
+      });
+    } else if (obj.type === "text") {
+      onUpdateObject({
+        ...obj,
+        position: { x: finalBox.x, y: finalBox.y },
+        dimensions: {
+          width: finalBox.width,
+          height: finalBox.height || obj.dimensions.height,
+        },
+      });
+    } else if (obj.type === "math_expression") {
+      onUpdateObject({
+        ...obj,
+        boundingBox: {
+          ...obj.boundingBox,
+          x: finalBox.x,
+          y: finalBox.y,
+          width: finalBox.width,
+        },
+      });
+    }
+  };
+
   const startDragMove = (
     e: React.PointerEvent,
-    objId: string,
+    obj: WhiteboardObject,
     initBox: ObjectBoxOverride,
   ) => {
     e.stopPropagation();
     e.preventDefault();
     const startX = e.clientX;
     const startY = e.clientY;
-    // Detect current viewport CSS scale on parent transform layer
     const parentEl = (e.currentTarget as HTMLElement).closest(
       "[data-board-world-layer]",
     ) as HTMLElement | null;
@@ -51,21 +82,30 @@ export function BoardObjectsLayer({
           (parentEl.offsetWidth || 1) || 1
       : 1;
 
+    let latestBox = initBox;
+
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) / scale;
       const dy = (ev.clientY - startY) / scale;
+      latestBox = {
+        ...initBox,
+        x: Math.round(initBox.x + dx),
+        y: Math.round(initBox.y + dy),
+      };
       setBoxOverrides((prev) => ({
         ...prev,
-        [objId]: {
-          ...initBox,
-          x: initBox.x + dx,
-          y: initBox.y + dy,
-        },
+        [obj.id]: latestBox,
       }));
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      commitGeometry(obj, latestBox);
+      setBoxOverrides((prev) => {
+        const next = { ...prev };
+        delete next[obj.id];
+        return next;
+      });
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -73,7 +113,7 @@ export function BoardObjectsLayer({
 
   const startResize = (
     e: React.PointerEvent,
-    objId: string,
+    obj: WhiteboardObject,
     initBox: ObjectBoxOverride,
   ) => {
     e.stopPropagation();
@@ -88,21 +128,30 @@ export function BoardObjectsLayer({
           (parentEl.offsetWidth || 1) || 1
       : 1;
 
+    let latestBox = initBox;
+
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) / scale;
       const dy = (ev.clientY - startY) / scale;
+      latestBox = {
+        ...initBox,
+        width: Math.round(Math.max(460, Math.min(980, initBox.width + dx))),
+        height: Math.round(Math.max(340, Math.min(740, initBox.height + dy))),
+      };
       setBoxOverrides((prev) => ({
         ...prev,
-        [objId]: {
-          ...initBox,
-          width: Math.max(460, Math.min(980, initBox.width + dx)),
-          height: Math.max(340, Math.min(740, initBox.height + dy)),
-        },
+        [obj.id]: latestBox,
       }));
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      commitGeometry(obj, latestBox);
+      setBoxOverrides((prev) => {
+        const next = { ...prev };
+        delete next[obj.id];
+        return next;
+      });
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -111,6 +160,7 @@ export function BoardObjectsLayer({
   return (
     <>
       {objects.map((obj) => {
+        const isPinned = obj.type === "graph" && Boolean(obj.pinned);
         const baseX =
           obj.type === "graph" || obj.type === "text"
             ? obj.position.x
@@ -146,12 +196,24 @@ export function BoardObjectsLayer({
             key={obj.id}
             style={{ left: box.x, top: box.y, width: box.width }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
+            className={
+              isPinned
+                ? "pointer-events-auto group absolute rounded-xl border border-primary/50 bg-background/96 p-3 shadow-xl ring-1 ring-primary/20 backdrop-blur-md"
+                : "pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
+            }
           >
-            {/* Subtle drag handle to reposition card anywhere on the board */}
-            {canEdit ? (
+            {/* Pinned badge OR drag handle to reposition card anywhere on the board */}
+            {isPinned ? (
               <div
-                onPointerDown={(e) => startDragMove(e, obj.id, box)}
+                title="Pinned in place on this board"
+                className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background px-2 py-0.5 text-[10px] font-medium text-primary shadow-sm"
+              >
+                <Pin className="size-2.5" />
+                <span>Pinned</span>
+              </div>
+            ) : canEdit ? (
+              <div
+                onPointerDown={(e) => startDragMove(e, obj, box)}
                 title="Drag to move"
                 className="absolute -top-2.5 left-1/2 z-10 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border border-border/80 bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
               >
@@ -159,7 +221,7 @@ export function BoardObjectsLayer({
               </div>
             ) : null}
 
-            {canEdit && onDeleteObject ? (
+            {canEdit && onDeleteObject && !isPinned ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -178,10 +240,14 @@ export function BoardObjectsLayer({
                   graph={obj}
                   width={box.width}
                   height={box.height}
+                  canEdit={canEdit}
+                  onUpdateGraph={(patch) =>
+                    onUpdateObject?.({ ...obj, ...patch })
+                  }
                 />
-                {canEdit ? (
+                {canEdit && !isPinned ? (
                   <div
-                    onPointerDown={(e) => startResize(e, obj.id, box)}
+                    onPointerDown={(e) => startResize(e, obj, box)}
                     title="Drag to resize graph"
                     className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
                   >

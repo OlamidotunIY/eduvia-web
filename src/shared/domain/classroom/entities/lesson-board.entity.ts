@@ -1,3 +1,5 @@
+import type { WhiteboardObject } from "../whiteboard-object";
+
 export type BoardMode = "teach" | "classwork" | "assignment" | "review" | "locked";
 
 export type BoardSectionType = "text" | "image" | "questionBlock" | "divider";
@@ -121,6 +123,7 @@ export interface StudentBoardResponse {
 
 export interface BoardCanvasState {
   strokes: BoardCanvasStroke[];
+  objects?: WhiteboardObject[];
   surfaceStyle?: BoardSurfaceStyle;
   boardBgColor?: string;
   notebookWidthMode?: NotebookWidthMode;

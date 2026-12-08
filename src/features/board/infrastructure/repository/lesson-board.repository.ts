@@ -10,6 +10,7 @@ import type {
   LessonBoard,
   NotebookWidthMode,
   StudentBoardResponse,
+  WhiteboardObject,
 } from "@/shared/domain";
 import { lessonBoardApi } from "../rest/lesson-board.api";
 
@@ -197,8 +198,23 @@ export class LessonBoardRepository {
         ? raw.notebookWidthMode
         : undefined;
 
+    const objectsRaw = Array.isArray(raw.objects) ? raw.objects : undefined;
+    const objects: WhiteboardObject[] | undefined = objectsRaw
+      ? (objectsRaw.filter(
+          (item): item is Record<string, unknown> =>
+            Boolean(
+              item &&
+                typeof item === "object" &&
+                !Array.isArray(item) &&
+                typeof (item as Record<string, unknown>).id === "string" &&
+                typeof (item as Record<string, unknown>).type === "string",
+            ),
+        ) as unknown as WhiteboardObject[])
+      : undefined;
+
     return {
       strokes,
+      ...(objects ? { objects } : {}),
       surfaceStyle,
       boardBgColor: asOptionalString(raw.boardBgColor) ?? undefined,
       notebookWidthMode,
