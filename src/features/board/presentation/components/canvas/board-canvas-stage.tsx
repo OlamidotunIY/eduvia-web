@@ -52,6 +52,7 @@ export function BoardCanvasStage({
 }: BoardCanvasStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cursorDotRef = useRef<HTMLDivElement | null>(null);
 
   const activeTool = boardSessionStore((s) => s.activeTool);
   const inkColor = boardSessionStore((s) => s.inkColor);
@@ -67,11 +68,6 @@ export function BoardCanvasStage({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [spacePressed, setSpacePressed] = useState(false);
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
-  const [penCursor, setPenCursor] = useState<{
-    x: number;
-    y: number;
-    active: boolean;
-  } | null>(null);
 
   const strokesRef = useRef(strokes);
   useEffect(() => {
@@ -102,6 +98,7 @@ export function BoardCanvasStage({
   const paintRef = useRef<() => void>(() => {});
   const pointer = useCanvasPointerController({
     canvasRef,
+    cursorDotRef,
     strokes,
     strokesRef,
     viewport,
@@ -116,7 +113,6 @@ export function BoardCanvasStage({
     onStartTextDraft: (world) => setTextDraft({ world, value: "" }),
     onStrokeCommitted,
     onStrokesReplaced,
-    onPenCursorChange: setPenCursor,
     paint: () => paintRef.current(),
   });
 
@@ -256,30 +252,41 @@ export function BoardCanvasStage({
                 ? "default"
                 : effectiveTool === "text"
                   ? "text"
-                  : "crosshair",
+                  : "none",
         }}
       />
 
-      {/* Live stylus / digital pen cursor reticle so cursor never disappears during Windows Ink contact */}
-      {penCursor ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-transform duration-75"
-          style={{
-            left: penCursor.x,
-            top: penCursor.y,
-            width: Math.max(8, strokeWidth * 2 + 4),
-            height: Math.max(8, strokeWidth * 2 + 4),
-            borderColor:
-              effectiveTool === "eraser" ? "#ef4444" : inkColor,
-            backgroundColor: penCursor.active
-              ? effectiveTool === "eraser"
-                ? "rgba(239,68,68,0.2)"
-                : "rgba(37,99,235,0.18)"
-              : "transparent",
-          }}
-        />
-      ) : null}
+      {/* Solid glowing dot cursor for BOTH mouse & digital pen (no crosshair '+') */}
+      <div
+        ref={cursorDotRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-20 rounded-full"
+        style={{
+          opacity: 0,
+          width:
+            effectiveTool === "eraser"
+              ? 14
+              : Math.max(8, strokeWidth * 2 + 4),
+          height:
+            effectiveTool === "eraser"
+              ? 14
+              : Math.max(8, strokeWidth * 2 + 4),
+          backgroundColor:
+            effectiveTool === "eraser"
+              ? "#ef4444"
+              : surfaceStyle === "blackboard" && inkColor === "#0f172a"
+                ? "#f8fafc"
+                : inkColor,
+          boxShadow:
+            effectiveTool === "eraser"
+              ? "0 0 12px 3px rgba(239, 68, 68, 0.75)"
+              : `0 0 12px 3px ${
+                  surfaceStyle === "blackboard" && inkColor === "#0f172a"
+                    ? "rgba(248, 250, 252, 0.75)"
+                    : inkColor
+                }`,
+        }}
+      />
 
       {children ? (
         <div

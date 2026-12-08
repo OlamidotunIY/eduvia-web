@@ -1,3 +1,4 @@
+import { getStroke } from "perfect-freehand";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
 import type { Point2D, ViewportState } from "./viewport-transform";
 
@@ -22,13 +23,18 @@ export interface Bounds2D {
 export function resolveStrokeColor(
   stroke: BoardCanvasStroke,
   isDarkTheme: boolean,
+  surfaceStyle?: BoardSurfaceStyle,
 ): string {
-  if (stroke.color) return stroke.color;
-  const fallback =
-    BOARD_INK_PALETTE[stroke.colorIndex] ?? BOARD_INK_PALETTE[0];
-  if (isDarkTheme && fallback === "#0f172a") return "#f8fafc";
-  if (!isDarkTheme && fallback === "#ffffff") return "#0f172a";
-  return fallback;
+  const isDarkSurface =
+    surfaceStyle === "blackboard" ||
+    (isDarkTheme && surfaceStyle !== "whiteboard" && surfaceStyle !== "notebook");
+  const chosen =
+    stroke.color ??
+    BOARD_INK_PALETTE[stroke.colorIndex] ??
+    BOARD_INK_PALETTE[0];
+  if (isDarkSurface && chosen.toLowerCase() === "#0f172a") return "#f8fafc";
+  if (!isDarkSurface && chosen.toLowerCase() === "#ffffff") return "#0f172a";
+  return chosen;
 }
 
 export function computeStrokeBounds(stroke: BoardCanvasStroke): Bounds2D | null {
@@ -161,15 +167,30 @@ function drawArrowHead(
   ctx.stroke();
 }
 
+function getSvgPathFromStroke(points: number[][]): string {
+  if (!points.length) return "";
+  const d: (string | number)[] = [];
+  const [first, ...rest] = points;
+  d.push("M", first[0], first[1], "Q");
+  for (let i = 0; i < rest.length; i++) {
+    const curr = rest[i];
+    const next = rest[(i + 1) % rest.length];
+    d.push(curr[0], curr[1], (curr[0] + next[0]) / 2, (curr[1] + next[1]) / 2);
+  }
+  d.push("Z");
+  return d.join(" ");
+}
+
 export function renderStroke(
   ctx: CanvasRenderingContext2D,
   stroke: BoardCanvasStroke,
   isDarkTheme: boolean,
   isSelected = false,
+  surfaceStyle?: BoardSurfaceStyle,
 ): void {
   if (!stroke.points.length) return;
 
-  const color = resolveStrokeColor(stroke, isDarkTheme);
+  const color = resolveStrokeColor(stroke, isDarkTheme, surfaceStyle);
   const kind = stroke.kind ?? "freehand";
 
   ctx.save();
@@ -234,22 +255,27 @@ export function renderStroke(
     }
     ctx.stroke();
   } else {
-    // Smooth quadratic freehand curve
-    ctx.beginPath();
-    ctx.moveTo(first.x, first.y);
-    if (stroke.points.length === 1) {
-      ctx.lineTo(first.x + 0.1, first.y + 0.1);
-    } else {
-      for (let i = 1; i < stroke.points.length - 1; i++) {
-        const curr = stroke.points[i];
-        const next = stroke.points[i + 1];
-        const midX = (curr.x + next.x) / 2;
-        const midY = (curr.y + next.y) / 2;
-        ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
-      }
-      ctx.lineTo(last.x, last.y);
+    // Pressure-sensitive smooth calligraphy ink via perfect-freehand
+    const inputPoints = stroke.points.map((pt) => {
+      const pressure = (pt as { x: number; y: number; pressure?: number }).pressure;
+      return pressure !== undefined ? [pt.x, pt.y, pressure] : [pt.x, pt.y];
+    });
+    const hasRealPressure = stroke.points.some(
+      (pt) => (pt as { pressure?: number }).pressure !== undefined,
+    );
+    const outline = getStroke(inputPoints, {
+      size: stroke.isHighlighter
+        ? Math.max(14, stroke.strokeWidth * 4)
+        : Math.max(2.5, stroke.strokeWidth * 1.8),
+      thinning: stroke.isHighlighter ? 0 : 0.45,
+      smoothing: 0.55,
+      streamline: 0.5,
+      simulatePressure: !hasRealPressure,
+    });
+    const pathData = getSvgPathFromStroke(outline);
+    if (pathData) {
+      ctx.fill(new Path2D(pathData));
     }
-    ctx.stroke();
   }
 
   if (isSelected) {
@@ -301,11 +327,17 @@ export function renderBoardFrame(
   ctx.scale(viewport.zoom, viewport.zoom);
 
   for (const stroke of strokes) {
-    renderStroke(ctx, stroke, isDarkTheme, selectedIds.has(stroke.id));
+    renderStroke(
+      ctx,
+      stroke,
+      isDarkTheme,
+      selectedIds.has(stroke.id),
+      surfaceStyle,
+    );
   }
 
   if (activeStroke) {
-    renderStroke(ctx, activeStroke, isDarkTheme, false);
+    renderStroke(ctx, activeStroke, isDarkTheme, false, surfaceStyle);
   }
 
   if (marqueeRect) {

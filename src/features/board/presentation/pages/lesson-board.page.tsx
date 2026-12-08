@@ -155,9 +155,18 @@ export function LessonBoardPage() {
   const [objects, setObjects] = useState<WhiteboardObject[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const boardRootRef = useRef<HTMLDivElement | null>(null);
   const allStrokes = history.present;
   const saveTimerRef = useRef<number | null>(null);
   const hydratedBoardIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === boardRootRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
 
   // Hydrate board session once per boardId
   useEffect(() => {
@@ -397,12 +406,12 @@ export function LessonBoardPage() {
   };
 
   const handleToggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen?.();
-      setIsFullscreen(true);
+    const target = boardRootRef.current;
+    if (!target) return;
+    if (document.fullscreenElement !== target) {
+      void target.requestFullscreen?.();
     } else {
       void document.exitFullscreen?.();
-      setIsFullscreen(false);
     }
   };
 
@@ -424,7 +433,10 @@ export function LessonBoardPage() {
     (activeUiMode === "classwork" || activeUiMode === "assignment");
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
+    <div
+      ref={boardRootRef}
+      className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background"
+    >
       <BoardTopBar
         lessonId={lessonId}
         title={lessonTitle}

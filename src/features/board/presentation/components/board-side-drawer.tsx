@@ -52,7 +52,10 @@ export function BoardSideDrawer({
         if (!open) onClose();
       }}
     >
-      <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-2xl lg:max-w-3xl overflow-y-auto px-6 pb-8"
+      >
         {meta ? (
           <SheetHeader className="pb-4">
             <SheetTitle>{meta.title}</SheetTitle>

@@ -70,13 +70,24 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   setInkColor: (inkColor) => set({ inkColor }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
   setSurfaceStyle: (surfaceStyle) =>
-    set((state) => ({
-      surfaceStyle: surfaceStyle === "blank" ? "whiteboard" : surfaceStyle,
-      viewport:
-        surfaceStyle === "notebook"
-          ? { panX: 0, panY: Math.min(0, state.viewport.panY), zoom: 1 }
-          : state.viewport,
-    })),
+    set((state) => {
+      const resolved = surfaceStyle === "blank" ? "whiteboard" : surfaceStyle;
+      const nextInk =
+        resolved === "blackboard" && state.inkColor === "#0f172a"
+          ? "#ffffff"
+          : (resolved === "whiteboard" || resolved === "notebook") &&
+              state.inkColor === "#ffffff"
+            ? "#0f172a"
+            : state.inkColor;
+      return {
+        surfaceStyle: resolved,
+        inkColor: nextInk,
+        viewport:
+          resolved === "notebook"
+            ? { panX: 0, panY: Math.min(0, state.viewport.panY), zoom: 1 }
+            : state.viewport,
+      };
+    }),
 
   setViewport: (partial) =>
     set((state) => {
