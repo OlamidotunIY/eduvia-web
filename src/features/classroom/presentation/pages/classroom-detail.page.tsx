@@ -17,6 +17,7 @@ import {
   GraduationCap,
   History,
   Info,
+  MailPlus,
   MoreHorizontal,
   Pencil,
   Play,
@@ -95,6 +96,7 @@ import {
   lessonRoute,
 } from "@/shared/constant/routes.constants";
 import { sessionStore } from "@/shared/store";
+import { InviteParentDialog } from "@/features/parent-invitations";
 import {
   useAddLearnerMutation,
   useClassroomDetailQuery,
@@ -126,6 +128,7 @@ export function ClassroomDetailPage() {
     useState<SettingsSection>("general");
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isLearnerOpen, setIsLearnerOpen] = useState(false);
+  const [isParentInviteOpen, setIsParentInviteOpen] = useState(false);
   const [lifecycleConfirm, setLifecycleConfirm] = useState<
     "close" | "delete" | null
   >(null);
@@ -1411,13 +1414,25 @@ export function ClassroomDetailPage() {
                   Manage learners enrolled in this classroom.
                 </p>
               </div>
-              <Button
-                className="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold"
-                disabled={!canManageLearners}
-                onClick={() => setIsLearnerOpen(true)}
-              >
-                <Plus className="size-4" /> Enroll learners
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {organizationId && (
+                  <Button
+                    variant="outline"
+                    className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+                    disabled={!canManageLearners}
+                    onClick={() => setIsParentInviteOpen(true)}
+                  >
+                    <MailPlus className="size-4 text-primary" /> Invite parent
+                  </Button>
+                )}
+                <Button
+                  className="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                  disabled={!canManageLearners}
+                  onClick={() => setIsLearnerOpen(true)}
+                >
+                  <Plus className="size-4" /> Enroll learners
+                </Button>
+              </div>
             </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative w-64 max-w-xs">
@@ -2082,6 +2097,14 @@ export function ClassroomDetailPage() {
           })
         }
       />
+      {organizationId && (
+        <InviteParentDialog
+          open={isParentInviteOpen}
+          onOpenChange={setIsParentInviteOpen}
+          organizationId={organizationId}
+          defaultClassroomId={classroomId}
+        />
+      )}
       <ScheduleLessonDialog
         open={Boolean(reschedulingLesson)}
         onOpenChange={(open) => !open && setReschedulingLesson(null)}

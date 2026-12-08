@@ -1,5 +1,6 @@
-import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import { APP_ROUTES, parentInviteRoute } from "@/shared/constant/routes.constants";
 import { isOnboardingComplete, type CurrentUserBootstrap } from "@/shared/domain";
+import { parentInviteStore } from "@/shared/store";
 
 const RETURN_TO_STORAGE_KEY = "eduvia:auth-return-to";
 const PREFERRED_ROLE_STORAGE_KEY = "eduvia:auth-preferred-role";
@@ -134,6 +135,11 @@ export function resolvePostAuthDestination(
   user: CurrentUserBootstrap | null | undefined,
   explicitReturnTo?: string | null,
 ): string {
+  const pendingInviteToken = parentInviteStore.getState().pendingToken;
+  if (pendingInviteToken) {
+    return parentInviteRoute(pendingInviteToken);
+  }
+
   if (user && !isOnboardingComplete(user)) {
     if (explicitReturnTo) {
       saveAuthReturnTo(explicitReturnTo);

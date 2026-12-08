@@ -11,8 +11,8 @@ import {
 } from "@/shared/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/shared/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/shared/ui/input-otp";
-import { APP_ROUTES } from "@/shared/constant/routes.constants";
-import { authStore } from "@/shared/store";
+import { APP_ROUTES, parentInviteRoute } from "@/shared/constant/routes.constants";
+import { authStore, parentInviteStore } from "@/shared/store";
 import {
   useRegistrationStatusQuery,
   useVerifyEmailMutation,
@@ -76,7 +76,13 @@ export function VerifyEmailPage() {
                         refreshExpiresAt: session.props.refreshTokenExpiresAt,
                         sessionId: session.props.sessionId,
                       });
-                    navigate(APP_ROUTES.ONBOARDING, { replace: true });
+                    const pendingToken = parentInviteStore.getState().pendingToken;
+                    navigate(
+                      pendingToken
+                        ? parentInviteRoute(pendingToken)
+                        : APP_ROUTES.ONBOARDING,
+                      { replace: true },
+                    );
                   },
                 },
               ),
