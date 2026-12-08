@@ -829,7 +829,15 @@ export function useCommandCenterSession() {
               isRunning: false,
               messages: t.messages.map((m) =>
                 m.isStreaming
-                  ? m.withPatch({ statusLabel: undefined, isStreaming: false })
+                  ? m.withPatch({
+                      statusLabel: undefined,
+                      isStreaming: false,
+                      toolSteps: m.toolSteps.map((step) =>
+                        step.status === "running"
+                          ? { ...step, status: "error" as const }
+                          : step,
+                      ),
+                    })
                   : m,
               ),
             })
@@ -907,13 +915,117 @@ export function useCommandCenterSession() {
       );
 
       let resumedContent = "";
+      let didComplete = false;
       try {
         await commandCenterRepository.streamResumeTurn(
           orgId,
           threadId,
           { decision },
           (evt) => {
-            if (evt.event === "delta") {
+            if (evt.event === "status") {
+              const label =
+                typeof evt.data.label === "string"
+                  ? evt.data.label
+                  : typeof evt.data.message === "string"
+                    ? evt.data.message
+                    : undefined;
+              if (!label) return;
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({ statusLabel: label })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            } else if (evt.event === "tool_start") {
+              const toolName =
+                typeof evt.data.toolName === "string"
+                  ? evt.data.toolName
+                  : "tool";
+              const callId =
+                typeof evt.data.callId === "string"
+                  ? evt.data.callId
+                  : `${toolName}-${Date.now()}`;
+              const label =
+                typeof evt.data.label === "string"
+                  ? evt.data.label
+                  : `Calling ${toolName.replace(/_/g, " ")}…`;
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({
+                                statusLabel: label,
+                                toolSteps: [
+                                  ...m.toolSteps.filter(
+                                    (s) => s.id !== callId,
+                                  ),
+                                  {
+                                    id: callId,
+                                    toolName,
+                                    label,
+                                    status: "running" as const,
+                                    startedAtMs: Date.now(),
+                                  },
+                                ],
+                              })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            } else if (evt.event === "tool_end") {
+              const toolName =
+                typeof evt.data.toolName === "string"
+                  ? evt.data.toolName
+                  : "tool";
+              const callId =
+                typeof evt.data.callId === "string" ? evt.data.callId : "";
+              const status =
+                evt.data.status === "error" || evt.data.status === "failed"
+                  ? ("error" as const)
+                  : ("completed" as const);
+              const summary =
+                typeof evt.data.summary === "string"
+                  ? evt.data.summary
+                  : undefined;
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({
+                                toolSteps: m.toolSteps.map((s) =>
+                                  (callId && s.id === callId) ||
+                                  (!callId &&
+                                    s.toolName === toolName &&
+                                    s.status === "running")
+                                    ? {
+                                        ...s,
+                                        status,
+                                        ...(summary ? { summary } : {}),
+                                        finishedAtMs: Date.now(),
+                                      }
+                                    : s,
+                                ),
+                              })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
+            } else if (evt.event === "delta") {
               const delta =
                 typeof evt.data.delta === "string"
                   ? evt.data.delta
@@ -951,18 +1063,35 @@ export function useCommandCenterSession() {
                 ),
               );
             } else if (evt.event === "done") {
+              didComplete = true;
               const usage = parseTurnUsage(evt.data.usage);
+              const finalAssistantMessage =
+                typeof evt.data.assistantMessage === "string" &&
+                evt.data.assistantMessage.trim()
+                  ? evt.data.assistantMessage
+                  : resumedContent;
               setThreads((prev) =>
                 prev.map((t) =>
                   t.id === threadId
                     ? t.withPatch({
                         isRunning: false,
+                        ...(finalAssistantMessage
+                          ? { preview: finalAssistantMessage.slice(0, 80) }
+                          : {}),
                         messages: t.messages.map((m) =>
                           m.id === messageId
                             ? m.withPatch({
+                                ...(finalAssistantMessage
+                                  ? { content: finalAssistantMessage }
+                                  : {}),
                                 statusLabel: undefined,
                                 isStreaming: false,
                                 ...(usage ? { usage } : {}),
+                                toolSteps: m.toolSteps.map((step) =>
+                                  step.status === "running"
+                                    ? { ...step, status: "completed" as const }
+                                    : step,
+                                ),
                                 interrupts: m.interrupts.map((item) =>
                                   item.interruptId === interruptId
                                     ? {
@@ -982,16 +1111,40 @@ export function useCommandCenterSession() {
                 ),
               );
             } else if (evt.event === "error") {
+              didComplete = true;
               const msg =
                 typeof evt.data.message === "string"
                   ? evt.data.message
                   : "Failed to resume action.";
               setNoticeBanner(msg);
+              setThreads((prev) =>
+                prev.map((t) =>
+                  t.id === threadId
+                    ? t.withPatch({
+                        isRunning: false,
+                        messages: t.messages.map((m) =>
+                          m.id === messageId
+                            ? m.withPatch({
+                                statusLabel: undefined,
+                                isStreaming: false,
+                                toolSteps: m.toolSteps.map((step) =>
+                                  step.status === "running"
+                                    ? { ...step, status: "error" as const }
+                                    : step,
+                                ),
+                              })
+                            : m,
+                        ),
+                      })
+                    : t,
+                ),
+              );
             }
           },
           abortController.signal,
         );
       } catch (error) {
+        didComplete = true;
         if ((error as { name?: string })?.name !== "AbortError") {
           setNoticeBanner(
             error instanceof Error
@@ -1009,6 +1162,11 @@ export function useCommandCenterSession() {
                       ? m.withPatch({
                           statusLabel: undefined,
                           isStreaming: false,
+                          toolSteps: m.toolSteps.map((step) =>
+                            step.status === "running"
+                              ? { ...step, status: "error" as const }
+                              : step,
+                          ),
                           interrupts: m.interrupts.map((item) =>
                             item.interruptId === interruptId
                               ? { ...item, decisionStatus: "pending" as const }
@@ -1022,6 +1180,30 @@ export function useCommandCenterSession() {
           ),
         );
       } finally {
+        if (!didComplete) {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === threadId
+                ? t.withPatch({
+                    isRunning: false,
+                    messages: t.messages.map((m) =>
+                      m.id === messageId
+                        ? m.withPatch({
+                            statusLabel: undefined,
+                            isStreaming: false,
+                            toolSteps: m.toolSteps.map((step) =>
+                              step.status === "running"
+                                ? { ...step, status: "completed" as const }
+                                : step,
+                            ),
+                          })
+                        : m,
+                    ),
+                  })
+                : t,
+            ),
+          );
+        }
         if (abortControllerRef.current === abortController) {
           abortControllerRef.current = null;
         }
