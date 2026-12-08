@@ -163,6 +163,15 @@ export function BoardCanvasStage({
   const [textDraft, setTextDraft] = useState<BoardTextDraft | null>(null);
   const [showStylusTip, setShowStylusTip] = useState(false);
   const [hoveredObjectId, setHoveredObjectId] = useState<string | null>(null);
+
+  const effectiveTool: BoardToolId = spacePressed
+    ? "hand"
+    : !canEdit &&
+        activeTool !== "select" &&
+        activeTool !== "pointer" &&
+        activeTool !== "hand"
+      ? "hand"
+      : activeTool;
   const [recognitionState, setRecognitionState] = useState<{
     selectionKey: string;
     result: RecognizeMathResponse | null;
@@ -795,15 +804,6 @@ export function BoardCanvasStage({
     onStrokesReplaced(nextStrokes);
     clearSelection();
   }, [canEdit, clearSelection, onStrokesReplaced, selectedIds]);
-
-  const effectiveTool: BoardToolId = spacePressed
-    ? "hand"
-    : !canEdit &&
-        activeTool !== "select" &&
-        activeTool !== "pointer" &&
-        activeTool !== "hand"
-      ? "hand"
-      : activeTool;
 
   const paintRef = useRef<() => void>(() => {});
   const pointer = useCanvasPointerController({
