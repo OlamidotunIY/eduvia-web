@@ -13,10 +13,7 @@ import { useState } from "react";
 import type { BoardDiagramMeta } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import type { RecognizedSymbolCandidate } from "../../../application/engine";
-import type {
-  BoardMathOperation,
-  RecognizeMathResponse,
-} from "../../../infrastructure/rest/board-math.api";
+import type { RecognizeMathResponse } from "../../../infrastructure/rest/board-math.api";
 
 export interface ScreenSelectionBounds {
   minX: number;
@@ -41,30 +38,8 @@ interface SelectionActionBarProps {
   onUpdateDiagramVariables: (variables: Record<string, string>) => void;
   onToggleDiagramLabels: (show: boolean) => void;
   onPlotGraph: (expression: string) => Promise<void>;
-  onSolveMath: (
-    expression: string,
-    operation: BoardMathOperation,
-  ) => Promise<void>;
   onDelete: () => void;
 }
-
-const MATH_OP_LABELS: Record<BoardMathOperation, string> = {
-  solve: "Solve",
-  simplify: "Simplify",
-  factor: "Factor",
-  expand: "Expand",
-  differentiate: "d/dx",
-  integrate: "∫ dx",
-  stats: "Stats",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  math: "Math",
-  chemistry: "Chemistry",
-  physics: "Physics",
-  english: "English",
-  diagram: "Diagram",
-};
 
 function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
   if (meta.diagramType === "rightTriangle") {
@@ -80,8 +55,8 @@ function getDiagramVariableFields(meta: BoardDiagramMeta): string[] {
 
 /**
  * Contextual floating toolbar that appears when a board area with content is selected.
- * Automatically classifies selected ink (Math / Chemistry / Physics / English / Diagram)
- * and surfaces ONLY relevant one-click actions directly — zero manual equation re-typing.
+ * Automatically checks whether selected ink is a plottable equation and shows a single
+ * Graph icon (or a loading spinner while detecting) to plot directly onto the board graph.
  */
 export function SelectionActionBar({
   bounds,
@@ -99,36 +74,30 @@ export function SelectionActionBar({
   onUpdateDiagramVariables,
   onToggleDiagramLabels,
   onPlotGraph,
-  onSolveMath,
   onDelete,
 }: SelectionActionBarProps) {
   const [openSubPanel, setOpenSubPanel] = useState<"symbol" | "vars" | null>(
     null,
   );
-  const [runningAction, setRunningAction] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [isPlottingGraph, setIsPlottingGraph] = useState(false);
 
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const clampedX = Math.max(210, Math.min(containerSize.width - 210, centerX));
   const preferAbove = bounds.minY > 96;
   const topY = preferAbove
-    ? Math.max(12, bounds.minY - 88)
-    : Math.min(containerSize.height - 120, bounds.maxY + 12);
+    ? Math.max(12, bounds.minY - 56)
+    : Math.min(containerSize.height - 84, bounds.maxY + 12);
 
   const diagramFields = selectedDiagramMeta
     ? getDiagramVariableFields(selectedDiagramMeta)
     : [];
 
-  const isMathDetected =
-    selectionRecognition?.category === "math" &&
-    Boolean(selectionRecognition.recognizedLatex.trim());
   const extractedExpr = selectionRecognition?.recognizedLatex?.trim() ?? "";
-  const suggestedOps: BoardMathOperation[] =
-    selectionRecognition?.suggestedOperations?.length
-      ? selectionRecognition.suggestedOperations
-      : isMathDetected
-        ? ["solve", "simplify"]
-        : [];
+  const canPlotSelectedEquation = Boolean(
+    selectionRecognition?.category === "math" &&
+      selectionRecognition.canPlotGraph &&
+      extractedExpr,
+  );
 
   const handleVariableInput = (key: string, raw: string) => {
     if (!selectedDiagramMeta) return;
@@ -151,35 +120,14 @@ export function SelectionActionBar({
   };
 
   const handleRunGraph = async () => {
-    if (!extractedExpr) return;
-    setRunningAction("graph");
-    setActionError(null);
+    if (!extractedExpr || isPlottingGraph) return;
+    setIsPlottingGraph(true);
     try {
       await onPlotGraph(extractedExpr);
-    } catch {
-      setActionError("Could not plot this equation.");
     } finally {
-      setRunningAction(null);
+      setIsPlottingGraph(false);
     }
   };
-
-  const handleRunMathOp = async (op: BoardMathOperation) => {
-    if (!extractedExpr) return;
-    setRunningAction(op);
-    setActionError(null);
-    try {
-      await onSolveMath(extractedExpr, op);
-    } catch {
-      setActionError(`Could not run ${MATH_OP_LABELS[op]}.`);
-    } finally {
-      setRunningAction(null);
-    }
-  };
-
-  const categoryBadge =
-    selectionRecognition &&
-    selectionRecognition.category !== "unknown" &&
-    CATEGORY_LABELS[selectionRecognition.category];
 
   return (
     <div
@@ -243,7 +191,7 @@ export function SelectionActionBar({
               <span>Beautify</span>
             </Button>
 
-            {symbolCandidates.length > 0 && !isMathDetected ? (
+            {symbolCandidates.length > 0 && !canPlotSelectedEquation ? (
               <Button
                 type="button"
                 variant={openSubPanel === "symbol" ? "secondary" : "ghost"}
@@ -275,15 +223,32 @@ export function SelectionActionBar({
               </Button>
             ) : null}
 
+            {/* Single Graph icon (shows spinner while detecting; hidden if equation cannot be plotted) */}
             {isAnalyzingSelection ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" />
-                <span>Detecting...</span>
+              <span
+                title="Checking if selection can be plotted"
+                aria-label="Detecting plottable equation"
+                className="grid size-7 place-items-center rounded-lg text-muted-foreground"
+              >
+                <Loader2 className="size-3.5 animate-spin" />
               </span>
-            ) : categoryBadge && !isMathDetected ? (
-              <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                {categoryBadge}
-              </span>
+            ) : canPlotSelectedEquation ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={isPlottingGraph}
+                onClick={() => void handleRunGraph()}
+                title={`Plot graph: ${extractedExpr}`}
+                aria-label={`Plot graph: ${extractedExpr}`}
+                className="size-7 rounded-lg text-primary hover:bg-primary/12 hover:text-primary"
+              >
+                {isPlottingGraph ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <LineChart className="size-3.5" />
+                )}
+              </Button>
             ) : null}
 
             <div className="mx-0.5 h-4 w-px bg-border/70" />
@@ -302,53 +267,6 @@ export function SelectionActionBar({
           </>
         ) : null}
       </div>
-
-      {/* Automatic Math Context Bar — appears ONLY when selected ink is recognized as Math! */}
-      {canEdit && isMathDetected ? (
-        <div className="flex flex-wrap items-center justify-center gap-1 rounded-xl border border-primary/35 bg-popover/98 px-2 py-1.5 shadow-xl backdrop-blur-md">
-          <span className="max-w-[180px] truncate rounded-md bg-muted/70 px-2 py-0.5 font-mono text-[11px] font-medium text-foreground">
-            {extractedExpr}
-          </span>
-
-          {selectionRecognition.canPlotGraph ? (
-            <Button
-              type="button"
-              size="xs"
-              disabled={runningAction !== null}
-              onClick={() => void handleRunGraph()}
-              className="h-6.5 gap-1 rounded-lg px-2 text-[11px]"
-            >
-              {runningAction === "graph" ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <LineChart className="size-3" />
-              )}
-              <span>Plot Graph</span>
-            </Button>
-          ) : null}
-
-          {suggestedOps.map((op) => (
-            <button
-              key={op}
-              type="button"
-              disabled={runningAction !== null}
-              onClick={() => void handleRunMathOp(op)}
-              className="inline-flex h-6.5 items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/12 hover:text-primary disabled:opacity-50 cursor-pointer"
-            >
-              {runningAction === op ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : null}
-              <span>{MATH_OP_LABELS[op] ?? op}</span>
-            </button>
-          ))}
-
-          {actionError ? (
-            <span className="w-full text-center text-[10px] text-destructive">
-              {actionError}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
 
       {/* $Q Recognized Symbol Candidates Picker */}
       {openSubPanel === "symbol" && symbolCandidates.length > 0 ? (

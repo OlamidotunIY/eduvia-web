@@ -100,11 +100,15 @@ export function BoardGraphCard({
   const [localEquations, setLocalEquations] = useState<string[]>(
     graph.equations.length > 0 ? graph.equations : ["x"],
   );
-  const equations = onUpdateGraph
-    ? graph.equations.length > 0
-      ? graph.equations
-      : ["x"]
-    : localEquations;
+  const equations = useMemo(
+    () =>
+      onUpdateGraph
+        ? graph.equations.length > 0
+          ? graph.equations
+          : ["x"]
+        : localEquations,
+    [graph.equations, localEquations, onUpdateGraph],
+  );
   const showGrid = onUpdateGraph ? graph.showGrid !== false : localShowGrid;
   const isPinned = Boolean(graph.pinned);
 

@@ -4,7 +4,6 @@ import type {
   BoardCanvasStroke,
   BoardSurfaceStyle,
   GraphObject,
-  MathExpressionObject,
   WhiteboardObject,
 } from "@/shared/domain";
 import {
@@ -26,7 +25,6 @@ import {
 } from "../../../application/engine";
 import {
   boardMathApi,
-  type BoardMathOperation,
   type RecognizeMathResponse,
 } from "../../../infrastructure/rest/board-math.api";
 import {
@@ -603,40 +601,6 @@ export function BoardCanvasStage({
     [clearSelection, onUpsertBoardObject, selectedIds],
   );
 
-  const handleSolveSelectedMath = useCallback(
-    async (expression: string, operation: BoardMathOperation) => {
-      if (!onUpsertBoardObject) return;
-      const selectedStrokes = strokesRef.current.filter((s) =>
-        selectedIds.has(s.id),
-      );
-      const b = computeAllBounds(selectedStrokes);
-      const posX = b ? b.maxX + 28 : 140;
-      const posY = b ? Math.max(40, b.minY - 10) : 120;
-
-      const solved = await boardMathApi.solve({
-        expression,
-        operation,
-        displayMode: "step_by_step",
-      });
-
-      const mathObj: MathExpressionObject = {
-        id: crypto.randomUUID(),
-        type: "math_expression",
-        sourceStrokeIds: Array.from(selectedIds),
-        latex: solved.originalLatex || expression,
-        verifiedByTeacher: true,
-        boundingBox: { x: posX, y: posY, width: 300, height: 180 },
-        displayMode: "full_working",
-        solutionSteps: solved.steps,
-        finalAnswerLatex: solved.finalAnswerLatex,
-        createdAt: new Date().toISOString(),
-      };
-      onUpsertBoardObject(mathObj);
-      clearSelection();
-    },
-    [clearSelection, onUpsertBoardObject, selectedIds],
-  );
-
   const handleToggleDiagramMetaField = useCallback(
     (targetId: string, field: "showLabels" | "showTrigRoles") => {
       if (!canEdit) return;
@@ -1104,7 +1068,6 @@ export function BoardCanvasStage({
           onUpdateDiagramVariables={handleUpdateDiagramVariables}
           onToggleDiagramLabels={handleToggleDiagramLabels}
           onPlotGraph={handlePlotSelectedGraph}
-          onSolveMath={handleSolveSelectedMath}
           onDelete={handleDeleteSelection}
         />
       ) : null}
