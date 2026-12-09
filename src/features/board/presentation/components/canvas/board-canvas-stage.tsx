@@ -146,7 +146,6 @@ export function BoardCanvasStage({
   const setShapeFill = boardSessionStore((s) => s.setShapeFill);
   const setShapeShowLabels = boardSessionStore((s) => s.setShapeShowLabels);
   const setViewport = boardSessionStore((s) => s.setViewport);
-  const resetViewport = boardSessionStore((s) => s.resetViewport);
 
   const [size, setSize] = useState({ width: 1200, height: 720 });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
