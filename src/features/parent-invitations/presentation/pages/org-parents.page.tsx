@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
-import { sessionStore, useRememberedMessagesRoom } from "@/shared/store";
+import { sessionStore, workspaceRouteMemoryStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -39,9 +39,6 @@ export function OrganizationParentsPage() {
   const navigate = useNavigate();
   const currentUserBootstrap = sessionStore((s) => s.currentUser);
   const organizationId = currentUserBootstrap?.activeOrganization?.id;
-  const setRememberedRoom = useRememberedMessagesRoom(
-    (s) => s.setRememberedConversationId,
-  );
 
   const [activeTab, setActiveTab] = useState<"parents" | "invitations">(
     "parents",
@@ -99,12 +96,14 @@ export function OrganizationParentsPage() {
     try {
       const res = await createConversation.mutateAsync({
         orgId: organizationId,
-        type: "DIRECT",
+        type: "parent_admin",
         participantIds: [parentUserId],
       });
       const conversationId = res.conversationId ?? res.id;
       if (conversationId) {
-        setRememberedRoom(conversationId);
+        workspaceRouteMemoryStore
+          .getState()
+          .setMessagesRoom(organizationId, conversationId);
       }
       navigate(APP_ROUTES.MESSAGES);
     } catch (err) {
