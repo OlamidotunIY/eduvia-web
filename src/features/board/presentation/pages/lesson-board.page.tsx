@@ -70,6 +70,12 @@ import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
+import {
+  CODE_STUDIO_TEMPLATES,
+  type PersistedCodeWorkspace,
+} from "../components/code-studio/code-studio-templates";
+import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
+import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
 const SAVE_DEBOUNCE_MS = 1200;
@@ -221,6 +227,11 @@ export function LessonBoardPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string>("shared");
   const [isAttachQuestionOpen, setIsAttachQuestionOpen] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const liveKitDisconnectRef = useRef<(() => void) | null>(null);
+
+  const [codeWorkspaces, setCodeWorkspaces] = useState<
+    Record<string, PersistedCodeWorkspace>
+  >({});
 
   const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
     createHistory([]),
@@ -363,6 +374,74 @@ export function LessonBoardPage() {
     () =>
       allStrokes.filter((s) => getStrokeWorkspaceKey(s) === activeWorkspaceKey),
     [allStrokes, activeWorkspaceKey],
+  );
+
+  const visibleObjects = useMemo(
+    () =>
+      objects.filter(
+        (obj) =>
+          obj.type !== "code_runner" ||
+          !obj.workspaceKey ||
+          obj.workspaceKey === activeWorkspaceKey,
+      ),
+    [activeWorkspaceKey, objects],
+  );
+
+  const activeCodeWorkspace: PersistedCodeWorkspace = useMemo(() => {
+    const inMem = codeWorkspaces[activeWorkspaceKey];
+    if (inMem) return inMem;
+    if (boardId && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(
+          `eduvia.board.code.${boardId}.${activeWorkspaceKey}`,
+        );
+        if (raw) return JSON.parse(raw) as PersistedCodeWorkspace;
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const def = CODE_STUDIO_TEMPLATES.python;
+    return {
+      templateId: def.id,
+      files: { ...def.files },
+      activeFile: def.entryFile,
+    };
+  }, [activeWorkspaceKey, boardId, codeWorkspaces]);
+
+  const handleChangeCodeWorkspace = useCallback(
+    (next: PersistedCodeWorkspace) => {
+      setCodeWorkspaces((prev) => ({ ...prev, [activeWorkspaceKey]: next }));
+      if (boardId && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            `eduvia.board.code.${boardId}.${activeWorkspaceKey}`,
+            JSON.stringify(next),
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+    },
+    [activeWorkspaceKey, boardId],
+  );
+
+  const handleOpenCodeBlockInStudio = useCallback(
+    (block: CodeRunnerObject) => {
+      const ext =
+        block.language === "python"
+          ? "main.py"
+          : block.language === "typescript"
+            ? "index.ts"
+            : "index.mjs";
+      const tplId = block.language === "python" ? "python" : "node-ts";
+      handleChangeCodeWorkspace({
+        templateId: tplId,
+        files: { ...activeCodeWorkspace.files, [ext]: block.code },
+        activeFile: ext,
+      });
+      setSurfaceView("code");
+    },
+    [activeCodeWorkspace.files, handleChangeCodeWorkspace, setSurfaceView],
   );
 
   // Teacher's board is NEVER locked. Students are locked in Teach mode, unlocked in Classwork & Assignment.
@@ -545,11 +624,24 @@ export function LessonBoardPage() {
   }, [activeWorkspaceKey, boardId, handleUpsertBoardObject, setSurfaceView, surfaceView]);
 
   const handleLeaveSession = useCallback(() => {
+    liveKitDisconnectRef.current?.();
     if (document.fullscreenElement) {
       void document.exitFullscreen?.();
     }
     navigate(lessonRoute(lessonId));
   }, [lessonId, navigate]);
+
+  const registerLiveKitDisconnect = useCallback((fn: () => void) => {
+    liveKitDisconnectRef.current = fn;
+  }, []);
+
+  const currentUserDisplayName =
+    [currentUser?.user?.firstName, currentUser?.user?.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    currentUser?.user?.email ||
+    "Participant";
 
   const handleDeleteObject = useCallback(
     (objectId: string) => {
@@ -592,66 +684,98 @@ export function LessonBoardPage() {
           : "h-full min-h-0 w-full min-w-0 flex-1",
       )}
     >
-      {/* Full-Bleed Live Classroom Stage (No Top Header) */}
+      {/* Full-Bleed Live Classroom Stage (No Top Header) + Right-Side LiveKit Video Sidebar */}
       <main className="relative flex flex-1 min-h-0 min-w-0 w-full overflow-hidden">
-        <BoardCanvasStage
-          strokes={visibleStrokes}
-          surfaceStyle={surfaceStyle}
-          canEdit={canEditCanvas}
-          canUndo={canUndo(history)}
-          canRedo={canRedo(history)}
-          onStrokeCommitted={handleStrokeCommitted}
-          onStrokesReplaced={handleStrokesReplaced}
-          onClearCanvas={handleClearCanvas}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onSurfaceStyleChange={handleSurfaceStyleChange}
-          onUpsertBoardObject={handleUpsertBoardObject}
-        >
-          <BoardObjectsLayer
-            objects={objects}
-            canEdit={canEditCanvas}
-            onUpdateObject={handleUpsertBoardObject}
-            onDeleteObject={handleDeleteObject}
-          />
-        </BoardCanvasStage>
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          {surfaceView === "board" || surfaceView === "split" ? (
+            <div
+              className={cn(
+                "relative flex min-h-0 min-w-0 flex-1 overflow-hidden",
+                surfaceView === "split" && "border-r border-border/70",
+              )}
+            >
+              <BoardCanvasStage
+                strokes={visibleStrokes}
+                surfaceStyle={surfaceStyle}
+                canEdit={canEditCanvas}
+                canUndo={canUndo(history)}
+                canRedo={canRedo(history)}
+                onStrokeCommitted={handleStrokeCommitted}
+                onStrokesReplaced={handleStrokesReplaced}
+                onClearCanvas={handleClearCanvas}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onSurfaceStyleChange={handleSurfaceStyleChange}
+                onUpsertBoardObject={handleUpsertBoardObject}
+              >
+                <BoardObjectsLayer
+                  objects={visibleObjects}
+                  canEdit={canEditCanvas}
+                  onUpdateObject={handleUpsertBoardObject}
+                  onDeleteObject={handleDeleteObject}
+                  onOpenCodeBlockInStudio={handleOpenCodeBlockInStudio}
+                />
+              </BoardCanvasStage>
+            </div>
+          ) : null}
 
-        {/* Bottom Dock: Left = 3-Mode Tabs (+ Student Switcher), Center = Primary Classroom Action Bar */}
-        <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
-          <BoardModeSwitcher
-            mode={activeUiMode}
-            canManageBoard={canManageBoard}
-            students={activeStudents}
-            selectedStudentId={selectedStudentId}
-            onModeChange={handleModeChange}
-            onSelectStudent={setSelectedStudentId}
-          />
+          {surfaceView === "code" || surfaceView === "split" ? (
+            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <CodeStudioWorkspace
+                workspace={activeCodeWorkspace}
+                canEdit={canEditCanvas}
+                onChangeWorkspace={handleChangeCodeWorkspace}
+              />
+            </div>
+          ) : null}
 
-          <div className="flex-1 flex justify-center">
-            <BoardBottomActionBar
+          {/* Bottom Dock: Left = 3-Mode Tabs (+ Student Switcher), Center = Primary Classroom Action Bar */}
+          <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
+            <BoardModeSwitcher
+              mode={activeUiMode}
               canManageBoard={canManageBoard}
-              canEdit={canEditCanvas}
-              isConnected={isBoardWsConnected}
-              saveStatus={saveStatus}
-              surfaceStyle={surfaceStyle}
-              surfaceView={surfaceView}
-              activeDrawerTab={activeDrawerTab}
-              isFullscreen={isFullscreen}
-              questionCount={board.questions?.length ?? 0}
-              isUploadingMedia={isUploadingMedia}
-              onOpenAttachQuestion={() => setIsAttachQuestionOpen(true)}
-              onSelectDrawerTab={setActiveDrawerTab}
-              onAttachMediaFile={handleAttachMediaFile}
-              onInsertCodeBlock={handleInsertCodeBlock}
-              onChangeSurfaceView={setSurfaceView}
-              onSurfaceStyleChange={handleSurfaceStyleChange}
-              onToggleFullscreen={handleToggleFullscreen}
-              onLeaveSession={handleLeaveSession}
+              students={activeStudents}
+              selectedStudentId={selectedStudentId}
+              onModeChange={handleModeChange}
+              onSelectStudent={setSelectedStudentId}
             />
-          </div>
 
-          <div className="w-24 shrink-0 hidden md:block" />
+            <div className="flex flex-1 justify-center">
+              <BoardBottomActionBar
+                canManageBoard={canManageBoard}
+                canEdit={canEditCanvas}
+                isConnected={isBoardWsConnected}
+                saveStatus={saveStatus}
+                surfaceStyle={surfaceStyle}
+                surfaceView={surfaceView}
+                activeDrawerTab={activeDrawerTab}
+                isFullscreen={isFullscreen}
+                questionCount={board.questions?.length ?? 0}
+                isUploadingMedia={isUploadingMedia}
+                onOpenAttachQuestion={() => setIsAttachQuestionOpen(true)}
+                onSelectDrawerTab={setActiveDrawerTab}
+                onAttachMediaFile={handleAttachMediaFile}
+                onInsertCodeBlock={handleInsertCodeBlock}
+                onChangeSurfaceView={setSurfaceView}
+                onSurfaceStyleChange={handleSurfaceStyleChange}
+                onToggleFullscreen={handleToggleFullscreen}
+                onLeaveSession={handleLeaveSession}
+              />
+            </div>
+
+            <div className="hidden w-24 shrink-0 md:block" />
+          </div>
         </div>
+
+        {/* Right-Edge Collapsible LiveKit Audio/Video Participant Sidebar */}
+        {boardId ? (
+          <BoardVideoSidebar
+            boardId={boardId}
+            displayName={currentUserDisplayName}
+            canManageBoard={canManageBoard}
+            onRegisterDisconnect={registerLiveKitDisconnect}
+          />
+        ) : null}
       </main>
 
       {/* Attach Question Modal (Replaces Questions Drawer) */}

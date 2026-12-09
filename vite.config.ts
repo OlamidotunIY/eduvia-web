@@ -21,6 +21,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     allowedHosts: [appHost],
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
+    },
     https:
       existsSync(certificatePath) && existsSync(privateKeyPath)
         ? {
@@ -34,5 +38,9 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     allowedHosts: [appHost],
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
+    },
   },
 })

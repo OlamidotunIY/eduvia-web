@@ -1,7 +1,8 @@
 import { ExternalLink, FileText, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { useState } from "react";
-import type { WhiteboardObject } from "@/shared/domain";
+import type { CodeRunnerObject, WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
+import { BoardCodeBlockCard } from "./board-code-block-card";
 import { BoardGraphCard } from "./board-graph-card";
 
 interface BoardObjectsLayerProps {
@@ -9,6 +10,7 @@ interface BoardObjectsLayerProps {
   canEdit: boolean;
   onUpdateObject?: (object: WhiteboardObject) => void;
   onDeleteObject?: (objectId: string) => void;
+  onOpenCodeBlockInStudio?: (block: CodeRunnerObject) => void;
 }
 
 interface ObjectBoxOverride {
@@ -28,6 +30,7 @@ export function BoardObjectsLayer({
   canEdit,
   onUpdateObject,
   onDeleteObject,
+  onOpenCodeBlockInStudio,
 }: BoardObjectsLayerProps) {
   const [boxOverrides, setBoxOverrides] = useState<
     Record<string, ObjectBoxOverride>
@@ -318,6 +321,32 @@ export function BoardObjectsLayer({
                   </div>
                 ) : null}
               </div>
+            ) : obj.type === "code_runner" ? (
+              <>
+                <BoardCodeBlockCard
+                  block={obj}
+                  height={box.height}
+                  canEdit={canEdit}
+                  onUpdate={(patch) => onUpdateObject?.({ ...obj, ...patch })}
+                  onOpenInCodeStudio={onOpenCodeBlockInStudio}
+                />
+                {canEdit && !isPinned ? (
+                  <div
+                    onPointerDown={(e) => startResize(e, obj, box)}
+                    title="Drag to resize code block"
+                    className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
+                  >
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                      <path
+                        d="M9 1L1 9M9 5L5 9"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                ) : null}
+              </>
             ) : obj.type === "media" ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
