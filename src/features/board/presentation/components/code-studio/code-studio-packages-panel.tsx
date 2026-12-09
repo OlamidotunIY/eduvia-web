@@ -31,10 +31,7 @@ export function CodeStudioPackagesPanel({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
-      setResults([]);
-      return;
-    }
+    if (!trimmed) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       setIsSearching(true);
@@ -51,6 +48,8 @@ export function CodeStudioPackagesPanel({
       window.clearTimeout(timer);
     };
   }, [query]);
+
+  const visibleResults = query.trim() ? results : [];
 
   const hasPython = packagesState.installedRuntimes.includes("python");
   const installedDeps = Object.entries(packagesState.dependencies);
@@ -153,9 +152,9 @@ export function CodeStudioPackagesPanel({
               <Loader2 className="size-3 animate-spin" />
               <span>Searching npm registry…</span>
             </div>
-          ) : results.length > 0 ? (
+          ) : visibleResults.length > 0 ? (
             <div className="space-y-1">
-              {results.map((hit) => {
+              {visibleResults.map((hit) => {
                 const already = Boolean(packagesState.dependencies[hit.name]);
                 return (
                   <div

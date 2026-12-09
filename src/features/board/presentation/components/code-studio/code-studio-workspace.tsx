@@ -67,10 +67,16 @@ export function CodeStudioWorkspace({
   const [showPreview, setShowPreview] = useState(false);
   const [previewUrl] = useState<string | null>(null);
 
-  const [session, setSession] = useState<CodeSessionBootstrap | null>(null);
-  const [engineStatus, setEngineStatus] = useState<
-    "connecting" | "connected" | "offline"
-  >("connecting");
+  const sessionKey = `${boardId}:${workspaceKey}`;
+  const [sessionState, setSessionState] = useState<{
+    key: string;
+    session: CodeSessionBootstrap | null;
+    status: "connected" | "offline";
+  } | null>(null);
+
+  const session = sessionState?.key === sessionKey ? sessionState.session : null;
+  const engineStatus: "connecting" | "connected" | "offline" =
+    sessionState?.key === sessionKey ? sessionState.status : "connecting";
 
   const [tree, setTree] = useState<CodeFsNode[]>([]);
   const [openTabs, setOpenTabs] = useState<string[]>([]);
@@ -104,19 +110,18 @@ export function CodeStudioWorkspace({
   // Bootstrap scoped workspace session from eduvia-backend -> connect to eduvia-code-engine
   useEffect(() => {
     let cancelled = false;
-    setEngineStatus("connecting");
 
     const init = async () => {
       try {
         const boot = await codeEngineApi.issueSession(boardId, workspaceKey);
         if (cancelled) return;
-        setSession(boot);
         await refreshWorkspaceMeta(boot);
-        if (!cancelled) setEngineStatus("connected");
+        if (!cancelled) {
+          setSessionState({ key: sessionKey, session: boot, status: "connected" });
+        }
       } catch {
         if (!cancelled) {
-          setSession(null);
-          setEngineStatus("offline");
+          setSessionState({ key: sessionKey, session: null, status: "offline" });
         }
       }
     };
@@ -126,7 +131,7 @@ export function CodeStudioWorkspace({
       cancelled = true;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
-  }, [boardId, refreshWorkspaceMeta, workspaceKey]);
+  }, [boardId, refreshWorkspaceMeta, sessionKey, workspaceKey]);
 
   // Connect xterm.js to eduvia-code-engine raw Linux PTY WebSocket
   useEffect(() => {
