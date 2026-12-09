@@ -19,6 +19,11 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import {
+  loadLocalAudioVideoPrefs,
+  saveLocalAudioVideoPrefs,
+  type AudioVideoPrefs,
+} from "../../../application/audio-video-prefs";
+import {
   useUpdateUserSettingsMutation,
   useUserSettingsQuery,
 } from "../../../application/use-user-settings";
@@ -26,19 +31,26 @@ import {
 export function AudioVideoPanel() {
   const settingsQuery = useUserSettingsQuery();
   const updateSettings = useUpdateUserSettingsMutation();
-  const hydratedRef = useRef(false);
+  const isFirstRenderRef = useRef(true);
 
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
   const [speakersList, setSpeakersList] = useState<MediaDeviceInfo[]>([]);
   const [deviceError, setDeviceError] = useState<string | null>(null);
 
-  const [camera, setCamera] = useState("default");
-  const [microphone, setMicrophone] = useState("default");
-  const [speakers, setSpeakers] = useState("default");
-  const [noiseSuppression, setNoiseSuppression] = useState(true);
-  const [echoCancellation, setEchoCancellation] = useState(true);
-  const [autoGain, setAutoGain] = useState(true);
+  const [initialPrefs] = useState<AudioVideoPrefs>(() =>
+    loadLocalAudioVideoPrefs(),
+  );
+  const [camera, setCamera] = useState(initialPrefs.camera);
+  const [microphone, setMicrophone] = useState(initialPrefs.microphone);
+  const [speakers, setSpeakers] = useState(initialPrefs.speakers);
+  const [noiseSuppression, setNoiseSuppression] = useState(
+    initialPrefs.noiseSuppression,
+  );
+  const [echoCancellation, setEchoCancellation] = useState(
+    initialPrefs.echoCancellation,
+  );
+  const [autoGain, setAutoGain] = useState(initialPrefs.autoGain);
 
   const [previewActive, setPreviewActive] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
@@ -61,21 +73,12 @@ export function AudioVideoPanel() {
         tempStream.getTracks().forEach((t) => t.stop());
       }
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const vids = devices.filter((d) => d.kind === "videoinput");
-      const mics = devices.filter((d) => d.kind === "audioinput");
-      const outs = devices.filter((d) => d.kind === "audiooutput");
+      const vids = devices.filter((d) => d.kind === "videoinput" && d.deviceId);
+      const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId);
+      const outs = devices.filter((d) => d.kind === "audiooutput" && d.deviceId);
       setCameras(vids);
       setMicrophones(mics);
       setSpeakersList(outs);
-      if (vids.length > 0 && camera === "default" && vids[0].deviceId) {
-        setCamera(vids[0].deviceId);
-      }
-      if (mics.length > 0 && microphone === "default" && mics[0].deviceId) {
-        setMicrophone(mics[0].deviceId);
-      }
-      if (outs.length > 0 && speakers === "default" && outs[0].deviceId) {
-        setSpeakers(outs[0].deviceId);
-      }
     } catch (err) {
       setDeviceError(
         err instanceof Error
@@ -83,40 +86,70 @@ export function AudioVideoPanel() {
           : "Camera/microphone permission is needed to list device names.",
       );
     }
-  }, [camera, microphone, speakers]);
+  }, []);
 
   useEffect(() => {
     void loadDevices(false);
   }, [loadDevices]);
 
-  useEffect(() => {
-    const av = settingsQuery.data?.audioVideo as Record<string, unknown> | undefined;
-    if (!av || hydratedRef.current) return;
-    hydratedRef.current = true;
-    if (typeof av.camera === "string") setCamera(av.camera);
-    if (typeof av.microphone === "string") setMicrophone(av.microphone);
-    if (typeof av.speakers === "string") setSpeakers(av.speakers);
-    if (typeof av.noiseSuppression === "boolean") setNoiseSuppression(av.noiseSuppression);
-    if (typeof av.echoCancellation === "boolean") setEchoCancellation(av.echoCancellation);
-    if (typeof av.autoGain === "boolean") setAutoGain(av.autoGain);
-  }, [settingsQuery.data]);
+  // Resolve human-readable labels so <SelectValue> NEVER displays raw hardware device IDs
+  const selectedCameraLabel =
+    camera === "default"
+      ? "Default System Camera"
+      : cameras.find((c) => c.deviceId === camera)?.label ||
+        (camera === initialPrefs.camera && initialPrefs.cameraLabel) ||
+        "Selected Camera";
 
+  const selectedMicLabel =
+    microphone === "default"
+      ? "Default System Microphone"
+      : microphones.find((m) => m.deviceId === microphone)?.label ||
+        (microphone === initialPrefs.microphone && initialPrefs.microphoneLabel) ||
+        "Selected Microphone";
+
+  const selectedSpeakerLabel =
+    speakers === "default"
+      ? "Default System Audio Output"
+      : speakersList.find((s) => s.deviceId === speakers)?.label ||
+        (speakers === initialPrefs.speakers && initialPrefs.speakersLabel) ||
+        "Selected Speaker";
+
+  // Persist immediately to localStorage (machine-specific device IDs + labels) and sync to backend
   useEffect(() => {
-    if (!hydratedRef.current) return;
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    const payload: AudioVideoPrefs = {
+      camera,
+      cameraLabel: selectedCameraLabel,
+      microphone,
+      microphoneLabel: selectedMicLabel,
+      speakers,
+      speakersLabel: selectedSpeakerLabel,
+      noiseSuppression,
+      echoCancellation,
+      autoGain,
+    };
+    saveLocalAudioVideoPrefs(payload);
+
     const timer = window.setTimeout(() => {
-      updateSettings.mutate({
-        audioVideo: {
-          camera,
-          microphone,
-          speakers,
-          noiseSuppression,
-          echoCancellation,
-          autoGain,
-        },
-      });
+      updateSettings.mutate({ audioVideo: payload });
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [camera, microphone, speakers, noiseSuppression, echoCancellation, autoGain]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    camera,
+    microphone,
+    speakers,
+    noiseSuppression,
+    echoCancellation,
+    autoGain,
+    selectedCameraLabel,
+    selectedMicLabel,
+    selectedSpeakerLabel,
+  ]);
+  void settingsQuery;
 
   const stopPreview = useCallback(() => {
     if (rafRef.current !== null) {
@@ -252,24 +285,23 @@ export function AudioVideoPanel() {
             </Label>
             <Select value={camera} onValueChange={(v) => v && setCamera(v)}>
               <SelectTrigger id="camera-select" className="h-9 w-full text-xs">
-                <SelectValue placeholder="Select camera" />
+                <SelectValue placeholder="Select camera">
+                  {selectedCameraLabel}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {cameras.length === 0 ? (
-                  <SelectItem value="default" className="text-xs">
-                    Default System Camera (click Detect Devices)
+                <SelectItem value="default" className="text-xs">
+                  Default System Camera
+                </SelectItem>
+                {cameras.map((cam, idx) => (
+                  <SelectItem
+                    key={cam.deviceId}
+                    value={cam.deviceId}
+                    className="text-xs"
+                  >
+                    {cam.label || `Camera ${idx + 1}`}
                   </SelectItem>
-                ) : (
-                  cameras.map((cam, idx) => (
-                    <SelectItem
-                      key={cam.deviceId || `cam-${idx}`}
-                      value={cam.deviceId || `cam-${idx}`}
-                      className="text-xs"
-                    >
-                      {cam.label || `Camera ${idx + 1}`}
-                    </SelectItem>
-                  ))
-                )}
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -329,24 +361,23 @@ export function AudioVideoPanel() {
             </Label>
             <Select value={microphone} onValueChange={(v) => v && setMicrophone(v)}>
               <SelectTrigger id="mic-select" className="h-9 w-full text-xs">
-                <SelectValue placeholder="Select microphone" />
+                <SelectValue placeholder="Select microphone">
+                  {selectedMicLabel}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {microphones.length === 0 ? (
-                  <SelectItem value="default" className="text-xs">
-                    Default System Microphone
+                <SelectItem value="default" className="text-xs">
+                  Default System Microphone
+                </SelectItem>
+                {microphones.map((mic, idx) => (
+                  <SelectItem
+                    key={mic.deviceId}
+                    value={mic.deviceId}
+                    className="text-xs"
+                  >
+                    {mic.label || `Microphone ${idx + 1}`}
                   </SelectItem>
-                ) : (
-                  microphones.map((mic, idx) => (
-                    <SelectItem
-                      key={mic.deviceId || `mic-${idx}`}
-                      value={mic.deviceId || `mic-${idx}`}
-                      className="text-xs"
-                    >
-                      {mic.label || `Microphone ${idx + 1}`}
-                    </SelectItem>
-                  ))
-                )}
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -381,24 +412,23 @@ export function AudioVideoPanel() {
             </Label>
             <Select value={speakers} onValueChange={(v) => v && setSpeakers(v)}>
               <SelectTrigger id="speaker-select" className="h-9 w-full text-xs">
-                <SelectValue placeholder="Select output speaker" />
+                <SelectValue placeholder="Select output speaker">
+                  {selectedSpeakerLabel}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {speakersList.length === 0 ? (
-                  <SelectItem value="default" className="text-xs">
-                    Default System Audio Output
+                <SelectItem value="default" className="text-xs">
+                  Default System Audio Output
+                </SelectItem>
+                {speakersList.map((out, idx) => (
+                  <SelectItem
+                    key={out.deviceId}
+                    value={out.deviceId}
+                    className="text-xs"
+                  >
+                    {out.label || `Speaker ${idx + 1}`}
                   </SelectItem>
-                ) : (
-                  speakersList.map((out, idx) => (
-                    <SelectItem
-                      key={out.deviceId || `spk-${idx}`}
-                      value={out.deviceId || `spk-${idx}`}
-                      className="text-xs"
-                    >
-                      {out.label || `Speaker ${idx + 1}`}
-                    </SelectItem>
-                  ))
-                )}
+                ))}
               </SelectContent>
             </Select>
           </div>

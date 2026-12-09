@@ -17,8 +17,12 @@ import {
   type Participant,
   type RemoteTrack,
 } from "livekit-client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useUserSettingsQuery } from "@/features/settings/application/use-user-settings";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AUDIO_VIDEO_PREFS_EVENT,
+  loadLocalAudioVideoPrefs,
+  type AudioVideoPrefs,
+} from "@/features/settings/application/audio-video-prefs";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { boardLiveKitApi } from "../../../infrastructure/rest/board-livekit.api";
@@ -101,32 +105,24 @@ export function BoardVideoSidebar({
   const [localCamOn, setLocalCamOn] = useState(false);
   const [unmutePrompt, setUnmutePrompt] = useState(false);
 
-  const settingsQuery = useUserSettingsQuery();
-  const avPrefs = useMemo(() => {
-    const raw = (settingsQuery.data?.audioVideo ?? {}) as Record<
-      string,
-      unknown
-    >;
-    return {
-      camera: typeof raw.camera === "string" ? raw.camera : "default",
-      microphone:
-        typeof raw.microphone === "string" ? raw.microphone : "default",
-      speakers: typeof raw.speakers === "string" ? raw.speakers : "default",
-      noiseSuppression:
-        typeof raw.noiseSuppression === "boolean"
-          ? raw.noiseSuppression
-          : true,
-      echoCancellation:
-        typeof raw.echoCancellation === "boolean"
-          ? raw.echoCancellation
-          : true,
-      autoGain: typeof raw.autoGain === "boolean" ? raw.autoGain : true,
-    };
-  }, [settingsQuery.data]);
+  const [avPrefs, setAvPrefs] = useState<AudioVideoPrefs>(() =>
+    loadLocalAudioVideoPrefs(),
+  );
   const avPrefsRef = useRef(avPrefs);
   useEffect(() => {
     avPrefsRef.current = avPrefs;
   }, [avPrefs]);
+
+  // Listen for live Audio & Video settings updates from Settings dialog
+  useEffect(() => {
+    const onPrefsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<AudioVideoPrefs>).detail;
+      setAvPrefs(detail ?? loadLocalAudioVideoPrefs());
+    };
+    window.addEventListener(AUDIO_VIDEO_PREFS_EVENT, onPrefsChanged);
+    return () =>
+      window.removeEventListener(AUDIO_VIDEO_PREFS_EVENT, onPrefsChanged);
+  }, []);
 
   const roomRef = useRef<Room | null>(null);
   const audioContainerRef = useRef<HTMLDivElement | null>(null);
