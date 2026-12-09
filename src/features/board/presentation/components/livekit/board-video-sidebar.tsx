@@ -16,7 +16,6 @@ import {
   Track,
   type Participant,
   type RemoteTrack,
-  type RemoteTrackPublication,
 } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
@@ -168,13 +167,10 @@ export function BoardVideoSidebar({
     room.on(RoomEvent.TrackUnmuted, handleRefresh);
     room.on(RoomEvent.LocalTrackPublished, handleRefresh);
     room.on(RoomEvent.LocalTrackUnpublished, handleRefresh);
-    room.on(
-      RoomEvent.TrackSubscribed,
-      (track: RemoteTrack, _pub: RemoteTrackPublication) => {
-        attachAudioTrack(track);
-        handleRefresh();
-      },
-    );
+    room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
+      attachAudioTrack(track);
+      handleRefresh();
+    });
     room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
       detachTrack(track);
       handleRefresh();

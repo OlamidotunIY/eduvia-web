@@ -10,7 +10,6 @@ import {
   BOARD_INK_PALETTE,
   beautifyHandwritingStrokes,
   computeAllBounds,
-  computeFitViewport,
   computeStrokeBounds,
   evaluateInkGesture,
   recognizeHandwrittenSymbol,
@@ -19,7 +18,6 @@ import {
   screenToWorld,
   translateStroke,
   worldToScreen,
-  zoomAtPoint,
   type PendingStrikeState,
   type Point2D,
 } from "../../../application/engine";
@@ -117,7 +115,6 @@ export function BoardCanvasStage({
   onClearCanvas,
   onUndo,
   onRedo,
-  onSurfaceStyleChange,
   onUpsertBoardObject,
   children,
 }: BoardCanvasStageProps) {
@@ -899,15 +896,6 @@ export function BoardCanvasStage({
       });
     }
     setTextDraft(null);
-  };
-
-  const handleFitToContent = () => {
-    const bounds = computeAllBounds(strokes);
-    if (!bounds) {
-      resetViewport();
-      return;
-    }
-    setViewport(computeFitViewport(bounds, size));
   };
 
   const isEraserCursor = effectiveTool === "eraser";

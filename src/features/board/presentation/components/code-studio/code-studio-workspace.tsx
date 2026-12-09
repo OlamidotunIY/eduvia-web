@@ -12,7 +12,7 @@ import {
   TerminalSquare,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { executeCodeInBrowser } from "../../../application/code-runner/code-execution.service";
@@ -167,19 +167,16 @@ export function CodeStudioWorkspace({
     });
   };
 
-  const handleFileContentChange = useCallback(
-    (nextContent: string) => {
-      if (!canEdit) return;
-      const nextFiles = { ...workspace.files, [activeFile]: nextContent };
-      onChangeWorkspace({ ...workspace, files: nextFiles });
-      if (isWebContainer) {
-        void getSharedWebContainer()
-          .then((c) => writeFileToWebContainer(c, activeFile, nextContent))
-          .catch(() => {});
-      }
-    },
-    [activeFile, canEdit, isWebContainer, onChangeWorkspace, workspace],
-  );
+  const handleFileContentChange = (nextContent: string) => {
+    if (!canEdit) return;
+    const nextFiles = { ...workspace.files, [activeFile]: nextContent };
+    onChangeWorkspace({ ...workspace, files: nextFiles });
+    if (isWebContainer) {
+      void getSharedWebContainer()
+        .then((c) => writeFileToWebContainer(c, activeFile, nextContent))
+        .catch(() => {});
+    }
+  };
 
   const handleCreateFile = () => {
     const clean = newFileName.trim().replace(/^\/+/, "");
