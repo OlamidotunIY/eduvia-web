@@ -89,7 +89,9 @@ export function AudioVideoPanel() {
   }, []);
 
   useEffect(() => {
-    void loadDevices(false);
+    queueMicrotask(() => {
+      void loadDevices(false);
+    });
   }, [loadDevices]);
 
   // Resolve human-readable labels so <SelectValue> NEVER displays raw hardware device IDs
