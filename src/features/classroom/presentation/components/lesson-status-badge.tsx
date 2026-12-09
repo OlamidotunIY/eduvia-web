@@ -38,6 +38,10 @@ const STATUS_META: Record<string, { label: string; badgeClass: string }> = {
     label: "Teacher No-Show",
     badgeClass: "border-destructive/30 bg-destructive/10 text-destructive",
   },
+  NOT_HELD: {
+    label: "Not Held",
+    badgeClass: "border-border bg-muted/70 text-muted-foreground",
+  },
 };
 
 export function LessonStatusBadge({

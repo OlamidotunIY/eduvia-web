@@ -1,11 +1,7 @@
 import {
   ArrowLeft,
-  ArrowUpRight,
-  CheckCircle2,
   FileText,
   MoreHorizontal,
-  PenTool,
-  Play,
   RotateCcw,
   UserCheck,
   UserX,
@@ -78,11 +74,11 @@ export function LessonHeaderBar({
 }: LessonHeaderBarProps) {
   const navigate = useNavigate();
 
-  const boardCtaLabel = isLive
-    ? "Open Live Board"
+  const joinCtaLabel = isLive
+    ? "Join Live Lesson"
     : isEnded
-      ? "Review Board & Work"
-      : "Open Learning Board";
+      ? "Review Lesson"
+      : "Join Lesson";
 
   const hasSecondaryActions =
     (isScheduled && canManageLessons) ||
@@ -152,51 +148,9 @@ export function LessonHeaderBar({
           className="gap-2 transition-transform duration-150 active:scale-[0.97]"
           onClick={() => navigate(lessonBoardRoute(lesson.id))}
         >
-          <PenTool className="size-4" />
-          {boardCtaLabel}
+          <Video className="size-4" />
+          {joinCtaLabel}
         </Button>
-
-        {lesson.meetLink ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="gap-2 transition-transform duration-150 active:scale-[0.97]"
-            onClick={() =>
-              window.open(lesson.meetLink!, "_blank", "noopener,noreferrer")
-            }
-          >
-            <Video className="size-4" />
-            Join Call
-            <ArrowUpRight className="size-3.5 text-muted-foreground" />
-          </Button>
-        ) : null}
-
-        {isScheduled && canLeadLesson ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="gap-2 transition-transform duration-150 active:scale-[0.97]"
-            onClick={() => onConfirmAction("start")}
-          >
-            <Play className="size-4" />
-            Start Lesson
-          </Button>
-        ) : null}
-
-        {isLive && canLeadLesson ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="gap-2 transition-transform duration-150 active:scale-[0.97]"
-            onClick={() => onConfirmAction("complete")}
-          >
-            <CheckCircle2 className="size-4" />
-            Complete Lesson
-          </Button>
-        ) : null}
 
         {hasSecondaryActions ? (
           <DropdownMenu>

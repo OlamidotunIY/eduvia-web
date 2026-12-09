@@ -233,7 +233,7 @@ export function LessonDetailPage() {
   const statusUpper = lesson.status.toUpperCase();
   const isScheduled = lesson.isScheduled();
   const isLive = lesson.isLive();
-  const isEnded = lesson.isEnded();
+  const isEnded = lesson.isEnded() || statusUpper === "NOT_HELD";
   const isCancelled = lesson.isCancelled();
   const isNoShow =
     statusUpper === "STUDENT_NO_SHOW" || statusUpper === "TEACHER_NO_SHOW";

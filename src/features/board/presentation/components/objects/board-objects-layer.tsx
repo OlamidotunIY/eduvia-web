@@ -1,6 +1,6 @@
 import { ExternalLink, FileText, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { useState } from "react";
-import type { CodeRunnerObject, WhiteboardObject } from "@/shared/domain";
+import type { WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import { BoardCodeBlockCard } from "./board-code-block-card";
 import { BoardGraphCard } from "./board-graph-card";
@@ -10,7 +10,6 @@ interface BoardObjectsLayerProps {
   canEdit: boolean;
   onUpdateObject?: (object: WhiteboardObject) => void;
   onDeleteObject?: (objectId: string) => void;
-  onOpenCodeBlockInStudio?: (block: CodeRunnerObject) => void;
 }
 
 interface ObjectBoxOverride {
@@ -30,7 +29,6 @@ export function BoardObjectsLayer({
   canEdit,
   onUpdateObject,
   onDeleteObject,
-  onOpenCodeBlockInStudio,
 }: BoardObjectsLayerProps) {
   const [boxOverrides, setBoxOverrides] = useState<
     Record<string, ObjectBoxOverride>
@@ -328,7 +326,6 @@ export function BoardObjectsLayer({
                   height={box.height}
                   canEdit={canEdit}
                   onUpdate={(patch) => onUpdateObject?.({ ...obj, ...patch })}
-                  onOpenInCodeStudio={onOpenCodeBlockInStudio}
                 />
                 {canEdit && !isPinned ? (
                   <div

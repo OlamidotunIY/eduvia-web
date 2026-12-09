@@ -5,74 +5,133 @@ import "@xterm/xterm/css/xterm.css";
 import {
   FileCode2,
   FilePlus,
+  Files,
+  FolderPlus,
+  GitBranch,
   Globe,
   Loader2,
-  Play,
+  Package,
   RefreshCw,
   TerminalSquare,
-  Trash2,
+  X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { executeCodeInBrowser } from "../../../application/code-runner/code-execution.service";
 import {
-  CODE_STUDIO_TEMPLATES,
-  inferMonacoLanguage,
-  type CodeStudioTemplateId,
-  type PersistedCodeWorkspace,
-} from "./code-studio-templates";
-import {
-  buildFileSystemTree,
-  getSharedWebContainer,
-  writeFileToWebContainer,
-} from "./webcontainer.service";
+  codeEngineApi,
+  type CodeFsNode,
+  type CodeSessionBootstrap,
+  type GitStatusResponse,
+  type WorkspacePackagesState,
+} from "../../../infrastructure/rest/code-engine.api";
+import { CodeStudioFileTree } from "./code-studio-file-tree";
+import { CodeStudioGitPanel } from "./code-studio-git-panel";
+import { CodeStudioPackagesPanel } from "./code-studio-packages-panel";
 
-interface CodeStudioWorkspaceProps {
-  workspace: PersistedCodeWorkspace;
-  canEdit: boolean;
-  onChangeWorkspace: (next: PersistedCodeWorkspace) => void;
+type ActivityPanel = "explorer" | "packages" | "git" | null;
+
+function inferMonacoLanguage(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith(".py")) return "python";
+  if (lower.endsWith(".ts") || lower.endsWith(".tsx")) return "typescript";
+  if (lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".mjs"))
+    return "javascript";
+  if (lower.endsWith(".json")) return "json";
+  if (lower.endsWith(".html") || lower.endsWith(".vue")) return "html";
+  if (lower.endsWith(".css")) return "css";
+  if (lower.endsWith(".md")) return "markdown";
+  return "plaintext";
 }
 
+interface CodeStudioWorkspaceProps {
+  boardId: string;
+  workspaceKey: string;
+  canEdit: boolean;
+}
+
+/**
+ * Thin VS Code-style IDE UI shell powered by the standalone `eduvia-code-engine` Go microservice.
+ * - Far-left Activity Bar (Explorer, Packages & Runtimes, Source Control, Terminal, Preview)
+ * - Multi-tab Monaco Editor (zero hardcoded project templates)
+ * - Real Linux PTY terminal (`xterm.js` <-> WebSocket) with Node/npm/yarn/pnpm/git pre-installed
+ */
 export function CodeStudioWorkspace({
-  workspace,
+  boardId,
+  workspaceKey,
   canEdit,
-  onChangeWorkspace,
 }: CodeStudioWorkspaceProps) {
-  const [newFileName, setNewFileName] = useState("");
-  const [isCreatingFile, setIsCreatingFile] = useState(false);
-  const [isBooting, setIsBooting] = useState(false);
-  const [isRunningPy, setIsRunningPy] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activePanel, setActivePanel] = useState<ActivityPanel>("explorer");
+  const [showTerminal, setShowTerminal] = useState(true);
   const [showPreview, setShowPreview] = useState(false);
-  const [pyOutput, setPyOutput] = useState<string>(
-    "Click Run to execute your Python project.\n",
-  );
-  const [bootError, setBootError] = useState<string | null>(null);
+  const [previewUrl] = useState<string | null>(null);
+
+  const [session, setSession] = useState<CodeSessionBootstrap | null>(null);
+  const [engineStatus, setEngineStatus] = useState<
+    "connecting" | "connected" | "offline"
+  >("connecting");
+
+  const [tree, setTree] = useState<CodeFsNode[]>([]);
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
+  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [fileContents, setFileContents] = useState<Record<string, string>>({});
+  const [packagesState, setPackagesState] = useState<WorkspacePackagesState>({
+    installedRuntimes: ["node"],
+    dependencies: {},
+    devDependencies: {},
+  });
+  const [gitStatus, setGitStatus] = useState<GitStatusResponse | null>(null);
 
   const termHostRef = useRef<HTMLDivElement | null>(null);
-  const xtermRef = useRef<XTerm | null>(null);
-  const shellWriterRef = useRef<WritableStreamDefaultWriter<string> | null>(
-    null,
-  );
   const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
 
-  const template =
-    CODE_STUDIO_TEMPLATES[workspace.templateId] ?? CODE_STUDIO_TEMPLATES.python;
-  const isWebContainer = template.runtime === "webcontainer";
-  const fileNames = Object.keys(workspace.files).sort();
-  const activeFile = workspace.files[workspace.activeFile] !== undefined
-    ? workspace.activeFile
-    : (fileNames[0] ?? template.entryFile);
+  const refreshWorkspaceMeta = useCallback(
+    async (activeSession: CodeSessionBootstrap) => {
+      const [nextTree, nextPkgs, nextGit] = await Promise.allSettled([
+        codeEngineApi.listTree(activeSession),
+        codeEngineApi.getPackages(activeSession),
+        codeEngineApi.getGitStatus(activeSession),
+      ]);
+      if (nextTree.status === "fulfilled") setTree(nextTree.value);
+      if (nextPkgs.status === "fulfilled") setPackagesState(nextPkgs.value);
+      if (nextGit.status === "fulfilled") setGitStatus(nextGit.value);
+    },
+    [],
+  );
 
-  // Boot WebContainer + xterm.js shell when using JS/TS/Node/React/Express/Vue/Next.js template
+  // Bootstrap scoped workspace session from eduvia-backend -> connect to eduvia-code-engine
   useEffect(() => {
-    if (!isWebContainer) {
-      return;
-    }
-    let disposed = false;
+    let cancelled = false;
+    setEngineStatus("connecting");
+
+    const init = async () => {
+      try {
+        const boot = await codeEngineApi.issueSession(boardId, workspaceKey);
+        if (cancelled) return;
+        setSession(boot);
+        await refreshWorkspaceMeta(boot);
+        if (!cancelled) setEngineStatus("connected");
+      } catch {
+        if (!cancelled) {
+          setSession(null);
+          setEngineStatus("offline");
+        }
+      }
+    };
+
+    void init();
+    return () => {
+      cancelled = true;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [boardId, refreshWorkspaceMeta, workspaceKey]);
+
+  // Connect xterm.js to eduvia-code-engine raw Linux PTY WebSocket
+  useEffect(() => {
+    if (!showTerminal || !termHostRef.current) return;
     const host = termHostRef.current;
-    if (!host) return;
 
     const term = new XTerm({
       convertEol: true,
@@ -87,300 +146,323 @@ export function CodeStudioWorkspace({
     term.loadAddon(fitAddon);
     term.open(host);
     fitAddon.fit();
-    xtermRef.current = term;
 
-    const onResize = () => fitAddon.fit();
+    let ws: WebSocket | null = null;
+    if (session && engineStatus === "connected") {
+      ws = new WebSocket(codeEngineApi.buildPtyWsUrl(session));
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => {
+        ws?.send(
+          JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }),
+        );
+      };
+      ws.onmessage = (ev) => {
+        if (ev.data instanceof ArrayBuffer) {
+          term.write(new Uint8Array(ev.data));
+        } else if (typeof ev.data === "string") {
+          term.write(ev.data);
+        }
+      };
+      ws.onclose = () => {
+        term.writeln("\r\n\x1b[33m[Terminal disconnected]\x1b[0m");
+      };
+      term.onData((data) => {
+        if (ws?.readyState === WebSocket.OPEN) {
+          ws.send(new TextEncoder().encode(data));
+        }
+      });
+    } else if (engineStatus === "offline") {
+      term.writeln(
+        "\x1b[33mEduvia Code Engine is offline.\x1b[0m Start `eduvia-code-engine` to attach a live Linux terminal (Node.js, npm, yarn, pnpm, git, Python).",
+      );
+    } else {
+      term.writeln("\x1b[36mConnecting to Eduvia Code Engine…\x1b[0m");
+    }
+
+    const onResize = () => {
+      fitAddon.fit();
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }),
+        );
+      }
+    };
     window.addEventListener("resize", onResize);
 
-    const startContainer = async () => {
-      setIsBooting(true);
-      setBootError(null);
-      term.writeln("\x1b[36mBooting Eduvia Code Studio container (Node.js / npm / yarn / git)...\x1b[0m");
-      try {
-        const container = await getSharedWebContainer();
-        if (disposed) return;
-
-        await container.mount(buildFileSystemTree(workspace.files));
-        container.on("server-ready", (_port, url) => {
-          if (!disposed) {
-            setPreviewUrl(url);
-            setShowPreview(true);
-            term.writeln(`\r\n\x1b[32mLive preview ready at ${url}\x1b[0m`);
-          }
-        });
-
-        const shellProcess = await container.spawn("jsh", {
-          terminal: { cols: term.cols, rows: term.rows },
-        });
-        if (disposed) {
-          shellProcess.kill();
-          return;
-        }
-
-        void shellProcess.output.pipeTo(
-          new WritableStream({
-            write(data) {
-              term.write(data);
-            },
-          }),
-        );
-
-        const writer = shellProcess.input.getWriter();
-        shellWriterRef.current = writer;
-        term.onData((data) => {
-          void writer.write(data);
-        });
-      } catch (err) {
-        if (!disposed) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setBootError(msg);
-          term.writeln(`\x1b[31m${msg}\x1b[0m`);
-        }
-      } finally {
-        if (!disposed) setIsBooting(false);
-      }
-    };
-
-    void startContainer();
-
     return () => {
-      disposed = true;
       window.removeEventListener("resize", onResize);
-      shellWriterRef.current?.releaseLock();
-      shellWriterRef.current = null;
+      ws?.close();
       term.dispose();
-      xtermRef.current = null;
     };
-    // Boot once per template switch
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isWebContainer, workspace.templateId]);
+  }, [engineStatus, session, showTerminal]);
 
-  const handleSelectTemplate = (templateId: CodeStudioTemplateId) => {
-    const nextTpl = CODE_STUDIO_TEMPLATES[templateId];
-    setPreviewUrl(null);
-    setShowPreview(false);
-    setBootError(null);
-    onChangeWorkspace({
-      templateId,
-      files: { ...nextTpl.files },
-      activeFile: nextTpl.entryFile,
-    });
-  };
+  const effectiveCanEdit = canEdit && (session ? session.canWrite : true);
 
-  const handleFileContentChange = (nextContent: string) => {
-    if (!canEdit) return;
-    const nextFiles = { ...workspace.files, [activeFile]: nextContent };
-    onChangeWorkspace({ ...workspace, files: nextFiles });
-    if (isWebContainer) {
-      void getSharedWebContainer()
-        .then((c) => writeFileToWebContainer(c, activeFile, nextContent))
-        .catch(() => {});
-    }
-  };
-
-  const handleCreateFile = () => {
-    const clean = newFileName.trim().replace(/^\/+/, "");
-    if (!clean) {
-      setIsCreatingFile(false);
-      return;
-    }
-    const nextFiles = {
-      ...workspace.files,
-      [clean]: workspace.files[clean] ?? "",
-    };
-    onChangeWorkspace({ ...workspace, files: nextFiles, activeFile: clean });
-    if (isWebContainer) {
-      void getSharedWebContainer()
-        .then((c) => writeFileToWebContainer(c, clean, ""))
-        .catch(() => {});
-    }
-    setNewFileName("");
-    setIsCreatingFile(false);
-  };
-
-  const handleDeleteFile = (path: string) => {
-    if (fileNames.length <= 1) return;
-    const nextFiles = { ...workspace.files };
-    delete nextFiles[path];
-    const remaining = Object.keys(nextFiles).sort();
-    onChangeWorkspace({
-      ...workspace,
-      files: nextFiles,
-      activeFile: activeFile === path ? remaining[0] : activeFile,
-    });
-  };
-
-  const handleRunProject = async () => {
-    if (!isWebContainer) {
-      setIsRunningPy(true);
+  const handleSelectFile = async (path: string) => {
+    setActiveFile(path);
+    setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
+    if (fileContents[path] === undefined && session) {
       try {
-        const entryCode =
-          workspace.files[activeFile] ?? workspace.files[template.entryFile] ?? "";
-        const res = await executeCodeInBrowser(
-          "python",
-          entryCode,
-          workspace.files,
-        );
-        const combined = [
-          res.stdout,
-          res.stderr ? `[stderr]\n${res.stderr}` : "",
-          `\n[Finished in ${res.durationMs}ms]`,
-        ]
-          .filter(Boolean)
-          .join("\n");
-        setPyOutput(combined);
-      } finally {
-        setIsRunningPy(false);
+        const content = await codeEngineApi.readFile(session, path);
+        setFileContents((prev) => ({ ...prev, [path]: content }));
+      } catch {
+        setFileContents((prev) => ({ ...prev, [path]: "" }));
       }
-      return;
     }
+  };
 
-    const cmd = template.runCommand ?? "npm run dev";
-    if (shellWriterRef.current) {
-      await shellWriterRef.current.write(`${cmd}\n`);
-    }
+  const handleCloseTab = (path: string) => {
+    setOpenTabs((prev) => {
+      const next = prev.filter((t) => t !== path);
+      if (activeFile === path) {
+        setActiveFile(next[next.length - 1] ?? null);
+      }
+      return next;
+    });
+  };
+
+  const handleEditorChange = (nextVal: string) => {
+    if (!activeFile || !effectiveCanEdit) return;
+    const targetPath = activeFile;
+    setFileContents((prev) => ({ ...prev, [targetPath]: nextVal }));
+
+    if (!session) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      void codeEngineApi.writeFile(session, targetPath, nextVal);
+    }, 500);
+  };
+
+  const handleCreateFile = async (path: string) => {
+    if (!session) return;
+    await codeEngineApi.writeFile(session, path, "");
+    setFileContents((prev) => ({ ...prev, [path]: "" }));
+    setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
+    setActiveFile(path);
+    await refreshWorkspaceMeta(session);
+  };
+
+  const handleCreateFolder = async (path: string) => {
+    if (!session) return;
+    await codeEngineApi.mkdir(session, path);
+    await refreshWorkspaceMeta(session);
+  };
+
+  const handleDeletePath = async (path: string) => {
+    if (!session) return;
+    await codeEngineApi.deletePath(session, path);
+    handleCloseTab(path);
+    await refreshWorkspaceMeta(session);
+  };
+
+  const handleInstallPackage = async (name: string) => {
+    if (!session) return;
+    await codeEngineApi.installPackage(session, { ecosystem: "npm", name });
+    await refreshWorkspaceMeta(session);
+  };
+
+  const handleInstallPython = async () => {
+    if (!session) return;
+    const res = await codeEngineApi.installRuntime(session, "python");
+    setPackagesState((prev) => ({
+      ...prev,
+      installedRuntimes: res.installedRuntimes,
+    }));
+  };
+
+  const handleCommitAndPush = async (message: string, push: boolean) => {
+    if (!session) return;
+    await codeEngineApi.gitCommitAndPush(session, { message, push });
+    await refreshWorkspaceMeta(session);
+  };
+
+  const togglePanel = (panel: Exclude<ActivityPanel, null>) => {
+    setActivePanel((curr) => (curr === panel ? null : panel));
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-zinc-950 text-zinc-100">
-      {/* Studio Top Strip */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/90 px-3">
-        <div className="flex items-center gap-2">
-          <TerminalSquare className="size-4 text-primary" />
-          <span className="text-xs font-semibold tracking-tight">
-            Code Studio
-          </span>
-          <select
-            value={workspace.templateId}
-            disabled={!canEdit}
-            onChange={(e) =>
-              handleSelectTemplate(e.target.value as CodeStudioTemplateId)
-            }
-            className="h-7 rounded-md border border-zinc-700 bg-zinc-950 px-2 text-xs text-zinc-100 focus:border-primary focus:outline-none"
-          >
-            {Object.values(CODE_STUDIO_TEMPLATES).map((tpl) => (
-              <option key={tpl.id} value={tpl.id}>
-                {tpl.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-background text-foreground">
+      {/* Far-Left VS Code Activity Bar */}
+      <div className="flex w-11 shrink-0 flex-col items-center justify-between border-r border-border/70 bg-muted/30 py-2">
+        <div className="flex flex-col items-center gap-1">
           <Button
             type="button"
-            size="xs"
-            disabled={isBooting || isRunningPy}
-            onClick={() => void handleRunProject()}
-            className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
-          >
-            {isBooting || isRunningPy ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Play className="size-3.5" />
+            variant={activePanel === "explorer" ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => togglePanel("explorer")}
+            title="Explorer"
+            className={cn(
+              "size-8 rounded-lg",
+              activePanel === "explorer" && "bg-primary/15 text-primary",
             )}
-            <span>{isBooting ? "Booting…" : "Run"}</span>
+          >
+            <Files className="size-4" />
           </Button>
+          <Button
+            type="button"
+            variant={activePanel === "packages" ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => togglePanel("packages")}
+            title="Packages & Runtimes"
+            className={cn(
+              "size-8 rounded-lg",
+              activePanel === "packages" && "bg-primary/15 text-primary",
+            )}
+          >
+            <Package className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant={activePanel === "git" ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => togglePanel("git")}
+            title="Source Control (GitHub)"
+            className={cn(
+              "size-8 rounded-lg",
+              activePanel === "git" && "bg-primary/15 text-primary",
+            )}
+          >
+            <GitBranch className="size-4" />
+          </Button>
+        </div>
 
-          {previewUrl ? (
-            <Button
-              type="button"
-              variant={showPreview ? "secondary" : "ghost"}
-              size="xs"
-              onClick={() => setShowPreview((p) => !p)}
-              className="h-7 gap-1 rounded-lg px-2 text-xs text-zinc-200"
-            >
-              <Globe className="size-3.5" />
-              <span>Preview</span>
-            </Button>
-          ) : null}
+        <div className="flex flex-col items-center gap-1">
+          <Button
+            type="button"
+            variant={showTerminal ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => setShowTerminal((t) => !t)}
+            title="Toggle Terminal"
+            className={cn(
+              "size-8 rounded-lg",
+              showTerminal && "bg-primary/15 text-primary",
+            )}
+          >
+            <TerminalSquare className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant={showPreview ? "secondary" : "ghost"}
+            size="icon-xs"
+            disabled={!previewUrl}
+            onClick={() => setShowPreview((p) => !p)}
+            title={previewUrl ? "Toggle Live Preview" : "Start a dev server to preview"}
+            className={cn(
+              "size-8 rounded-lg",
+              showPreview && "bg-primary/15 text-primary",
+            )}
+          >
+            <Globe className="size-4" />
+          </Button>
         </div>
       </div>
 
-      {/* Main IDE Area: File Explorer + Editor/Terminal + Optional Live Preview */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left File Explorer */}
-        <div className="flex w-44 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900/60">
-          <div className="flex items-center justify-between border-b border-zinc-800/80 px-2.5 py-1.5 text-[11px] font-medium text-zinc-400">
-            <span>FILES</span>
-            {canEdit ? (
-              <button
-                type="button"
-                onClick={() => setIsCreatingFile(true)}
-                title="New file"
-                className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
-              >
-                <FilePlus className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
+      {/* Collapsible Side Panel (Explorer | Packages & Runtimes | Source Control) */}
+      {activePanel ? (
+        <div className="flex w-60 shrink-0 flex-col border-r border-border/70 bg-background">
+          {activePanel === "explorer" ? (
+            <CodeStudioFileTree
+              tree={tree}
+              activeFile={activeFile}
+              canEdit={effectiveCanEdit && engineStatus === "connected"}
+              onSelectFile={(p) => void handleSelectFile(p)}
+              onCreateFile={handleCreateFile}
+              onCreateFolder={handleCreateFolder}
+              onDeletePath={handleDeletePath}
+            />
+          ) : activePanel === "packages" ? (
+            <CodeStudioPackagesPanel
+              packagesState={packagesState}
+              canEdit={effectiveCanEdit}
+              isEngineConnected={engineStatus === "connected"}
+              onInstallPackage={handleInstallPackage}
+              onInstallPython={handleInstallPython}
+            />
+          ) : (
+            <CodeStudioGitPanel
+              gitStatus={gitStatus}
+              canEdit={effectiveCanEdit}
+              isEngineConnected={engineStatus === "connected"}
+              onCommitAndPush={handleCommitAndPush}
+            />
+          )}
+        </div>
+      ) : null}
 
-          <div className="flex-1 space-y-0.5 overflow-y-auto p-1.5">
-            {isCreatingFile ? (
-              <input
-                type="text"
-                autoFocus
-                value={newFileName}
-                onChange={(e) => setNewFileName(e.target.value)}
-                onBlur={handleCreateFile}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleCreateFile();
-                  if (e.key === "Escape") setIsCreatingFile(false);
-                }}
-                placeholder="src/utils.ts"
-                className="mb-1 h-6 w-full rounded border border-primary bg-zinc-950 px-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none"
-              />
-            ) : null}
-
-            {fileNames.map((file) => (
-              <div
-                key={file}
-                className={cn(
-                  "group flex items-center justify-between gap-1 rounded-md px-2 py-1 text-xs cursor-pointer",
-                  file === activeFile
-                    ? "bg-primary/20 text-primary-foreground"
-                    : "text-zinc-300 hover:bg-zinc-800/70",
-                )}
-                onClick={() =>
-                  onChangeWorkspace({ ...workspace, activeFile: file })
-                }
-              >
-                <span className="flex min-w-0 items-center gap-1.5 truncate">
+      {/* Main Editor + Integrated Terminal Column */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Multi-Tab Strip + Engine Connection Status */}
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-2">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+            {openTabs.map((tab) => {
+              const name = tab.split("/").pop() ?? tab;
+              const isActive = tab === activeFile;
+              return (
+                <div
+                  key={tab}
+                  onClick={() => void handleSelectFile(tab)}
+                  className={cn(
+                    "group flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs cursor-pointer",
+                    isActive
+                      ? "bg-background font-medium text-foreground shadow-xs border border-border/60"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
                   <FileCode2 className="size-3.5 shrink-0 opacity-70" />
-                  <span className="truncate font-mono text-[11px]">{file}</span>
-                </span>
-                {canEdit && fileNames.length > 1 ? (
+                  <span className="font-mono text-[11px]">{name}</span>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleDeleteFile(file);
+                      handleCloseTab(tab);
                     }}
-                    className="opacity-0 text-zinc-400 hover:text-rose-400 group-hover:opacity-100 cursor-pointer"
-                    aria-label={`Delete ${file}`}
+                    aria-label={`Close ${name}`}
+                    className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100 cursor-pointer"
                   >
-                    <Trash2 className="size-3" />
+                    <X className="size-3" />
                   </button>
-                ) : null}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
+
+          <Badge
+            variant="outline"
+            className="shrink-0 gap-1.5 text-[10px] font-medium"
+          >
+            {engineStatus === "connecting" ? (
+              <>
+                <Loader2 className="size-2.5 animate-spin text-amber-500" />
+                Connecting Engine…
+              </>
+            ) : engineStatus === "connected" ? (
+              <>
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                Code Engine Ready
+              </>
+            ) : (
+              <>
+                <span className="size-1.5 rounded-full bg-amber-500" />
+                Code Engine Offline
+              </>
+            )}
+          </Badge>
         </div>
 
-        {/* Center: Monaco Editor + Terminal / Output */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1">
+        {/* Monaco Editor OR Clean Empty IDE Welcome State */}
+        <div className="min-h-0 flex-1 bg-[#1e1e1e]">
+          {activeFile ? (
             <Editor
               height="100%"
               path={activeFile}
               language={inferMonacoLanguage(activeFile)}
-              value={workspace.files[activeFile] ?? ""}
+              value={fileContents[activeFile] ?? ""}
               theme="vs-dark"
               onChange={(val) => {
-                if (val !== undefined) handleFileContentChange(val);
+                if (val !== undefined) handleEditorChange(val);
               }}
               options={{
-                readOnly: !canEdit,
+                readOnly: !effectiveCanEdit,
                 minimap: { enabled: false },
                 fontSize: 13,
                 automaticLayout: true,
@@ -388,59 +470,99 @@ export function CodeStudioWorkspace({
                 padding: { top: 10, bottom: 10 },
               }}
             />
-          </div>
-
-          {/* Bottom Terminal / Python Console */}
-          <div className="flex h-44 shrink-0 flex-col border-t border-zinc-800 bg-zinc-950">
-            <div className="flex h-7 shrink-0 items-center justify-between border-b border-zinc-800/80 px-3 text-[11px] text-zinc-400">
-              <span className="font-medium">
-                {isWebContainer
-                  ? "Terminal (Node.js · npm · yarn · pnpm · git)"
-                  : "Python Console (Pyodide 3.12)"}
-              </span>
-              {bootError ? (
-                <span className="text-[10px] text-rose-400">
-                  Container Error
-                </span>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center">
+              <TerminalSquare className="size-8 text-muted-foreground/50" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  Eduvia Code Studio
+                </p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  Create a file or folder in the Explorer, install packages &
+                  runtimes, or run commands directly in the terminal below.
+                </p>
+              </div>
+              {effectiveCanEdit && engineStatus === "connected" ? (
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setActivePanel("explorer")}
+                    className="gap-1.5"
+                  >
+                    <FilePlus className="size-3.5" />
+                    New File
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setActivePanel("explorer")}
+                    className="gap-1.5"
+                  >
+                    <FolderPlus className="size-3.5" />
+                    New Folder
+                  </Button>
+                </div>
               ) : null}
             </div>
-            {isWebContainer ? (
-              <div ref={termHostRef} className="min-h-0 flex-1 overflow-hidden p-1" />
-            ) : (
-              <pre className="min-h-0 flex-1 overflow-y-auto p-2.5 font-mono text-xs whitespace-pre-wrap text-emerald-300">
-                {pyOutput}
-              </pre>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Right: Live Web Preview Pane (React / Next.js / Vue / Express) */}
-        {showPreview && previewUrl ? (
-          <div className="flex w-[42%] shrink-0 flex-col border-l border-zinc-800 bg-white">
-            <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-2 text-[11px] text-zinc-700">
-              <span className="truncate font-mono">{previewUrl}</span>
+        {/* Integrated Bottom Terminal (xterm.js <-> eduvia-code-engine PTY) */}
+        {showTerminal ? (
+          <div className="flex h-48 shrink-0 flex-col border-t border-border/70 bg-zinc-950">
+            <div className="flex h-7 shrink-0 items-center justify-between border-b border-zinc-800 px-3 text-[11px] text-zinc-400">
+              <span className="font-medium">
+                Terminal (bash · node · npm · yarn · pnpm · git)
+              </span>
               <button
                 type="button"
-                onClick={() => {
-                  if (previewIframeRef.current) {
-                    previewIframeRef.current.src = previewUrl;
-                  }
-                }}
-                title="Reload preview"
-                className="rounded p-1 hover:bg-zinc-200 cursor-pointer"
+                onClick={() => setShowTerminal(false)}
+                className="rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                aria-label="Hide terminal"
               >
-                <RefreshCw className="size-3" />
+                <X className="size-3" />
               </button>
             </div>
-            <iframe
-              ref={previewIframeRef}
-              src={previewUrl}
-              title="Code Studio Live Preview"
-              className="min-h-0 flex-1 w-full border-0"
+            <div
+              ref={termHostRef}
+              className="min-h-0 flex-1 overflow-hidden p-1.5"
             />
           </div>
         ) : null}
       </div>
+
+      {/* Optional Live Preview Pane */}
+      {showPreview && previewUrl ? (
+        <div className="flex w-[40%] shrink-0 flex-col border-l border-border/70 bg-background">
+          <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/30 px-2.5 text-[11px]">
+            <span className="truncate font-mono text-muted-foreground">
+              {previewUrl}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => {
+                if (previewIframeRef.current) {
+                  previewIframeRef.current.src = previewUrl;
+                }
+              }}
+              className="size-6"
+            >
+              <RefreshCw className="size-3" />
+            </Button>
+          </div>
+          <iframe
+            ref={previewIframeRef}
+            src={previewUrl}
+            title="Live App Preview"
+            className="min-h-0 flex-1 w-full border-0 bg-white"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

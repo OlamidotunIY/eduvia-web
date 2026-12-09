@@ -198,4 +198,9 @@ export const lessonBoardApi = {
     apiClient
       .patch(`/boards/${boardId}/canvas`, input)
       .then((res) => res.data),
+
+  recordAttendanceJoin: (boardId: string) =>
+    apiClient
+      .post(`/boards/${boardId}/attendance/join`)
+      .then((res) => res.data),
 };

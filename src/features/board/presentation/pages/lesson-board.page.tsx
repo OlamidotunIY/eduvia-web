@@ -70,10 +70,6 @@ import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
-import {
-  CODE_STUDIO_TEMPLATES,
-  type PersistedCodeWorkspace,
-} from "../components/code-studio/code-studio-templates";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
@@ -229,10 +225,6 @@ export function LessonBoardPage() {
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const liveKitDisconnectRef = useRef<(() => void) | null>(null);
 
-  const [codeWorkspaces, setCodeWorkspaces] = useState<
-    Record<string, PersistedCodeWorkspace>
-  >({});
-
   const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
     createHistory([]),
   );
@@ -387,62 +379,11 @@ export function LessonBoardPage() {
     [activeWorkspaceKey, objects],
   );
 
-  const activeCodeWorkspace: PersistedCodeWorkspace = useMemo(() => {
-    const inMem = codeWorkspaces[activeWorkspaceKey];
-    if (inMem) return inMem;
-    if (boardId && typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(
-          `eduvia.board.code.${boardId}.${activeWorkspaceKey}`,
-        );
-        if (raw) return JSON.parse(raw) as PersistedCodeWorkspace;
-      } catch {
-        // ignore storage errors
-      }
-    }
-    const def = CODE_STUDIO_TEMPLATES.python;
-    return {
-      templateId: def.id,
-      files: { ...def.files },
-      activeFile: def.entryFile,
-    };
-  }, [activeWorkspaceKey, boardId, codeWorkspaces]);
-
-  const handleChangeCodeWorkspace = useCallback(
-    (next: PersistedCodeWorkspace) => {
-      setCodeWorkspaces((prev) => ({ ...prev, [activeWorkspaceKey]: next }));
-      if (boardId && typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(
-            `eduvia.board.code.${boardId}.${activeWorkspaceKey}`,
-            JSON.stringify(next),
-          );
-        } catch {
-          // ignore storage quota errors
-        }
-      }
-    },
-    [activeWorkspaceKey, boardId],
-  );
-
-  const handleOpenCodeBlockInStudio = useCallback(
-    (block: CodeRunnerObject) => {
-      const ext =
-        block.language === "python"
-          ? "main.py"
-          : block.language === "typescript"
-            ? "index.ts"
-            : "index.mjs";
-      const tplId = block.language === "python" ? "python" : "node-ts";
-      handleChangeCodeWorkspace({
-        templateId: tplId,
-        files: { ...activeCodeWorkspace.files, [ext]: block.code },
-        activeFile: ext,
-      });
-      setSurfaceView("code");
-    },
-    [activeCodeWorkspace.files, handleChangeCodeWorkspace, setSurfaceView],
-  );
+  // Record lesson attendance silently on board entry (backend only marks attendance inside scheduled window)
+  useEffect(() => {
+    if (!boardId) return;
+    void lessonBoardApi.recordAttendanceJoin(boardId).catch(() => {});
+  }, [boardId]);
 
   // Teacher's board is NEVER locked. Students are locked in Teach mode, unlocked in Classwork & Assignment.
   const canEditCanvas = Boolean(
@@ -611,7 +552,7 @@ export function LessonBoardPage() {
       id: crypto.randomUUID(),
       type: "code_runner",
       language: "python",
-      code: '# Write Python code and press Run\nfor i in range(1, 6):\n    print(f"{i} squared = {i * i}")\n',
+      code: "",
       workspaceKey: activeWorkspaceKey,
       position: { x: 140 + objectsRef.current.length * 20, y: 100 },
       dimensions: { width: 540, height: 360 },
@@ -713,7 +654,6 @@ export function LessonBoardPage() {
                   canEdit={canEditCanvas}
                   onUpdateObject={handleUpsertBoardObject}
                   onDeleteObject={handleDeleteObject}
-                  onOpenCodeBlockInStudio={handleOpenCodeBlockInStudio}
                 />
               </BoardCanvasStage>
             </div>
@@ -721,11 +661,13 @@ export function LessonBoardPage() {
 
           {surfaceView === "code" || surfaceView === "split" ? (
             <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <CodeStudioWorkspace
-                workspace={activeCodeWorkspace}
-                canEdit={canEditCanvas}
-                onChangeWorkspace={handleChangeCodeWorkspace}
-              />
+              {boardId ? (
+                <CodeStudioWorkspace
+                  boardId={boardId}
+                  workspaceKey={activeWorkspaceKey}
+                  canEdit={canEditCanvas}
+                />
+              ) : null}
             </div>
           ) : null}
 

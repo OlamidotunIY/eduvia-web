@@ -1,37 +1,24 @@
 import Editor from "@monaco-editor/react";
-import {
-  Eraser,
-  ExternalLink,
-  Loader2,
-  Pin,
-  PinOff,
-  Play,
-  Terminal,
-} from "lucide-react";
+import { Eraser, Loader2, Pin, PinOff, Play, Terminal } from "lucide-react";
 import { useState } from "react";
 import type { CodeRunnerLanguage, CodeRunnerObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
 import { executeCodeInBrowser } from "../../../application/code-runner/code-execution.service";
 
 const LANGUAGE_META: Record<
   CodeRunnerLanguage,
-  { label: string; monaco: string; starter: string }
+  { label: string; monaco: string }
 > = {
-  python: {
-    label: "Python",
-    monaco: "python",
-    starter: '# Python 3\nfor i in range(1, 6):\n    print(f"{i}^2 = {i * i}")\n',
-  },
-  javascript: {
-    label: "JavaScript",
-    monaco: "javascript",
-    starter: '// JavaScript\nconst nums = [1, 2, 3, 4, 5];\nconsole.log(nums.map(n => n * n));\n',
-  },
-  typescript: {
-    label: "TypeScript",
-    monaco: "typescript",
-    starter: '// TypeScript\nfunction greet(name: string): string {\n  return `Hello, ${name}!`;\n}\nconsole.log(greet("Eduvia"));\n',
-  },
+  python: { label: "Python", monaco: "python" },
+  javascript: { label: "JavaScript", monaco: "javascript" },
+  typescript: { label: "TypeScript", monaco: "typescript" },
 };
 
 interface BoardCodeBlockCardProps {
@@ -39,7 +26,6 @@ interface BoardCodeBlockCardProps {
   height: number;
   canEdit: boolean;
   onUpdate: (patch: Partial<CodeRunnerObject>) => void;
-  onOpenInCodeStudio?: (block: CodeRunnerObject) => void;
 }
 
 export function BoardCodeBlockCard({
@@ -47,14 +33,13 @@ export function BoardCodeBlockCard({
   height,
   canEdit,
   onUpdate,
-  onOpenInCodeStudio,
 }: BoardCodeBlockCardProps) {
   const [isRunning, setIsRunning] = useState(false);
   const [lastDurationMs, setLastDurationMs] = useState<number | null>(null);
   const isPinned = Boolean(block.pinned);
 
   const handleRun = async () => {
-    if (isRunning) return;
+    if (isRunning || !block.code.trim()) return;
     setIsRunning(true);
     try {
       const result = await executeCodeInBrowser(block.language, block.code);
@@ -81,32 +66,37 @@ export function BoardCodeBlockCard({
         }
       }}
     >
-      {/* Header: Language Selector + Run + Pin + Open in Code Studio */}
+      {/* Header: Shadcn Language Select + Run + Clear + Pin */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <select
+          <Select
             value={block.language}
             disabled={!canEdit}
-            onChange={(e) => {
-              const lang = e.target.value as CodeRunnerLanguage;
+            onValueChange={(val) => {
+              if (!val) return;
+              const lang = val as CodeRunnerLanguage;
+              setLastDurationMs(null);
               onUpdate({
                 language: lang,
-                code: block.code.trim()
-                  ? block.code
-                  : LANGUAGE_META[lang].starter,
+                output: "",
+                errorOutput: "",
               });
             }}
-            className="h-7 rounded-lg border border-border/70 bg-muted/40 px-2 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
           >
-            <option value="python">Python</option>
-            <option value="javascript">JavaScript</option>
-            <option value="typescript">TypeScript</option>
-          </select>
+            <SelectTrigger className="h-7 min-w-28 w-auto text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="python">Python</SelectItem>
+              <SelectItem value="javascript">JavaScript</SelectItem>
+              <SelectItem value="typescript">TypeScript</SelectItem>
+            </SelectContent>
+          </Select>
 
           <Button
             type="button"
             size="xs"
-            disabled={isRunning}
+            disabled={isRunning || !block.code.trim()}
             onClick={() => void handleRun()}
             title="Run code (Ctrl+Enter)"
             className="h-7 gap-1 rounded-lg px-2.5 text-xs"
@@ -126,23 +116,14 @@ export function BoardCodeBlockCard({
               type="button"
               variant="ghost"
               size="icon-xs"
-              onClick={() => onUpdate({ output: "", errorOutput: "" })}
+              onClick={() => {
+                setLastDurationMs(null);
+                onUpdate({ output: "", errorOutput: "" });
+              }}
               title="Clear output"
               className="size-6.5"
             >
               <Eraser className="size-3.5" />
-            </Button>
-          ) : null}
-          {onOpenInCodeStudio ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => onOpenInCodeStudio(block)}
-              title="Open in full Code Studio"
-              className="size-6.5"
-            >
-              <ExternalLink className="size-3.5" />
             </Button>
           ) : null}
           {canEdit ? (
@@ -168,7 +149,7 @@ export function BoardCodeBlockCard({
         </div>
       </div>
 
-      {/* Monaco Code Editor */}
+      {/* Monaco Code Editor (Starts Completely Empty) */}
       <div className="overflow-hidden rounded-lg border border-border/70 bg-[#1e1e1e]">
         <Editor
           height={editorHeight}
@@ -213,7 +194,7 @@ export function BoardCodeBlockCard({
             </>
           ) : (
             <span className="text-zinc-500">
-              Press Run (Ctrl+Enter) to execute…
+              Write code above and press Run (Ctrl+Enter)…
             </span>
           )}
         </pre>
