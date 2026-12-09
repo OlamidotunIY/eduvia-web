@@ -14,6 +14,31 @@ export type ParentInvitationBillingInterval =
   | "quarterly"
   | "annually";
 
+export interface OrgParentDirectoryItem {
+  parentUserId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  avatarUrl: string | null;
+  phoneNumber: string | null;
+  activeSubscriptionsCount: number;
+  totalSubscriptionsCount: number;
+  children: Array<{
+    studentId: string;
+    firstName: string;
+    lastName: string;
+    gradeLevel: string | null;
+    enrollments: Array<{
+      enrollmentId: string;
+      classroomId: string;
+      classroomName: string;
+      subjectName: string;
+      status: string;
+    }>;
+  }>;
+  joinedAt: string;
+}
+
 export interface ParentInvitationSummary {
   id: string;
   orgId: string;

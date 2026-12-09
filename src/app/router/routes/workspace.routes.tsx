@@ -38,6 +38,7 @@ import {
   MyChildrenPage,
   ParentBillingPage,
 } from "@/features/parent-workspace";
+import { OrganizationParentsPage } from "@/features/parent-invitations";
 import { NotificationsPage } from "@/features/notifications";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 
@@ -96,6 +97,7 @@ export const workspaceRoutes: RouteObject[] = [
       },
       { path: APP_ROUTES.SUBJECTS, element: <SubjectsPage /> },
       { path: APP_ROUTES.MEMBERS, element: <TeamMembersPage /> },
+      { path: APP_ROUTES.PARENTS, element: <OrganizationParentsPage /> },
       { path: APP_ROUTES.ROLES, element: <RolesPermissionsPage /> },
       { path: APP_ROUTES.APPLICATIONS, element: <ApplicationsPage /> },
       {

@@ -23,12 +23,20 @@ export interface OrgTuitionPlanOption {
   isActive: boolean;
 }
 
+export function useOrgParentsQuery(orgId: string | undefined) {
+  return useQuery({
+    queryKey: ["orgs", orgId ?? "", "parents"],
+    queryFn: () => parentInvitationsApi.listOrgParents(orgId!),
+    enabled: Boolean(orgId),
+  });
+}
+
 export function useOrgTuitionPlansQuery(orgId: string | undefined) {
   return useQuery({
     queryKey: ["orgs", orgId ?? "", "subscription-plans"],
     queryFn: async (): Promise<OrgTuitionPlanOption[]> => {
       const res = await apiClient.get<OrgTuitionPlanOption[]>(
-        `/orgs/${orgId}/plans`,
+        `/orgs/${orgId}/subscription-plans`,
       );
       return Array.isArray(res.data)
         ? res.data.filter((p) => p.isActive !== false)

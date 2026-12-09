@@ -71,6 +71,7 @@ const teacherGroups: NavigationGroup[] = [
 const organizationManagementGroup: NavigationGroup = {
   label: 'Organization',
   items: [
+    { label: 'Parents', to: APP_ROUTES.PARENTS, icon: Users },
     { label: 'Team & Members', to: '/organization/members', icon: UsersRound, requiredPermission: 'members:read' },
     { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, requiredPermission: 'roles:read' },
     { label: 'Applications', to: '/organization/applications', icon: UserCheck, requiredPermission: 'applications:read' },

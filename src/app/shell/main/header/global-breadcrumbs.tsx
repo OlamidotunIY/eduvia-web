@@ -84,6 +84,12 @@ export function GlobalBreadcrumbs() {
         { label: "Team & Members" },
       ];
     }
+    if (pathname === APP_ROUTES.PARENTS) {
+      return [
+        { label: "Organization", href: APP_ROUTES.PARENTS },
+        { label: "Parents & Families" },
+      ];
+    }
     if (pathname === APP_ROUTES.ROLES) {
       return [
         { label: "Organization", href: APP_ROUTES.MEMBERS },

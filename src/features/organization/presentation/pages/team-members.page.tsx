@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, MailPlus, PauseCircle, Plus, UsersRound } from "lucide-react";
+import { Check, PauseCircle, Plus, UsersRound } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -18,10 +18,6 @@ import {
   MembersTable,
   SuspendMemberDialog,
 } from "../components";
-import {
-  InviteParentDialog,
-  ParentInvitationsTable,
-} from "@/features/parent-invitations";
 
 export function TeamMembersPage() {
   const currentUserBootstrap = sessionStore((state) => state.currentUser);
@@ -34,7 +30,6 @@ export function TeamMembersPage() {
 
   // Dialogs state
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [isParentInviteOpen, setIsParentInviteOpen] = useState(false);
   const [roleTargetMember, setRoleTargetMember] =
     useState<OrganizationMemberRecord | null>(null);
   const [suspendTargetMember, setSuspendTargetMember] =
@@ -110,26 +105,14 @@ export function TeamMembersPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {organizationId && (
-            <Button
-              variant="outline"
-              onClick={() => setIsParentInviteOpen(true)}
-              className="font-medium shadow-xs gap-1.5 h-9 px-4 rounded-lg text-xs"
-            >
-              <MailPlus className="size-4 text-primary" />
-              <span>Invite parent</span>
-            </Button>
-          )}
-          <Button
-            onClick={() => setIsInviteOpen(true)}
-            disabled={!canInvite && permissions.length > 0}
-            className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium shadow-xs gap-1.5 h-9 px-4 rounded-lg text-xs"
-          >
-            <Plus className="size-4" />
-            <span>Invite member</span>
-          </Button>
-        </div>
+        <Button
+          onClick={() => setIsInviteOpen(true)}
+          disabled={!canInvite && permissions.length > 0}
+          className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium shadow-xs gap-1.5 h-9 px-4 rounded-lg self-start sm:self-auto text-xs"
+        >
+          <Plus className="size-4" />
+          <span>Invite member</span>
+        </Button>
       </div>
 
       {/* Top 3 Summary Metric Cards */}
@@ -203,23 +186,7 @@ export function TeamMembersPage() {
         }
       />
 
-      {/* Parent Direct Enrollment Invitations */}
-      {organizationId && (
-        <ParentInvitationsTable
-          organizationId={organizationId}
-          onInviteClick={() => setIsParentInviteOpen(true)}
-        />
-      )}
-
       {/* Dialogs */}
-      {organizationId && (
-        <InviteParentDialog
-          open={isParentInviteOpen}
-          onOpenChange={setIsParentInviteOpen}
-          organizationId={organizationId}
-        />
-      )}
-
       <InviteMemberDialog
         open={isInviteOpen}
         onOpenChange={setIsInviteOpen}

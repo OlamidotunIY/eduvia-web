@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Check,
   Copy,
-  GraduationCap,
   Link2,
   Loader2,
   Mail,
@@ -61,6 +60,18 @@ const WEEKDAYS = [
 
 const CURRENCIES = ["USD", "CAD", "GBP", "EUR", "NGN"];
 
+const BILLING_INTERVAL_LABELS: Record<ParentInvitationBillingInterval, string> =
+  {
+    monthly: "Monthly",
+    quarterly: "Quarterly",
+    annually: "Annually",
+  };
+
+const FORMAT_LABELS: Record<string, string> = {
+  one_on_one: "1-on-1 Private",
+  group: "Group Class",
+};
+
 export interface InviteParentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -94,10 +105,9 @@ export function InviteParentDialog({
   );
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
 
-  // Parent & child fields
+  // Parent details
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [inviteeName, setInviteeName] = useState("");
-  const [studentNameHint, setStudentNameHint] = useState("");
   const [classroomId, setClassroomId] = useState(defaultClassroomId ?? "");
 
   // Inline create classroom state
@@ -133,13 +143,20 @@ export function InviteParentDialog({
   const effectiveNewClassSubjectId = newClassSubjectId || subjects[0]?.id || "";
   const effectivePlanId = planId || plans[0]?.id || "";
 
+  const selectedClassroom = activeClassrooms.find(
+    (c) => c.id === effectiveClassroomId,
+  );
+  const selectedNewSubject = subjects.find(
+    (s) => s.id === effectiveNewClassSubjectId,
+  );
+  const selectedPlan = plans.find((p) => p.id === effectivePlanId);
+
   const resetForAnother = () => {
     setSentResult(null);
     setCopied(false);
     setErrorMessage(null);
     setInviteeEmail("");
     setInviteeName("");
-    setStudentNameHint("");
     setPersonalNote("");
   };
 
@@ -247,7 +264,6 @@ export function InviteParentDialog({
       const result = await createInvitation.mutateAsync({
         inviteeEmail: inviteeEmail.trim().toLowerCase(),
         inviteeName: inviteeName.trim() || undefined,
-        studentNameHint: studentNameHint.trim() || undefined,
         classroomId: effectiveClassroomId,
         pricingMode,
         planId: pricingMode === "existing_plan" ? effectivePlanId : undefined,
@@ -299,7 +315,7 @@ export function InviteParentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="size-5 text-primary" />
@@ -307,45 +323,40 @@ export function InviteParentDialog({
           </DialogTitle>
           <DialogDescription>
             Send a direct enrollment offer with pre-set classroom placement and
-            tuition terms. Works for both new and existing parents (1 child per
-            invite).
+            tuition terms (1 child per invite).
           </DialogDescription>
         </DialogHeader>
 
         {sentResult ? (
           <div className="space-y-5 py-2">
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                  <Check className="size-4" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">
-                    Invitation ready for {sentResult.invitation.inviteeEmail}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {sentResult.emailSent
-                      ? "We emailed the parent a branded invitation link. You can also copy the direct link below to share via WhatsApp or SMS."
-                      : "Email delivery is not configured in this environment, so copy and share the direct invitation link below."}
-                  </p>
-                </div>
+            <div className="flex items-start gap-3 rounded-lg bg-emerald-500/10 px-4 py-3 text-emerald-700 dark:text-emerald-300">
+              <Check className="mt-0.5 size-4 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold">
+                  Invitation ready for {sentResult.invitation.inviteeEmail}
+                </p>
+                <p className="text-xs opacity-90">
+                  {sentResult.emailSent
+                    ? "We emailed the parent a branded invitation link. You can also copy the direct link below."
+                    : "Copy and share the direct invitation link below with the parent."}
+                </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="divide-y divide-border/60 border-y border-border/60 text-sm">
+              <div className="flex items-center justify-between py-2.5">
                 <span className="text-muted-foreground">Classroom</span>
                 <span className="font-medium">
                   {sentResult.invitation.classroomName}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between py-2.5">
                 <span className="text-muted-foreground">Subject</span>
                 <span className="font-medium">
                   {sentResult.invitation.subjectName}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between py-2.5">
                 <span className="text-muted-foreground">Tuition Offer</span>
                 <span className="font-semibold text-primary">
                   {formatMinorPrice(
@@ -358,7 +369,7 @@ export function InviteParentDialog({
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Link2 className="size-3.5" />
                 Direct Enrollment Link
@@ -390,7 +401,7 @@ export function InviteParentDialog({
               </div>
             </div>
 
-            <DialogFooter className="flex-col sm:flex-row gap-2">
+            <DialogFooter className="flex-col gap-2 sm:flex-row">
               <Button
                 type="button"
                 variant="outline"
@@ -415,9 +426,9 @@ export function InviteParentDialog({
 
             {/* Section 1: Parent Details */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="invite-parent-email">
-                  Parent Email Address <span className="text-destructive">*</span>
+                  Parent Email <span className="text-destructive">*</span>
                 </Label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -434,7 +445,9 @@ export function InviteParentDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="invite-parent-name">Parent Name (Optional)</Label>
+                <Label htmlFor="invite-parent-name">
+                  Parent Name (Optional)
+                </Label>
                 <Input
                   id="invite-parent-name"
                   placeholder="e.g., Mrs. Ade"
@@ -442,23 +455,12 @@ export function InviteParentDialog({
                   onChange={(e) => setInviteeName(e.target.value)}
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-child-hint">Child's Name Hint (Optional)</Label>
-                <Input
-                  id="invite-child-hint"
-                  placeholder="e.g., Darasimi"
-                  value={studentNameHint}
-                  onChange={(e) => setStudentNameHint(e.target.value)}
-                />
-              </div>
             </div>
 
-            {/* Section 2: Classroom Selection or Inline Creation */}
-            <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
+            {/* Section 2: Target Classroom (Cardless) */}
+            <div className="space-y-3 border-t border-border/60 pt-4">
               <div className="flex items-center justify-between gap-2">
-                <Label className="flex items-center gap-1.5 text-sm font-semibold">
-                  <GraduationCap className="size-4 text-primary" />
+                <Label className="text-sm font-semibold">
                   Target Classroom <span className="text-destructive">*</span>
                 </Label>
                 <Button
@@ -466,7 +468,7 @@ export function InviteParentDialog({
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowNewClassroom((v) => !v)}
-                  className="h-7 gap-1 text-xs text-primary"
+                  className="h-7 gap-1 px-2 text-xs text-primary"
                 >
                   {showNewClassroom ? (
                     <>
@@ -483,16 +485,12 @@ export function InviteParentDialog({
               </div>
 
               {showNewClassroom ? (
-                <div className="space-y-3 rounded-lg border border-primary/25 bg-background p-3">
-                  <p className="text-xs text-muted-foreground">
-                    Create a classroom right here and automatically attach it to
-                    this parent invitation.
-                  </p>
+                <div className="space-y-3 pl-0.5">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label className="text-xs">Classroom Name</Label>
                       <Input
-                        placeholder="e.g., Darasimi Grade 10 Math"
+                        placeholder="e.g., Grade 10 Math (1-on-1)"
                         value={newClassName}
                         onChange={(e) => setNewClassName(e.target.value)}
                       />
@@ -503,8 +501,12 @@ export function InviteParentDialog({
                         value={effectiveNewClassSubjectId}
                         onValueChange={(v) => setNewClassSubjectId(v ?? "")}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select subject" />
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select subject">
+                            {selectedNewSubject
+                              ? selectedNewSubject.name
+                              : "Select subject"}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {subjects.map((subj) => (
@@ -530,7 +532,7 @@ export function InviteParentDialog({
                             className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                               active
                                 ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                                : "border-border bg-transparent text-muted-foreground hover:bg-muted"
                             }`}
                           >
                             {day.label}
@@ -540,7 +542,7 @@ export function InviteParentDialog({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2.5">
                     <div className="space-y-1">
                       <Label className="text-xs">Start Time</Label>
                       <Input
@@ -594,8 +596,12 @@ export function InviteParentDialog({
                     value={effectiveClassroomId}
                     onValueChange={(v) => setClassroomId(v ?? "")}
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select an active classroom..." />
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select an active classroom...">
+                        {selectedClassroom
+                          ? `${selectedClassroom.name} (${selectedClassroom.lessonDurationMins} min • cap ${selectedClassroom.maxStudents})`
+                          : "Select an active classroom..."}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {activeClassrooms.map((cls) => (
@@ -609,16 +615,16 @@ export function InviteParentDialog({
                   {activeClassrooms.length === 0 && (
                     <p className="text-xs text-amber-600 dark:text-amber-400">
                       No active classrooms yet. Click{" "}
-                      <strong>+ Create New Classroom</strong> above to create one
-                      inline.
+                      <strong>+ Create New Classroom</strong> above to create
+                      one inline.
                     </p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Section 3: Pricing Mode */}
-            <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
+            {/* Section 3: Tuition & Pricing (Cardless) */}
+            <div className="space-y-3 border-t border-border/60 pt-4">
               <Label className="text-sm font-semibold">Tuition & Pricing</Label>
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -647,7 +653,7 @@ export function InviteParentDialog({
                     className={`rounded-lg border p-2.5 text-left transition-all ${
                       pricingMode === mode.id
                         ? "border-primary bg-primary/10 ring-1 ring-primary"
-                        : "border-border bg-background hover:bg-muted/50"
+                        : "border-border bg-transparent hover:bg-muted/40"
                     }`}
                   >
                     <p className="text-xs font-semibold text-foreground">
@@ -667,8 +673,16 @@ export function InviteParentDialog({
                     value={effectivePlanId}
                     onValueChange={(v) => setPlanId(v ?? "")}
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose a tuition plan..." />
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Choose a tuition plan...">
+                        {selectedPlan
+                          ? `${selectedPlan.name} — ${formatMinorPrice(
+                              selectedPlan.priceAmount,
+                              selectedPlan.currency,
+                              selectedPlan.billingInterval,
+                            )}`
+                          : "Choose a tuition plan..."}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {plans.map((p) => (
@@ -683,7 +697,7 @@ export function InviteParentDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  {plans.length === 0 && (
+                  {plans.length === 0 && !plansQuery.isLoading && (
                     <p className="text-xs text-muted-foreground">
                       No active tuition plans found. Switch to{" "}
                       <strong>Custom Price</strong> or{" "}
@@ -712,8 +726,8 @@ export function InviteParentDialog({
                       value={currency}
                       onValueChange={(v) => setCurrency(v ?? "USD")}
                     >
-                      <SelectTrigger>
-                        <SelectValue />
+                      <SelectTrigger className="w-full">
+                        <SelectValue>{currency}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {CURRENCIES.map((c) => (
@@ -734,8 +748,10 @@ export function InviteParentDialog({
                         )
                       }
                     >
-                      <SelectTrigger>
-                        <SelectValue />
+                      <SelectTrigger className="w-full">
+                        <SelectValue>
+                          {BILLING_INTERVAL_LABELS[billingInterval]}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="monthly">Monthly</SelectItem>
@@ -748,10 +764,10 @@ export function InviteParentDialog({
               )}
 
               {pricingMode === "waived_offline" && (
-                <p className="rounded-lg border border-border/70 bg-background px-3 py-2 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   The parent will confirm enrollment online with{" "}
                   <strong>$0 due</strong>. Use this for scholarships or families
-                  billed offline via invoice/bank transfer.
+                  billed offline.
                 </p>
               )}
 
@@ -762,8 +778,10 @@ export function InviteParentDialog({
                     value={selectedFormat}
                     onValueChange={(v) => setSelectedFormat(v ?? "one_on_one")}
                   >
-                    <SelectTrigger>
-                      <SelectValue />
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {FORMAT_LABELS[selectedFormat] ?? selectedFormat}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="one_on_one">1-on-1 Private</SelectItem>
@@ -795,14 +813,14 @@ export function InviteParentDialog({
             </div>
 
             {/* Section 4: Personal Note */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 border-t border-border/60 pt-4">
               <Label htmlFor="invite-personal-note">
-                Personal Note to Parent (Optional)
+                Personal Note (Optional)
               </Label>
               <Textarea
                 id="invite-personal-note"
                 rows={2}
-                placeholder="e.g., Excited to welcome Darasimi to our Grade 10 Math program!"
+                placeholder="e.g., Excited to welcome your family to our Grade 10 Math program!"
                 value={personalNote}
                 onChange={(e) => setPersonalNote(e.target.value)}
               />

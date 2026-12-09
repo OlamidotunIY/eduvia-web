@@ -3,12 +3,20 @@ import type {
   CompleteParentInvitationResponse,
   CreateParentInvitationInput,
   CreateParentInvitationResponse,
+  OrgParentDirectoryItem,
   ParentInvitationCheckoutIntentResponse,
   ParentInvitationSummary,
   PublicParentInvitationPreview,
 } from "../domain/parent-invitation.types";
 
 export const parentInvitationsApi = {
+  async listOrgParents(orgId: string): Promise<OrgParentDirectoryItem[]> {
+    const res = await apiClient.get<OrgParentDirectoryItem[]>(
+      `/orgs/${orgId}/parents`,
+    );
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   async listOrgInvitations(
     orgId: string,
     params?: { status?: string; classroomId?: string },
