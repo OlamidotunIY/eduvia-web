@@ -705,6 +705,12 @@ export function useCommandCenterSession() {
                 .filter((c): c is AiCitation => c !== null);
 
               const usage = parseTurnUsage(evt.data.usage);
+              const rawDoneText =
+                evt.data.assistant_message ?? evt.data.assistantMessage;
+              const finalAssistantMessage =
+                typeof rawDoneText === "string" && rawDoneText.trim()
+                  ? rawDoneText
+                  : accumulated;
 
               currentToolSteps = currentToolSteps.map((step) =>
                 step.status === "running"
@@ -716,14 +722,22 @@ export function useCommandCenterSession() {
                   : step,
               );
 
-              updateAssistantMessage({
-                statusLabel: undefined,
-                activeTools: [],
-                toolSteps: currentToolSteps,
-                isStreaming: false,
-                ...(citations.length > 0 ? { citations } : {}),
-                ...(usage ? { usage } : {}),
-              });
+              updateAssistantMessage(
+                {
+                  ...(finalAssistantMessage
+                    ? { content: finalAssistantMessage }
+                    : {}),
+                  statusLabel: undefined,
+                  activeTools: [],
+                  toolSteps: currentToolSteps,
+                  isStreaming: false,
+                  ...(citations.length > 0 ? { citations } : {}),
+                  ...(usage ? { usage } : {}),
+                },
+                finalAssistantMessage
+                  ? finalAssistantMessage.slice(0, 80)
+                  : undefined,
+              );
             } else if (evt.event === "error") {
               const msg =
                 typeof evt.data.message === "string"
