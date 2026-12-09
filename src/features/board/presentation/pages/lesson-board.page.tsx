@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -23,6 +24,7 @@ import type {
   BoardMode,
   BoardSurfaceStyle,
   CodeRunnerObject,
+  LessonBoard,
   MediaObject,
   WhiteboardObject,
 } from "@/shared/domain";
@@ -37,6 +39,7 @@ import {
 } from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
+  boardByLessonQueryKey,
   boardRealtimeService,
   boardSessionStore,
   canRedo,
@@ -74,7 +77,7 @@ import { CodeStudioWorkspace } from "../components/code-studio/code-studio-works
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
-const SAVE_DEBOUNCE_MS = 1200;
+const SAVE_DEBOUNCE_MS = 450;
 
 function readCachedBoardObjects(boardId: string): WhiteboardObject[] {
   try {
@@ -167,6 +170,7 @@ function normalizeUiMode(rawMode?: string): BoardUiMode {
 export function LessonBoardPage() {
   const { lessonId = "" } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const currentUser = sessionStore((s) => s.currentUser);
   const userType = currentUser?.user?.userType;
   const currentUserId = currentUser?.user?.id ?? "";
@@ -238,6 +242,12 @@ export function LessonBoardPage() {
   const boardRootRef = useRef<HTMLDivElement | null>(null);
   const allStrokes = history.present;
   const saveTimerRef = useRef<number | null>(null);
+  const pendingPersistRef = useRef<{
+    boardId: string;
+    strokes: BoardCanvasStroke[];
+    objects: WhiteboardObject[];
+    surfaceStyle: BoardSurfaceStyle;
+  } | null>(null);
   const hydratedBoardIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -312,9 +322,41 @@ export function LessonBoardPage() {
 
     return () => {
       unsubscribe();
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const pending = pendingPersistRef.current;
+      if (pending) {
+        pendingPersistRef.current = null;
+        void lessonBoardApi.saveCanvasState(pending.boardId, {
+          strokes: pending.strokes,
+          objects: pending.objects,
+          surfaceStyle: pending.surfaceStyle,
+        });
+      }
     };
   }, [boardId, setSurfaceStyle]);
+
+  const flushPendingPersist = useCallback(async () => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingPersistRef.current;
+    if (!pending) return;
+    pendingPersistRef.current = null;
+    try {
+      await lessonBoardApi.saveCanvasState(pending.boardId, {
+        strokes: pending.strokes,
+        objects: pending.objects,
+        surfaceStyle: pending.surfaceStyle,
+      });
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+    }
+  }, [setSaveStatus]);
 
   const schedulePersist = useCallback(
     (
@@ -325,23 +367,42 @@ export function LessonBoardPage() {
       if (!boardId) return;
       const objectsToSave = nextObjects ?? objectsRef.current;
       writeCachedBoardObjects(boardId, objectsToSave);
+
+      // Keep React Query cache immediately in sync so leaving & re-joining never hydrates stale strokes
+      if (lessonId) {
+        queryClient.setQueryData<LessonBoard>(
+          boardByLessonQueryKey(lessonId),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  canvasState: {
+                    ...prev.canvasState,
+                    strokes: nextStrokes,
+                    objects: objectsToSave,
+                    surfaceStyle: nextSurface,
+                  },
+                }
+              : prev,
+        );
+      }
+
+      pendingPersistRef.current = {
+        boardId,
+        strokes: nextStrokes,
+        objects: objectsToSave,
+        surfaceStyle: nextSurface,
+      };
+
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       setSaveStatus("saving");
 
-      saveTimerRef.current = window.setTimeout(async () => {
-        try {
-          await lessonBoardApi.saveCanvasState(boardId, {
-            strokes: nextStrokes,
-            objects: objectsToSave,
-            surfaceStyle: nextSurface,
-          });
-          setSaveStatus("saved");
-        } catch {
-          setSaveStatus("error");
-        }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        void flushPendingPersist();
       }, SAVE_DEBOUNCE_MS);
     },
-    [boardId, setSaveStatus],
+    [boardId, flushPendingPersist, lessonId, queryClient, setSaveStatus],
   );
 
   const activeUiMode: BoardUiMode = normalizeUiMode(board?.mode);
@@ -565,12 +626,13 @@ export function LessonBoardPage() {
   }, [activeWorkspaceKey, boardId, handleUpsertBoardObject, setSurfaceView, surfaceView]);
 
   const handleLeaveSession = useCallback(() => {
+    void flushPendingPersist();
     liveKitDisconnectRef.current?.();
     if (document.fullscreenElement) {
       void document.exitFullscreen?.();
     }
     navigate(lessonRoute(lessonId));
-  }, [lessonId, navigate]);
+  }, [flushPendingPersist, lessonId, navigate]);
 
   const registerLiveKitDisconnect = useCallback((fn: () => void) => {
     liveKitDisconnectRef.current = fn;

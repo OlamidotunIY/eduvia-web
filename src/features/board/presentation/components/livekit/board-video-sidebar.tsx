@@ -17,7 +17,8 @@ import {
   type Participant,
   type RemoteTrack,
 } from "livekit-client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useUserSettingsQuery } from "@/features/settings/application/use-user-settings";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { boardLiveKitApi } from "../../../infrastructure/rest/board-livekit.api";
@@ -100,6 +101,33 @@ export function BoardVideoSidebar({
   const [localCamOn, setLocalCamOn] = useState(false);
   const [unmutePrompt, setUnmutePrompt] = useState(false);
 
+  const settingsQuery = useUserSettingsQuery();
+  const avPrefs = useMemo(() => {
+    const raw = (settingsQuery.data?.audioVideo ?? {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      camera: typeof raw.camera === "string" ? raw.camera : "default",
+      microphone:
+        typeof raw.microphone === "string" ? raw.microphone : "default",
+      speakers: typeof raw.speakers === "string" ? raw.speakers : "default",
+      noiseSuppression:
+        typeof raw.noiseSuppression === "boolean"
+          ? raw.noiseSuppression
+          : true,
+      echoCancellation:
+        typeof raw.echoCancellation === "boolean"
+          ? raw.echoCancellation
+          : true,
+      autoGain: typeof raw.autoGain === "boolean" ? raw.autoGain : true,
+    };
+  }, [settingsQuery.data]);
+  const avPrefsRef = useRef(avPrefs);
+  useEffect(() => {
+    avPrefsRef.current = avPrefs;
+  }, [avPrefs]);
+
   const roomRef = useRef<Room | null>(null);
   const audioContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -136,14 +164,26 @@ export function BoardVideoSidebar({
 
   useEffect(() => {
     let cancelled = false;
+    const initAv = avPrefsRef.current;
     const room = new Room({
       adaptiveStream: true,
       dynacast: true,
       audioCaptureDefaults: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        ...(initAv.microphone && initAv.microphone !== "default"
+          ? { deviceId: initAv.microphone }
+          : {}),
+        echoCancellation: initAv.echoCancellation,
+        noiseSuppression: initAv.noiseSuppression,
+        autoGainControl: initAv.autoGain,
       },
+      videoCaptureDefaults: {
+        ...(initAv.camera && initAv.camera !== "default"
+          ? { deviceId: initAv.camera }
+          : {}),
+      },
+      ...(initAv.speakers && initAv.speakers !== "default"
+        ? { audioOutput: { deviceId: initAv.speakers } }
+        : {}),
     });
     roomRef.current = room;
 
@@ -214,9 +254,23 @@ export function BoardVideoSidebar({
           return;
         }
         setConnState("connected");
-        // Audio-first: try enabling microphone automatically (gracefully stays muted if permission denied)
+        // Apply preferred speaker output device from Audio & Video settings
+        const latestAv = avPrefsRef.current;
+        if (latestAv.speakers && latestAv.speakers !== "default") {
+          void room
+            .switchActiveDevice("audiooutput", latestAv.speakers)
+            .catch(() => {});
+        }
+        // Audio-first: try enabling microphone automatically with user's chosen device & DSP prefs
         try {
-          await room.localParticipant.setMicrophoneEnabled(true);
+          await room.localParticipant.setMicrophoneEnabled(true, {
+            ...(latestAv.microphone && latestAv.microphone !== "default"
+              ? { deviceId: latestAv.microphone }
+              : {}),
+            echoCancellation: latestAv.echoCancellation,
+            noiseSuppression: latestAv.noiseSuppression,
+            autoGainControl: latestAv.autoGain,
+          });
         } catch {
           // User can click Mic button to grant permission
         }
@@ -237,12 +291,58 @@ export function BoardVideoSidebar({
     };
   }, [boardId, displayName, onRegisterDisconnect, syncParticipants]);
 
+  // Live-apply Audio & Video Settings changes (camera, mic, speakers, noise suppression/AEC/AGC) mid-lesson
+  useEffect(() => {
+    const room = roomRef.current;
+    if (!room || connState !== "connected") return;
+    if (avPrefs.microphone && avPrefs.microphone !== "default") {
+      void room
+        .switchActiveDevice("audioinput", avPrefs.microphone)
+        .catch(() => {});
+    }
+    if (avPrefs.camera && avPrefs.camera !== "default") {
+      void room
+        .switchActiveDevice("videoinput", avPrefs.camera)
+        .catch(() => {});
+    }
+    if (avPrefs.speakers && avPrefs.speakers !== "default") {
+      void room
+        .switchActiveDevice("audiooutput", avPrefs.speakers)
+        .catch(() => {});
+    }
+    const micPub = room.localParticipant.getTrackPublication(
+      Track.Source.Microphone,
+    );
+    const mediaTrack = micPub?.track?.mediaStreamTrack;
+    if (mediaTrack) {
+      void mediaTrack
+        .applyConstraints({
+          noiseSuppression: avPrefs.noiseSuppression,
+          echoCancellation: avPrefs.echoCancellation,
+          autoGainControl: avPrefs.autoGain,
+        })
+        .catch(() => {});
+    }
+  }, [avPrefs, connState]);
+
   const toggleMic = async () => {
     const room = roomRef.current;
     if (!room || connState !== "connected") return;
     try {
       const next = !room.localParticipant.isMicrophoneEnabled;
-      await room.localParticipant.setMicrophoneEnabled(next);
+      await room.localParticipant.setMicrophoneEnabled(
+        next,
+        next
+          ? {
+              ...(avPrefs.microphone && avPrefs.microphone !== "default"
+                ? { deviceId: avPrefs.microphone }
+                : {}),
+              echoCancellation: avPrefs.echoCancellation,
+              noiseSuppression: avPrefs.noiseSuppression,
+              autoGainControl: avPrefs.autoGain,
+            }
+          : undefined,
+      );
       if (next) setUnmutePrompt(false);
       syncParticipants(room);
     } catch {
@@ -255,7 +355,12 @@ export function BoardVideoSidebar({
     if (!room || connState !== "connected") return;
     try {
       const next = !room.localParticipant.isCameraEnabled;
-      await room.localParticipant.setCameraEnabled(next);
+      await room.localParticipant.setCameraEnabled(
+        next,
+        next && avPrefs.camera && avPrefs.camera !== "default"
+          ? { deviceId: avPrefs.camera }
+          : undefined,
+      );
       syncParticipants(room);
     } catch {
       // ignore camera permission denial
