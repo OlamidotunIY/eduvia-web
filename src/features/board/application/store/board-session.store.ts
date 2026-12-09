@@ -8,8 +8,9 @@ import type {
 import { clampZoom, type ViewportState } from "../engine/viewport-transform";
 
 export type BoardSaveStatus = "idle" | "saving" | "saved" | "error";
-export type BoardDrawerTab = "plan" | "questions" | "materials" | null;
-export type BoardUiMode = "plan" | "teach" | "classwork" | "assignment";
+export type BoardDrawerTab = "guide" | "chat" | null;
+export type BoardUiMode = "teach" | "classwork" | "assignment";
+export type BoardSurfaceView = "board" | "code" | "split";
 export type BoardToolId =
   | "pointer"
   | "select"
@@ -202,6 +203,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   saveStatus: BoardSaveStatus;
   lastSavedAt: string | null;
   activeDrawerTab: BoardDrawerTab;
+  surfaceView: BoardSurfaceView;
   recentOpIds: string[];
 
   initSession: (boardId: string, surfaceStyle?: BoardSurfaceStyle) => void;
@@ -220,6 +222,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   resetViewport: () => void;
   setSaveStatus: (status: BoardSaveStatus) => void;
   setActiveDrawerTab: (tab: BoardDrawerTab) => void;
+  setSurfaceView: (view: BoardSurfaceView) => void;
   recordLocalOpId: (opId: string) => void;
   hasSeenOpId: (opId: string) => boolean;
 }
@@ -251,6 +254,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   saveStatus: "idle",
   lastSavedAt: null,
   activeDrawerTab: null,
+  surfaceView: "board",
   recentOpIds: [],
 
   initSession: (boardId, surfaceStyle) =>
@@ -388,6 +392,8 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
     })),
 
   setActiveDrawerTab: (activeDrawerTab) => set({ activeDrawerTab }),
+
+  setSurfaceView: (surfaceView) => set({ surfaceView }),
 
   recordLocalOpId: (opId) =>
     set((state) => {

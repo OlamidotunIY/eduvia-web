@@ -1,4 +1,4 @@
-import { GripHorizontal, Pin, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
@@ -37,7 +37,7 @@ export function BoardObjectsLayer({
 
   const commitGeometry = (obj: WhiteboardObject, finalBox: ObjectBoxOverride) => {
     if (!onUpdateObject) return;
-    if (obj.type === "graph") {
+    if (obj.type === "graph" || obj.type === "media" || obj.type === "code_runner") {
       onUpdateObject({
         ...obj,
         position: { x: finalBox.x, y: finalBox.y },
@@ -133,10 +133,12 @@ export function BoardObjectsLayer({
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) / scale;
       const dy = (ev.clientY - startY) / scale;
+      const minW = obj.type === "graph" ? 460 : 260;
+      const minH = obj.type === "graph" ? 340 : 180;
       latestBox = {
         ...initBox,
-        width: Math.round(Math.max(460, Math.min(980, initBox.width + dx))),
-        height: Math.round(Math.max(340, Math.min(740, initBox.height + dy))),
+        width: Math.round(Math.max(minW, Math.min(980, initBox.width + dx))),
+        height: Math.round(Math.max(minH, Math.min(740, initBox.height + dy))),
       };
       setBoxOverrides((prev) => ({
         ...prev,
@@ -160,15 +162,25 @@ export function BoardObjectsLayer({
   return (
     <>
       {objects.map((obj) => {
-        const isPinned = obj.type === "graph" && Boolean(obj.pinned);
+        const isPinned =
+          (obj.type === "graph" ||
+            obj.type === "media" ||
+            obj.type === "code_runner") &&
+          Boolean(obj.pinned);
         const baseX =
-          obj.type === "graph" || obj.type === "text"
+          obj.type === "graph" ||
+          obj.type === "text" ||
+          obj.type === "media" ||
+          obj.type === "code_runner"
             ? obj.position.x
             : obj.type === "math_expression"
               ? obj.boundingBox.x
               : 80;
         const baseY =
-          obj.type === "graph" || obj.type === "text"
+          obj.type === "graph" ||
+          obj.type === "text" ||
+          obj.type === "media" ||
+          obj.type === "code_runner"
             ? obj.position.y
             : obj.type === "math_expression"
               ? obj.boundingBox.y
@@ -176,13 +188,23 @@ export function BoardObjectsLayer({
         const baseWidth =
           obj.type === "graph"
             ? Math.max(620, obj.dimensions.width)
-            : obj.type === "text"
-              ? Math.max(200, obj.dimensions.width)
-              : obj.type === "math_expression"
-                ? Math.max(280, obj.boundingBox.width)
-                : 240;
+            : obj.type === "code_runner"
+              ? Math.max(480, obj.dimensions.width)
+              : obj.type === "media"
+                ? Math.max(320, obj.dimensions.width)
+                : obj.type === "text"
+                  ? Math.max(200, obj.dimensions.width)
+                  : obj.type === "math_expression"
+                    ? Math.max(280, obj.boundingBox.width)
+                    : 240;
         const baseHeight =
-          obj.type === "graph" ? Math.max(460, obj.dimensions.height) : 0;
+          obj.type === "graph"
+            ? Math.max(460, obj.dimensions.height)
+            : obj.type === "code_runner"
+              ? Math.max(320, obj.dimensions.height)
+              : obj.type === "media"
+                ? Math.max(240, obj.dimensions.height)
+                : 0;
 
         const box: ObjectBoxOverride = boxOverrides[obj.id] ?? {
           x: baseX,
@@ -293,6 +315,75 @@ export function BoardObjectsLayer({
                 {obj.finalAnswerLatex ? (
                   <div className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 font-mono font-semibold text-primary">
                     = {obj.finalAnswerLatex}
+                  </div>
+                ) : null}
+              </div>
+            ) : obj.type === "media" ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground">
+                    <FileText className="size-3.5 shrink-0 text-primary" />
+                    <span className="truncate">{obj.filename}</span>
+                  </span>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    {canEdit && onUpdateObject ? (
+                      <Button
+                        type="button"
+                        variant={obj.pinned ? "secondary" : "ghost"}
+                        size="icon-xs"
+                        onClick={() =>
+                          onUpdateObject({ ...obj, pinned: !obj.pinned })
+                        }
+                        title={obj.pinned ? "Unpin" : "Pin to board"}
+                        className="size-6"
+                      >
+                        {obj.pinned ? (
+                          <PinOff className="size-3" />
+                        ) : (
+                          <Pin className="size-3" />
+                        )}
+                      </Button>
+                    ) : null}
+                    <a
+                      href={obj.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open in new tab"
+                      className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <ExternalLink className="size-3" />
+                    </a>
+                  </div>
+                </div>
+                {obj.mediaKind === "image" ? (
+                  <img
+                    src={obj.url}
+                    alt={obj.filename}
+                    style={{ maxHeight: Math.max(180, box.height - 44) }}
+                    className="w-full rounded-lg object-contain bg-muted/20"
+                  />
+                ) : (
+                  <iframe
+                    src={obj.url}
+                    title={obj.filename}
+                    style={{ height: Math.max(260, box.height - 44) }}
+                    className="w-full rounded-lg border border-border/60 bg-background"
+                  />
+                )}
+                {canEdit && !isPinned ? (
+                  <div
+                    onPointerDown={(e) => startResize(e, obj, box)}
+                    title="Drag to resize"
+                    className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
+                  >
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                      <path
+                        d="M9 1L1 9M9 5L5 9"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </div>
                 ) : null}
               </div>

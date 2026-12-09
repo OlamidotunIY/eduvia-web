@@ -169,10 +169,10 @@ export function BoardFloatingToolbar({
         : PenTool;
 
   return (
-    <div ref={toolbarRootRef} className="relative flex flex-col items-start">
-      {/* Floating Pop-up anchored cleanly above the toolbar */}
+    <div ref={toolbarRootRef} className="relative flex items-center">
+      {/* Floating Pop-up anchored cleanly to the right of the vertical dock */}
       {openPopover === "pen" && canEdit ? (
-        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+        <div className="absolute left-full top-0 ml-2.5 z-30">
           <PenPopover
             penVariant={penVariant}
             strokeWidth={strokeWidth}
@@ -186,7 +186,7 @@ export function BoardFloatingToolbar({
       ) : null}
 
       {openPopover === "eraser" && canEdit ? (
-        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+        <div className="absolute left-full top-0 ml-2.5 z-30">
           <EraserPopover
             eraserMode={eraserMode}
             eraserWidth={eraserWidth}
@@ -197,7 +197,7 @@ export function BoardFloatingToolbar({
       ) : null}
 
       {openPopover === "shape" && canEdit ? (
-        <div className="absolute bottom-full left-0 mb-2.5 z-30">
+        <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-30">
           <ShapesPopover
             activeTool={activeTool}
             activeShape={activeShape}
@@ -218,9 +218,9 @@ export function BoardFloatingToolbar({
         </div>
       ) : null}
 
-      {/* Compact Redesigned Bottom Toolbar */}
-      <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-background/92 px-2 py-1.5 shadow-lg backdrop-blur-md">
-        <div className="flex items-center gap-0.5">
+      {/* Vertical Left-Edge Drawing Toolbar */}
+      <div className="flex flex-col items-center gap-1 rounded-2xl border border-border/70 bg-background/92 px-1.5 py-2 shadow-lg backdrop-blur-md">
+        <div className="flex flex-col items-center gap-0.5">
           {/* Object Select (Click & Drag Corner Handles to Resize) */}
           <Button
             type="button"
@@ -377,10 +377,10 @@ export function BoardFloatingToolbar({
 
         {canEdit ? (
           <>
-            <div className="mx-0.5 h-5 w-px bg-border/70" />
+            <div className="my-0.5 h-px w-5 bg-border/70" />
 
             {/* Undo / Redo / Clear */}
-            <div className="flex items-center gap-0.5">
+            <div className="flex flex-col items-center gap-0.5">
               <Button
                 type="button"
                 size="icon-xs"

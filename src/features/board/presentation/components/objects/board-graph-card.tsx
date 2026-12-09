@@ -1,4 +1,6 @@
 import {
+  Eye,
+  EyeOff,
   Grid3X3,
   Pin,
   PinOff,
@@ -100,6 +102,9 @@ export function BoardGraphCard({
   const [localEquations, setLocalEquations] = useState<string[]>(
     graph.equations.length > 0 ? graph.equations : ["x"],
   );
+  const [localHiddenEquations, setLocalHiddenEquations] = useState<number[]>(
+    graph.hiddenEquations ?? [],
+  );
   const equations = useMemo(
     () =>
       onUpdateGraph
@@ -109,15 +114,47 @@ export function BoardGraphCard({
         : localEquations,
     [graph.equations, localEquations, onUpdateGraph],
   );
+  const hiddenEquationSet = useMemo(
+    () =>
+      new Set(
+        onUpdateGraph ? (graph.hiddenEquations ?? []) : localHiddenEquations,
+      ),
+    [graph.hiddenEquations, localHiddenEquations, onUpdateGraph],
+  );
   const showGrid = onUpdateGraph ? graph.showGrid !== false : localShowGrid;
   const isPinned = Boolean(graph.pinned);
 
-  const updateEquations = (updater: (prev: string[]) => string[]) => {
-    const next = updater(equations);
+  const toggleEquationVisibility = (idx: number) => {
+    const next = new Set(hiddenEquationSet);
+    if (next.has(idx)) next.delete(idx);
+    else next.add(idx);
+    const arr = Array.from(next).sort((a, b) => a - b);
     if (onUpdateGraph) {
-      onUpdateGraph({ equations: next });
+      onUpdateGraph({ hiddenEquations: arr });
+    } else {
+      setLocalHiddenEquations(arr);
+    }
+  };
+
+  const updateEquations = (
+    updater: (prev: string[]) => string[],
+    removedIndex?: number,
+  ) => {
+    const next = updater(equations);
+    let nextHidden: number[] | undefined;
+    if (removedIndex !== undefined) {
+      nextHidden = Array.from(hiddenEquationSet)
+        .filter((i) => i !== removedIndex)
+        .map((i) => (i > removedIndex ? i - 1 : i));
+    }
+    if (onUpdateGraph) {
+      onUpdateGraph({
+        equations: next,
+        ...(nextHidden !== undefined ? { hiddenEquations: nextHidden } : {}),
+      });
     } else {
       setLocalEquations(next);
+      if (nextHidden !== undefined) setLocalHiddenEquations(nextHidden);
     }
   };
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
@@ -159,9 +196,9 @@ export function BoardGraphCard({
       equations.map((eq, idx) => ({
         eq,
         color: PLOT_COLORS[idx % PLOT_COLORS.length],
-        fn: compileMathFn(eq),
+        fn: hiddenEquationSet.has(idx) ? null : compileMathFn(eq),
       })),
-    [equations],
+    [equations, hiddenEquationSet],
   );
 
   // Sample curves & dynamically detect intercepts/extrema for edited/added equations too
@@ -461,14 +498,22 @@ export function BoardGraphCard({
                 />
               );
             }
+            const isHidden = hiddenEquationSet.has(idx);
             return (
               <span
                 key={`${eq}-${idx}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-xs font-medium text-foreground"
+                className={
+                  isHidden
+                    ? "inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/25 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground opacity-60"
+                    : "inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-xs font-medium text-foreground"
+                }
               >
                 <span
                   className="size-2 rounded-full"
-                  style={{ backgroundColor: color }}
+                  style={{
+                    backgroundColor: color,
+                    opacity: isHidden ? 0.35 : 1,
+                  }}
                 />
                 <button
                   type="button"
@@ -477,15 +522,35 @@ export function BoardGraphCard({
                     setEditDraft(eq);
                   }}
                   title="Click to edit equation"
-                  className="hover:text-primary cursor-pointer"
+                  className={
+                    isHidden
+                      ? "line-through hover:text-primary cursor-pointer"
+                      : "hover:text-primary cursor-pointer"
+                  }
                 >
                   {eq}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleEquationVisibility(idx)}
+                  title={isHidden ? "Show equation on graph" : "Hide equation from graph"}
+                  aria-label={isHidden ? "Show equation" : "Hide equation"}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {isHidden ? (
+                    <EyeOff className="size-3" />
+                  ) : (
+                    <Eye className="size-3" />
+                  )}
                 </button>
                 {equations.length > 1 ? (
                   <button
                     type="button"
                     onClick={() =>
-                      updateEquations((prev) => prev.filter((_, i) => i !== idx))
+                      updateEquations(
+                        (prev) => prev.filter((_, i) => i !== idx),
+                        idx,
+                      )
                     }
                     className="text-muted-foreground hover:text-destructive cursor-pointer"
                     aria-label="Remove equation"

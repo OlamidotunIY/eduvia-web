@@ -1,4 +1,3 @@
-import { Users } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -7,26 +6,35 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   useClassroomDetailQuery,
   useClassroomStudentsQuery,
   useLessonQuery,
-  useOrganizationSubjectsQuery,
 } from "@/features/classroom/application";
 import {
   boardWsConnection,
   lessonWsConnection,
   useScopedWsConnection,
 } from "@/shared/api";
+import { lessonRoute } from "@/shared/constant/routes.constants";
 import type {
   BoardCanvasStroke,
   BoardMode,
   BoardSurfaceStyle,
+  CodeRunnerObject,
+  MediaObject,
   WhiteboardObject,
 } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { sessionStore } from "@/shared/store";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   boardRealtimeService,
@@ -51,17 +59,16 @@ import {
   useRemoveBoardQuestionMutation,
   useSaveBoardPlanMutation,
   useSwitchBoardModeMutation,
-  useUploadBoardMaterialMutation,
   type BoardUiMode,
   type HistoryStack,
 } from "../../application";
-import { lessonBoardApi } from "../../infrastructure";
-import { BoardMaterialsPanel } from "../components/board-materials-panel";
+import { lessonBoardApi, lessonBoardRepository } from "../../infrastructure";
+import { BoardBottomActionBar } from "../components/board-bottom-action-bar";
+import { BoardChatDrawerContent } from "../components/board-chat-drawer";
+import { BoardModeSwitcher } from "../components/board-mode-switcher";
 import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
-import { BoardTopBar } from "../components/board-top-bar";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
-import { StudentClassworkView } from "../components/classwork/student-classwork-view";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
@@ -157,6 +164,7 @@ function normalizeUiMode(rawMode?: string): BoardUiMode {
 
 export function LessonBoardPage() {
   const { lessonId = "" } = useParams<{ lessonId: string }>();
+  const navigate = useNavigate();
   const currentUser = sessionStore((s) => s.currentUser);
   const userType = currentUser?.user?.userType;
   const currentUserId = currentUser?.user?.id ?? "";
@@ -170,7 +178,6 @@ export function LessonBoardPage() {
   const lessonQuery = useLessonQuery(orgId, lessonId);
   const classroomId = lessonQuery.data?.classroomId;
   const classroomQuery = useClassroomDetailQuery(orgId, classroomId);
-  const subjectsQuery = useOrganizationSubjectsQuery(orgId);
   const studentsQuery = useClassroomStudentsQuery(orgId, classroomId);
 
   const activeStudents = useMemo(
@@ -178,12 +185,6 @@ export function LessonBoardPage() {
       (studentsQuery.data ?? []).filter((s) => s.status === "active"),
     [studentsQuery.data],
   );
-
-  const subjectName = classroomQuery.data?.subjectId
-    ? (subjectsQuery.data?.find(
-        (item) => item.id === classroomQuery.data?.subjectId,
-      )?.name ?? null)
-    : null;
 
   useScopedWsConnection(boardWsConnection, "/board", Boolean(boardId));
   useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
@@ -205,23 +206,21 @@ export function LessonBoardPage() {
     boardId,
     lessonId,
   );
-  const uploadMaterialMutation = useUploadBoardMaterialMutation(
-    boardId,
-    lessonId,
-  );
 
   const surfaceStyle = boardSessionStore((s) => s.surfaceStyle);
+  const surfaceView = boardSessionStore((s) => s.surfaceView);
   const saveStatus = boardSessionStore((s) => s.saveStatus);
   const activeDrawerTab = boardSessionStore((s) => s.activeDrawerTab);
   const initSession = boardSessionStore((s) => s.initSession);
   const setSurfaceStyle = boardSessionStore((s) => s.setSurfaceStyle);
+  const setSurfaceView = boardSessionStore((s) => s.setSurfaceView);
   const setSaveStatus = boardSessionStore((s) => s.setSaveStatus);
   const setActiveDrawerTab = boardSessionStore((s) => s.setActiveDrawerTab);
 
-  // Local Plan mode toggle (Plan is teacher-only UI workspace; Teach/Classwork/Assignment sync to backend)
-  const [isPlanModeActive, setIsPlanModeActive] = useState(false);
   // Multi-student switcher for Classwork & Assignment modes ("shared" or studentId)
   const [selectedStudentId, setSelectedStudentId] = useState<string>("shared");
+  const [isAttachQuestionOpen, setIsAttachQuestionOpen] = useState(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
 
   const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
     createHistory([]),
@@ -342,15 +341,13 @@ export function LessonBoardPage() {
     [boardId, setSaveStatus],
   );
 
-  const backendMode = normalizeUiMode(board?.mode);
-  const activeUiMode: BoardUiMode =
-    canManageBoard && isPlanModeActive ? "plan" : backendMode;
+  const activeUiMode: BoardUiMode = normalizeUiMode(board?.mode);
 
   // Determine active stroke bucket:
   // - Teach mode: always "shared"
   // - Classwork / Assignment: students write on their own isolated board; teachers can view Shared or any Student's board
   const activeWorkspaceKey = useMemo(() => {
-    if (activeUiMode === "teach" || activeUiMode === "plan") {
+    if (activeUiMode === "teach") {
       return "shared";
     }
     if (!canManageBoard) {
@@ -372,17 +369,11 @@ export function LessonBoardPage() {
   const canEditCanvas = Boolean(
     board &&
       (canManageBoard
-        ? activeUiMode !== "plan"
+        ? true
         : activeUiMode === "classwork" || activeUiMode === "assignment"),
   );
 
   const handleModeChange = (nextMode: BoardUiMode) => {
-    if (nextMode === "plan") {
-      setIsPlanModeActive(true);
-      setActiveDrawerTab(null);
-      return;
-    }
-    setIsPlanModeActive(false);
     switchModeMutation.mutate({ mode: nextMode as BoardMode });
   };
 
@@ -494,11 +485,71 @@ export function LessonBoardPage() {
 
   const handlePinExampleToTeachBoard = (text: string) => {
     handleAddStickyNote(text);
-    if (isPlanModeActive) {
-      setIsPlanModeActive(false);
-      switchModeMutation.mutate({ mode: "teach" });
-    }
+    setActiveDrawerTab(null);
   };
+
+  const handleAttachMediaFile = useCallback(
+    async (file: File, kind: "image" | "pdf") => {
+      if (!boardId) return;
+      setIsUploadingMedia(true);
+      try {
+        let url: string;
+        try {
+          url = await lessonBoardRepository.uploadFile(boardId, file);
+        } catch {
+          // Local data-URL fallback when cloud storage isn't configured in dev
+          url = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ""));
+            reader.onerror = () => reject(new Error("Failed to read file"));
+            reader.readAsDataURL(file);
+          });
+        }
+        const mediaObj: MediaObject = {
+          id: crypto.randomUUID(),
+          type: "media",
+          mediaKind: kind,
+          url,
+          filename: file.name,
+          position: { x: 160 + objectsRef.current.length * 24, y: 120 },
+          dimensions:
+            kind === "pdf"
+              ? { width: 520, height: 420 }
+              : { width: 420, height: 320 },
+          createdAt: new Date().toISOString(),
+        };
+        handleUpsertBoardObject(mediaObj);
+      } finally {
+        setIsUploadingMedia(false);
+      }
+    },
+    [boardId, handleUpsertBoardObject],
+  );
+
+  const handleInsertCodeBlock = useCallback(() => {
+    if (!boardId) return;
+    const codeObj: CodeRunnerObject = {
+      id: crypto.randomUUID(),
+      type: "code_runner",
+      language: "python",
+      code: '# Write Python code and press Run\nfor i in range(1, 6):\n    print(f"{i} squared = {i * i}")\n',
+      workspaceKey: activeWorkspaceKey,
+      position: { x: 140 + objectsRef.current.length * 20, y: 100 },
+      dimensions: { width: 540, height: 360 },
+      createdAt: new Date().toISOString(),
+    };
+    handleUpsertBoardObject(codeObj);
+    if (surfaceView === "code") {
+      setSurfaceView("board");
+    }
+  }, [activeWorkspaceKey, boardId, handleUpsertBoardObject, setSurfaceView, surfaceView]);
+
+  const handleLeaveSession = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+    }
+    navigate(lessonRoute(lessonId));
+  }, [lessonId, navigate]);
 
   const handleDeleteObject = useCallback(
     (objectId: string) => {
@@ -531,155 +582,115 @@ export function LessonBoardPage() {
     );
   }
 
-  const lessonTitle = classroomQuery.data?.name
-    ? `${classroomQuery.data.name}${subjectName ? ` · ${subjectName}` : ""}`
-    : "Lesson Board";
-
-  const showStudentSwitcher =
-    canManageBoard &&
-    (activeUiMode === "classwork" || activeUiMode === "assignment");
-
   return (
     <div
       ref={boardRootRef}
       className={cn(
-        "flex flex-col overflow-hidden bg-background",
+        "relative flex flex-col overflow-hidden bg-background",
         isFullscreen
           ? "fixed inset-0 z-40 h-screen w-screen"
           : "h-full min-h-0 w-full min-w-0 flex-1",
       )}
     >
-      <BoardTopBar
-        lessonId={lessonId}
-        title={lessonTitle}
-        mode={activeUiMode}
-        isConnected={isBoardWsConnected}
-        saveStatus={saveStatus}
-        canManageBoard={canManageBoard}
-        isFullscreen={isFullscreen}
-        activeDrawerTab={activeDrawerTab}
-        questionCount={board.questions?.length ?? 0}
-        onModeChange={handleModeChange}
-        onSelectDrawerTab={setActiveDrawerTab}
-        onToggleFullscreen={handleToggleFullscreen}
-      />
-
-      {/* Multi-student switcher bar in Classwork & Assignment modes */}
-      {showStudentSwitcher ? (
-        <div className="flex h-10 w-full min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-border/60 bg-muted/25 px-3 text-xs">
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground">
-            <Users className="size-3.5 text-primary" />
-            <span>
-              {activeUiMode === "classwork"
-                ? "Live Student Boards:"
-                : "Student Assignment Boards:"}
-            </span>
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setSelectedStudentId("shared")}
-            className={cn(
-              "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
-              selectedStudentId === "shared"
-                ? "bg-primary text-primary-foreground"
-                : "bg-background text-muted-foreground hover:text-foreground border border-border/60",
-            )}
-          >
-            Shared Board
-          </button>
-
-          {activeStudents.map((enrollment) => {
-            const label =
-              [enrollment.learner?.firstName, enrollment.learner?.lastName]
-                .filter(Boolean)
-                .join(" ")
-                .trim() ||
-              enrollment.learner?.email ||
-              `Student ${enrollment.studentId.slice(0, 6)}`;
-            const isSelected = selectedStudentId === enrollment.studentId;
-            return (
-              <button
-                key={enrollment.studentId}
-                type="button"
-                onClick={() => setSelectedStudentId(enrollment.studentId)}
-                className={cn(
-                  "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
-                  isSelected
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-background text-muted-foreground hover:text-foreground border border-border/60",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-
-          {activeStudents.length === 0 ? (
-            <span className="text-[11px] text-muted-foreground">
-              No enrolled learners yet — students will appear here automatically.
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Main Workspace: Full Plan Mode OR Full-Bleed Canvas Stage */}
+      {/* Full-Bleed Live Classroom Stage (No Top Header) */}
       <main className="relative flex flex-1 min-h-0 min-w-0 w-full overflow-hidden">
-        {activeUiMode === "plan" ? (
-          <div className="flex-1 min-h-0 w-full overflow-y-auto bg-background">
-            <BoardPlanDrawerContent
-              organizationId={orgId}
-              classroomId={classroomId}
-              subjectName={subjectName}
-              plan={board.plan}
-              attachedQuestions={board.questions ?? []}
-              canEdit={canManageBoard}
-              isSaving={savePlanMutation.isPending}
-              isCompleting={completePlanMutation.isPending}
-              variant="workspace"
-              onSavePlan={(input) => savePlanMutation.mutate(input)}
-              onCompletePlan={() => completePlanMutation.mutate()}
-              onPinToTeachBoard={handlePinExampleToTeachBoard}
-              onOpenQuestionPicker={(targetMode) => {
-                setIsPlanModeActive(false);
-                switchModeMutation.mutate({ mode: targetMode });
-                setActiveDrawerTab("questions");
-              }}
+        <BoardCanvasStage
+          strokes={visibleStrokes}
+          surfaceStyle={surfaceStyle}
+          canEdit={canEditCanvas}
+          canUndo={canUndo(history)}
+          canRedo={canRedo(history)}
+          onStrokeCommitted={handleStrokeCommitted}
+          onStrokesReplaced={handleStrokesReplaced}
+          onClearCanvas={handleClearCanvas}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onSurfaceStyleChange={handleSurfaceStyleChange}
+          onUpsertBoardObject={handleUpsertBoardObject}
+        >
+          <BoardObjectsLayer
+            objects={objects}
+            canEdit={canEditCanvas}
+            onUpdateObject={handleUpsertBoardObject}
+            onDeleteObject={handleDeleteObject}
+          />
+        </BoardCanvasStage>
+
+        {/* Bottom Dock: Left = 3-Mode Tabs (+ Student Switcher), Center = Primary Classroom Action Bar */}
+        <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
+          <BoardModeSwitcher
+            mode={activeUiMode}
+            canManageBoard={canManageBoard}
+            students={activeStudents}
+            selectedStudentId={selectedStudentId}
+            onModeChange={handleModeChange}
+            onSelectStudent={setSelectedStudentId}
+          />
+
+          <div className="flex-1 flex justify-center">
+            <BoardBottomActionBar
+              canManageBoard={canManageBoard}
+              canEdit={canEditCanvas}
+              isConnected={isBoardWsConnected}
+              saveStatus={saveStatus}
+              surfaceStyle={surfaceStyle}
+              surfaceView={surfaceView}
+              activeDrawerTab={activeDrawerTab}
+              isFullscreen={isFullscreen}
+              questionCount={board.questions?.length ?? 0}
+              isUploadingMedia={isUploadingMedia}
+              onOpenAttachQuestion={() => setIsAttachQuestionOpen(true)}
+              onSelectDrawerTab={setActiveDrawerTab}
+              onAttachMediaFile={handleAttachMediaFile}
+              onInsertCodeBlock={handleInsertCodeBlock}
+              onChangeSurfaceView={setSurfaceView}
+              onSurfaceStyleChange={handleSurfaceStyleChange}
+              onToggleFullscreen={handleToggleFullscreen}
+              onLeaveSession={handleLeaveSession}
             />
           </div>
-        ) : (
-          <BoardCanvasStage
-            strokes={visibleStrokes}
-            surfaceStyle={surfaceStyle}
-            canEdit={canEditCanvas}
-            canUndo={canUndo(history)}
-            canRedo={canRedo(history)}
-            onStrokeCommitted={handleStrokeCommitted}
-            onStrokesReplaced={handleStrokesReplaced}
-            onClearCanvas={handleClearCanvas}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onSurfaceStyleChange={handleSurfaceStyleChange}
-            onUpsertBoardObject={handleUpsertBoardObject}
-          >
-            <BoardObjectsLayer
-              objects={objects}
-              canEdit={canEditCanvas}
-              onUpdateObject={handleUpsertBoardObject}
-              onDeleteObject={handleDeleteObject}
-            />
-          </BoardCanvasStage>
-        )}
+
+          <div className="w-24 shrink-0 hidden md:block" />
+        </div>
       </main>
 
+      {/* Attach Question Modal (Replaces Questions Drawer) */}
+      <Dialog
+        open={isAttachQuestionOpen}
+        onOpenChange={setIsAttachQuestionOpen}
+      >
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Attach Question to Board</DialogTitle>
+            <DialogDescription>
+              Pick questions from your Question Bank to attach for classwork or
+              assignments.
+            </DialogDescription>
+          </DialogHeader>
+          <TeacherClassworkView
+            boardId={board.id}
+            organizationId={orgId || ""}
+            questions={board.questions ?? []}
+            isAttaching={attachQuestionMutation.isPending}
+            onAttachQuestion={async (input) => {
+              await attachQuestionMutation.mutateAsync(input);
+            }}
+            onRemoveQuestion={(boardQuestionId) =>
+              removeQuestionMutation.mutate(boardQuestionId)
+            }
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Slide-Over Drawer: Editable Lesson Guide OR Classroom Chat */}
       <BoardSideDrawer
         activeTab={activeDrawerTab}
         onClose={() => setActiveDrawerTab(null)}
-        planContent={
+        guideContent={
           <BoardPlanDrawerContent
             organizationId={orgId}
             classroomId={classroomId}
-            subjectName={subjectName}
+            subjectName={null}
             plan={board.plan}
             attachedQuestions={board.questions ?? []}
             canEdit={canManageBoard}
@@ -689,41 +700,16 @@ export function LessonBoardPage() {
             onSavePlan={(input) => savePlanMutation.mutate(input)}
             onCompletePlan={() => completePlanMutation.mutate()}
             onPinToTeachBoard={handlePinExampleToTeachBoard}
-            onOpenQuestionPicker={() => setActiveDrawerTab("questions")}
+            onOpenQuestionPicker={() => {
+              setActiveDrawerTab(null);
+              setIsAttachQuestionOpen(true);
+            }}
           />
         }
-        questionsContent={
-          canManageBoard ? (
-            <TeacherClassworkView
-              boardId={board.id}
-              organizationId={orgId || ""}
-              questions={board.questions ?? []}
-              isAttaching={attachQuestionMutation.isPending}
-              onAttachQuestion={async (input) => {
-                await attachQuestionMutation.mutateAsync(input);
-              }}
-              onRemoveQuestion={(boardQuestionId) =>
-                removeQuestionMutation.mutate(boardQuestionId)
-              }
-            />
-          ) : (
-            <StudentClassworkView
-              boardId={board.id}
-              mode={board.mode as BoardMode}
-              isLocked={activeUiMode === "teach"}
-              questions={board.questions ?? []}
-            />
-          )
-        }
-        materialsContent={
-          <BoardMaterialsPanel
-            sections={board.sections ?? []}
-            canManageBoard={canManageBoard}
-            isUploading={uploadMaterialMutation.isPending}
-            onUploadFile={async (file) => {
-              await uploadMaterialMutation.mutateAsync({ file });
-            }}
-            onAddStickyNote={handleAddStickyNote}
+        chatContent={
+          <BoardChatDrawerContent
+            classroomId={classroomId}
+            classroomName={classroomQuery.data?.name}
           />
         }
       />

@@ -81,6 +81,7 @@ export interface GraphObject {
   type: 'graph';
   sourceExpressionId?: string;
   equations: string[];
+  hiddenEquations?: number[];
   viewport: {
     xMin: number;
     xMax: number;
@@ -102,11 +103,41 @@ export interface GraphObject {
   createdAt: string;
 }
 
+export interface MediaObject {
+  id: string;
+  type: 'media';
+  mediaKind: 'image' | 'pdf';
+  url: string;
+  filename: string;
+  pinned?: boolean;
+  position: Point2D;
+  dimensions: Dimensions2D;
+  createdAt: string;
+}
+
+export type CodeRunnerLanguage = 'python' | 'javascript' | 'typescript';
+
+export interface CodeRunnerObject {
+  id: string;
+  type: 'code_runner';
+  language: CodeRunnerLanguage;
+  code: string;
+  output?: string;
+  errorOutput?: string;
+  workspaceKey?: string;
+  pinned?: boolean;
+  position: Point2D;
+  dimensions: Dimensions2D;
+  createdAt: string;
+}
+
 export type WhiteboardObject =
   | StrokeObject
   | TextObject
   | MathExpressionObject
-  | GraphObject;
+  | GraphObject
+  | MediaObject
+  | CodeRunnerObject;
 
 export interface StructuredCanvasState {
   schemaVersion: 1;

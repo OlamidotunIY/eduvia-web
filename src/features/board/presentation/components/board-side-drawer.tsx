@@ -12,38 +12,33 @@ const TAB_META: Record<
   Exclude<BoardDrawerTab, null>,
   { title: string; description: string }
 > = {
-  plan: {
+  guide: {
     title: "Teacher Lesson Guide",
     description:
-      "Your private teaching guide, worked examples, solutions, and quick-pin controls.",
+      "Editable teaching guide, worked examples, solutions, and quick-pin controls.",
   },
-  questions: {
-    title: "Board Questions",
+  chat: {
+    title: "Classroom Chat",
     description:
-      "Attach questions from your Question Bank for worked examples, classwork, or assignments.",
-  },
-  materials: {
-    title: "Board Materials",
-    description: "Pinned notes, files, and uploaded reference images.",
+      "Live discussion room for everyone enrolled in this classroom.",
   },
 };
 
 interface BoardSideDrawerProps {
   activeTab: BoardDrawerTab;
   onClose: () => void;
-  planContent: ReactNode;
-  questionsContent: ReactNode;
-  materialsContent: ReactNode;
+  guideContent: ReactNode;
+  chatContent: ReactNode;
 }
 
 export function BoardSideDrawer({
   activeTab,
   onClose,
-  planContent,
-  questionsContent,
-  materialsContent,
+  guideContent,
+  chatContent,
 }: BoardSideDrawerProps) {
   const meta = activeTab ? TAB_META[activeTab] : null;
+  const isChat = activeTab === "chat";
 
   return (
     <Sheet
@@ -54,18 +49,25 @@ export function BoardSideDrawer({
     >
       <SheetContent
         side="right"
-        className="w-full data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-3xl overflow-y-auto px-6 pb-8"
+        className={
+          isChat
+            ? "flex h-full w-full flex-col p-0 data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-md"
+            : "w-full overflow-y-auto px-6 pb-8 data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-3xl"
+        }
       >
         {meta ? (
-          <SheetHeader className="pb-4">
+          <SheetHeader className={isChat ? "border-b border-border/60 px-5 py-3.5" : "pb-4"}>
             <SheetTitle>{meta.title}</SheetTitle>
             <SheetDescription>{meta.description}</SheetDescription>
           </SheetHeader>
         ) : null}
 
-        {activeTab === "plan" ? planContent : null}
-        {activeTab === "questions" ? questionsContent : null}
-        {activeTab === "materials" ? materialsContent : null}
+        {activeTab === "guide" ? guideContent : null}
+        {activeTab === "chat" ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {chatContent}
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

@@ -32,7 +32,6 @@ import {
   type BoardToolId,
 } from "../../../application/store/board-session.store";
 import { BoardFloatingToolbar } from "../board-floating-toolbar";
-import { BoardViewportControls } from "../board-viewport-controls";
 import {
   SelectionActionBar,
   type ScreenSelectionBounds,
@@ -1150,67 +1149,37 @@ export function BoardCanvasStage({
         onCancel={() => setTextDraft(null)}
       />
 
-      <div className="pointer-events-none absolute bottom-4 inset-x-4 z-10 flex items-center justify-between gap-4">
-        <div className="pointer-events-auto">
-          <BoardFloatingToolbar
-            activeTool={effectiveTool}
-            penVariant={penVariant}
-            inkColor={inkColor}
-            recentColors={recentColors}
-            strokeWidth={strokeWidth}
-            eraserMode={eraserMode}
-            eraserWidth={eraserWidth}
-            activeShape={activeShape}
-            activeSymbol={activeSymbol}
-            shapeFill={shapeFill}
-            shapeShowLabels={shapeShowLabels}
-            canUndo={canUndo}
-            canRedo={canRedo}
-            canEdit={canEdit}
-            onSelectTool={handleSelectTool}
-            onSelectPenVariant={setPenVariant}
-            onSelectColor={setInkColor}
-            onSelectWidth={setStrokeWidth}
-            onSelectEraserMode={setEraserMode}
-            onSelectEraserWidth={setEraserWidth}
-            onSelectShape={setActiveShape}
-            onSelectSymbol={setActiveSymbol}
-            onToggleShapeFill={setShapeFill}
-            onToggleShapeLabels={setShapeShowLabels}
-            onUndo={onUndo}
-            onRedo={onRedo}
-            onClear={onClearCanvas}
-          />
-        </div>
-
-        <div className="pointer-events-auto">
-          <BoardViewportControls
-            zoom={viewport.zoom}
-            surfaceStyle={surfaceStyle}
-            canChangeSurface={canEdit}
-            onZoomIn={() =>
-              setViewport(
-                zoomAtPoint(
-                  viewport,
-                  { x: size.width / 2, y: size.height / 2 },
-                  viewport.zoom * 1.2,
-                ),
-              )
-            }
-            onZoomOut={() =>
-              setViewport(
-                zoomAtPoint(
-                  viewport,
-                  { x: size.width / 2, y: size.height / 2 },
-                  viewport.zoom / 1.2,
-                ),
-              )
-            }
-            onResetZoom={resetViewport}
-            onFitToContent={handleFitToContent}
-            onSurfaceStyleChange={onSurfaceStyleChange}
-          />
-        </div>
+      {/* Vertical Left-Edge Drawing Toolbar */}
+      <div className="pointer-events-auto absolute top-1/2 left-3 z-20 -translate-y-1/2">
+        <BoardFloatingToolbar
+          activeTool={effectiveTool}
+          penVariant={penVariant}
+          inkColor={inkColor}
+          recentColors={recentColors}
+          strokeWidth={strokeWidth}
+          eraserMode={eraserMode}
+          eraserWidth={eraserWidth}
+          activeShape={activeShape}
+          activeSymbol={activeSymbol}
+          shapeFill={shapeFill}
+          shapeShowLabels={shapeShowLabels}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          canEdit={canEdit}
+          onSelectTool={handleSelectTool}
+          onSelectPenVariant={setPenVariant}
+          onSelectColor={setInkColor}
+          onSelectWidth={setStrokeWidth}
+          onSelectEraserMode={setEraserMode}
+          onSelectEraserWidth={setEraserWidth}
+          onSelectShape={setActiveShape}
+          onSelectSymbol={setActiveSymbol}
+          onToggleShapeFill={setShapeFill}
+          onToggleShapeLabels={setShapeShowLabels}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onClear={onClearCanvas}
+        />
       </div>
     </div>
   );

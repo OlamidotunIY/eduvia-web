@@ -1,4 +1,5 @@
 import {
+  Check,
   Copy,
   CopyPlus,
   LineChart,
@@ -8,6 +9,7 @@ import {
   Sparkles,
   Trash2,
   Variable,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import type { BoardDiagramMeta } from "@/shared/domain";
@@ -76,9 +78,10 @@ export function SelectionActionBar({
   onPlotGraph,
   onDelete,
 }: SelectionActionBarProps) {
-  const [openSubPanel, setOpenSubPanel] = useState<"symbol" | "vars" | null>(
-    null,
-  );
+  const [openSubPanel, setOpenSubPanel] = useState<
+    "symbol" | "vars" | "plotConfirm" | null
+  >(null);
+  const [plotDraft, setPlotDraft] = useState("");
   const [isPlottingGraph, setIsPlottingGraph] = useState(false);
 
   const centerX = (bounds.minX + bounds.maxX) / 2;
@@ -119,11 +122,23 @@ export function SelectionActionBar({
     onUpdateDiagramVariables(nextVars);
   };
 
-  const handleRunGraph = async () => {
-    if (!extractedExpr || isPlottingGraph) return;
+  const handleOpenPlotConfirm = () => {
+    if (!extractedExpr) return;
+    if (openSubPanel === "plotConfirm") {
+      setOpenSubPanel(null);
+      return;
+    }
+    setPlotDraft(extractedExpr);
+    setOpenSubPanel("plotConfirm");
+  };
+
+  const handleConfirmPlot = async () => {
+    const trimmed = plotDraft.trim();
+    if (!trimmed || isPlottingGraph) return;
     setIsPlottingGraph(true);
     try {
-      await onPlotGraph(extractedExpr);
+      await onPlotGraph(trimmed);
+      setOpenSubPanel(null);
     } finally {
       setIsPlottingGraph(false);
     }
@@ -235,10 +250,10 @@ export function SelectionActionBar({
             ) : canPlotSelectedEquation ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant={openSubPanel === "plotConfirm" ? "secondary" : "ghost"}
                 size="icon-xs"
                 disabled={isPlottingGraph}
-                onClick={() => void handleRunGraph()}
+                onClick={handleOpenPlotConfirm}
                 title={`Plot graph: ${extractedExpr}`}
                 aria-label={`Plot graph: ${extractedExpr}`}
                 className="size-7 rounded-lg text-primary hover:bg-primary/12 hover:text-primary"
@@ -267,6 +282,51 @@ export function SelectionActionBar({
           </>
         ) : null}
       </div>
+
+      {/* Editable Plot Equation Confirmation Popover */}
+      {openSubPanel === "plotConfirm" ? (
+        <div className="flex items-center gap-1.5 rounded-xl border border-primary/40 bg-popover/98 px-2.5 py-1.5 shadow-xl backdrop-blur-md">
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Plot:
+          </span>
+          <input
+            type="text"
+            autoFocus
+            value={plotDraft}
+            onChange={(e) => setPlotDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleConfirmPlot();
+              if (e.key === "Escape") setOpenSubPanel(null);
+            }}
+            placeholder="e.g. y = 2x - 4"
+            className="h-7 w-44 rounded-md border border-border/80 bg-background px-2 font-mono text-xs text-foreground focus:border-primary focus:outline-none"
+          />
+          <Button
+            type="button"
+            size="xs"
+            disabled={!plotDraft.trim() || isPlottingGraph}
+            onClick={() => void handleConfirmPlot()}
+            className="h-7 gap-1 rounded-lg px-2 text-xs"
+          >
+            {isPlottingGraph ? (
+              <Loader2 className="size-3 animate-spin" />
+            ) : (
+              <Check className="size-3" />
+            )}
+            <span>Plot</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setOpenSubPanel(null)}
+            aria-label="Cancel plot"
+            className="size-7 rounded-lg text-muted-foreground"
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
 
       {/* $Q Recognized Symbol Candidates Picker */}
       {openSubPanel === "symbol" && symbolCandidates.length > 0 ? (
