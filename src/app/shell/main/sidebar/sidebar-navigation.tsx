@@ -13,6 +13,7 @@ import {
   Layers,
   LibraryBig,
   MessageSquare,
+  School,
   ScrollText,
   ShieldCheck,
   UserCheck,
@@ -52,7 +53,7 @@ const teacherGroups: NavigationGroup[] = [
   {
     label: 'Teaching',
     items: [
-      { label: 'Classrooms', to: '/classrooms', icon: Users, requiredPermission: 'classrooms:read' },
+      { label: 'Classrooms', to: '/classrooms', icon: School, requiredPermission: 'classrooms:read' },
       { label: 'Calendar', to: '/calendar', icon: CalendarDays, requiredPermission: 'lessons:read' },
       { label: 'Curriculum', to: '/curriculum', icon: BookOpen, requiredPermission: 'curriculum:read' },
       { label: 'Assessments', to: '/assessments', icon: ClipboardCheck, requiredPermission: 'assessments:read' },
