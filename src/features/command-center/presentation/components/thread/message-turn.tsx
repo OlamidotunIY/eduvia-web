@@ -184,27 +184,75 @@ export function MessageTurn({
           </ChatStatusMarker>
         )}
 
-        <AssistantToolTrace
-          toolSteps={message.toolSteps}
-          reasoning={message.reasoning}
-          isStreaming={message.isStreaming}
-          isAnswering={message.content.length > 0}
-        />
+        {message.timeline.length > 0 ? (
+          <>
+            {message.timeline.map((block, idx) =>
+              block.kind === "tool" ? (
+                <AssistantToolTrace
+                  key={block.id}
+                  toolSteps={[block.step]}
+                  reasoning={idx === 0 ? message.reasoning : undefined}
+                  isStreaming={
+                    message.isStreaming && block.step.status === "running"
+                  }
+                  isAnswering={block.step.status !== "running"}
+                />
+              ) : (
+                <Markdown
+                  key={block.id}
+                  isStreaming={
+                    message.isStreaming && idx === message.timeline.length - 1
+                  }
+                >
+                  {block.content}
+                </Markdown>
+              ),
+            )}
+            {message.interrupts.map((interrupt) => (
+              <HitlConfirmationCard
+                key={interrupt.interruptId}
+                interrupt={interrupt}
+                onDecision={(interruptId, decision) =>
+                  onResumeInterrupt?.(
+                    threadId,
+                    message.id,
+                    interruptId,
+                    decision,
+                  )
+                }
+              />
+            ))}
+          </>
+        ) : (
+          <>
+            <AssistantToolTrace
+              toolSteps={message.toolSteps}
+              reasoning={message.reasoning}
+              isStreaming={message.isStreaming}
+              isAnswering={message.content.length > 0}
+            />
 
-        {message.interrupts.map((interrupt) => (
-          <HitlConfirmationCard
-            key={interrupt.interruptId}
-            interrupt={interrupt}
-            onDecision={(interruptId, decision) =>
-              onResumeInterrupt?.(threadId, message.id, interruptId, decision)
-            }
-          />
-        ))}
+            {message.interrupts.map((interrupt) => (
+              <HitlConfirmationCard
+                key={interrupt.interruptId}
+                interrupt={interrupt}
+                onDecision={(interruptId, decision) =>
+                  onResumeInterrupt?.(
+                    threadId,
+                    message.id,
+                    interruptId,
+                    decision,
+                  )
+                }
+              />
+            ))}
 
-        {message.content && (
-          <Markdown isStreaming={message.isStreaming}>
-            {message.content}
-          </Markdown>
+            {message.content && (
+              <Markdown isStreaming={message.isStreaming}>
+                {message.content}
+              </Markdown>
+            )}
+          </>
         )}
 
         {message.orchestration && (

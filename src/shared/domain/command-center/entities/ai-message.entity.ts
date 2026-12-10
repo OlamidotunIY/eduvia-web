@@ -45,6 +45,10 @@ export interface ToolStepProgress {
   errorText?: string;
 }
 
+export type AiTimelineBlock =
+  | { id: string; kind: "text"; content: string }
+  | { id: string; kind: "tool"; step: ToolStepProgress };
+
 export interface AiCitation {
   url?: string;
   title: string;
@@ -109,6 +113,7 @@ export interface AiMessageProps {
   reasoning?: string;
   activeTools?: string[];
   toolSteps?: ToolStepProgress[];
+  timeline?: AiTimelineBlock[];
   interrupts?: AiInterruptItem[];
   citations?: AiCitation[];
   usage?: AiTurnUsage;
@@ -133,6 +138,7 @@ export class AiMessage {
   readonly reasoning?: string;
   readonly activeTools: string[];
   readonly toolSteps: ToolStepProgress[];
+  readonly timeline: AiTimelineBlock[];
   readonly interrupts: AiInterruptItem[];
   readonly citations: AiCitation[];
   readonly usage?: AiTurnUsage;
@@ -156,6 +162,7 @@ export class AiMessage {
     this.reasoning = props.reasoning;
     this.activeTools = props.activeTools ?? [];
     this.toolSteps = props.toolSteps ?? [];
+    this.timeline = props.timeline ?? [];
     this.interrupts = props.interrupts ?? [];
     this.citations = props.citations ?? props.metadata?.citations ?? [];
     this.usage = props.usage ?? props.metadata?.usage;
@@ -228,6 +235,7 @@ export class AiMessage {
       reasoning: this.reasoning,
       activeTools: this.activeTools,
       toolSteps: this.toolSteps,
+      timeline: this.timeline,
       interrupts: this.interrupts,
       citations: this.citations,
       usage: this.usage,

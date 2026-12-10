@@ -8,6 +8,7 @@ import {
   type AiCitation,
   type AiEffortLevel,
   type AiInterruptItem,
+  type AiTimelineBlock,
   type AiTurnUsage,
   type ContextAttachment,
   type ToolStepProgress,
@@ -439,7 +440,47 @@ export function useCommandCenterSession() {
         let accumulatedReasoning = "";
         let currentTools: string[] = [];
         let currentToolSteps: ToolStepProgress[] = [];
+        let currentTimeline: AiTimelineBlock[] = [];
         let currentInterrupts: AiInterruptItem[] = [];
+
+        const upsertTimelineTool = (step: ToolStepProgress) => {
+          const idx = currentTimeline.findIndex(
+            (b) =>
+              b.kind === "tool" &&
+              (b.step.id === step.id ||
+                (b.step.toolName === step.toolName &&
+                  b.step.status === "running")),
+          );
+          if (idx >= 0) {
+            currentTimeline = currentTimeline.map((b, i) =>
+              i === idx ? { id: step.id, kind: "tool", step } : b,
+            );
+          } else {
+            currentTimeline = [
+              ...currentTimeline,
+              { id: step.id, kind: "tool", step },
+            ];
+          }
+        };
+
+        const appendTimelineText = (chunk: string) => {
+          const last = currentTimeline[currentTimeline.length - 1];
+          if (last && last.kind === "text") {
+            currentTimeline = [
+              ...currentTimeline.slice(0, -1),
+              { ...last, content: last.content + chunk },
+            ];
+          } else {
+            currentTimeline = [
+              ...currentTimeline,
+              {
+                id: `text-${currentTimeline.length}`,
+                kind: "text",
+                content: chunk,
+              },
+            ];
+          }
+        };
 
         const updateAssistantMessage = (
           patch: Partial<ConstructorParameters<typeof AiMessage>[0]>,
@@ -547,19 +588,21 @@ export function useCommandCenterSession() {
                     decisionStatus: "pending",
                   },
                 ];
-                currentToolSteps = currentToolSteps.map((step) =>
-                  step.status === "running"
-                    ? {
-                        ...step,
-                        status: "succeeded",
-                        summary: `Completed ${step.toolName.replace(/_/g, " ")}.`,
-                      }
-                    : step,
-                );
+                currentToolSteps = currentToolSteps.map((step) => {
+                  if (step.status !== "running") return step;
+                  const proposedStep: ToolStepProgress = {
+                    ...step,
+                    status: "proposed",
+                    summary: `Awaiting approval for ${step.toolName.replace(/_/g, " ")}.`,
+                  };
+                  upsertTimelineTool(proposedStep);
+                  return proposedStep;
+                });
                 updateAssistantMessage({
                   interrupts: currentInterrupts,
                   activeTools: [],
                   toolSteps: currentToolSteps,
+                  timeline: currentTimeline,
                   statusLabel: undefined,
                 });
               }
@@ -580,15 +623,14 @@ export function useCommandCenterSession() {
                     (s) => s.toolName === toolName && s.status === "running",
                   );
                   if (!hasRunning) {
-                    currentToolSteps = [
-                      ...currentToolSteps,
-                      {
-                        id: `${toolName}-${currentToolSteps.length}`,
-                        toolName,
-                        status: "running",
-                        summary: `Calling ${toolName.replace(/_/g, " ")}…`,
-                      },
-                    ];
+                    const nextStep: ToolStepProgress = {
+                      id: `${toolName}-${currentToolSteps.length}`,
+                      toolName,
+                      status: "running",
+                      summary: `Calling ${toolName.replace(/_/g, " ")}…`,
+                    };
+                    currentToolSteps = [...currentToolSteps, nextStep];
+                    upsertTimelineTool(nextStep);
                   }
                 }
               }
@@ -596,6 +638,7 @@ export function useCommandCenterSession() {
                 statusLabel: nextStatus,
                 activeTools: currentTools,
                 toolSteps: currentToolSteps,
+                timeline: currentTimeline,
               });
             } else if (evt.event === "tool") {
               const toolName =
@@ -642,28 +685,27 @@ export function useCommandCenterSession() {
                     s.id === stepId ||
                     (s.toolName === toolName && s.status === "running"),
                 );
+                let updatedStep: ToolStepProgress;
                 if (matchIdx >= 0) {
+                  updatedStep = {
+                    ...currentToolSteps[matchIdx],
+                    id: stepId,
+                    status: normalizedStatus,
+                    ...(summary ? { summary } : {}),
+                  };
                   currentToolSteps = currentToolSteps.map((s, idx) =>
-                    idx === matchIdx
-                      ? {
-                          ...s,
-                          id: stepId,
-                          status: normalizedStatus,
-                          ...(summary ? { summary } : {}),
-                        }
-                      : s,
+                    idx === matchIdx ? updatedStep : s,
                   );
                 } else {
-                  currentToolSteps = [
-                    ...currentToolSteps,
-                    {
-                      id: stepId,
-                      toolName,
-                      status: normalizedStatus,
-                      summary,
-                    },
-                  ];
+                  updatedStep = {
+                    id: stepId,
+                    toolName,
+                    status: normalizedStatus,
+                    summary,
+                  };
+                  currentToolSteps = [...currentToolSteps, updatedStep];
                 }
+                upsertTimelineTool(updatedStep);
 
                 currentTools = currentToolSteps
                   .filter((s) => s.status === "running")
@@ -671,6 +713,7 @@ export function useCommandCenterSession() {
                 updateAssistantMessage({
                   activeTools: currentTools,
                   toolSteps: currentToolSteps,
+                  timeline: currentTimeline,
                 });
               }
             } else if (evt.event === "delta") {
@@ -682,8 +725,13 @@ export function useCommandCenterSession() {
                     : "";
               if (!delta) return;
               accumulated += delta;
+              appendTimelineText(delta);
               updateAssistantMessage(
-                { content: accumulated, statusLabel: undefined },
+                {
+                  content: accumulated,
+                  timeline: currentTimeline,
+                  statusLabel: undefined,
+                },
                 accumulated.slice(0, 80),
               );
             } else if (evt.event === "done") {
@@ -724,15 +772,31 @@ export function useCommandCenterSession() {
                   ? rawDoneText
                   : accumulated;
 
-              currentToolSteps = currentToolSteps.map((step) =>
-                step.status === "running"
+              const isInterrupted = Boolean(evt.data.interrupted);
+              currentToolSteps = currentToolSteps.map((step) => {
+                if (step.status !== "running") return step;
+                const finalized: ToolStepProgress = isInterrupted
                   ? {
+                      ...step,
+                      status: "proposed",
+                      summary: `Awaiting approval for ${step.toolName.replace(/_/g, " ")}.`,
+                    }
+                  : {
                       ...step,
                       status: "succeeded",
                       summary: `Completed ${step.toolName.replace(/_/g, " ")}.`,
-                    }
-                  : step,
-              );
+                    };
+                upsertTimelineTool(finalized);
+                return finalized;
+              });
+
+              if (
+                finalAssistantMessage &&
+                !accumulated.trim() &&
+                !currentTimeline.some((b) => b.kind === "text")
+              ) {
+                appendTimelineText(finalAssistantMessage);
+              }
 
               updateAssistantMessage(
                 {
@@ -742,6 +806,7 @@ export function useCommandCenterSession() {
                   statusLabel: undefined,
                   activeTools: [],
                   toolSteps: currentToolSteps,
+                  timeline: currentTimeline,
                   isStreaming: false,
                   ...(citations.length > 0 ? { citations } : {}),
                   ...(usage ? { usage } : {}),
@@ -1107,9 +1172,19 @@ export function useCommandCenterSession() {
               const nextStatus: "succeeded" | "failed" =
                 rawStatus === "failed" ||
                 rawStatus === "error" ||
-                rawStatus === "denied"
+                rawStatus === "denied" ||
+                rawStatus === "invalid_arguments" ||
+                rawStatus === "unavailable"
                   ? "failed"
                   : "succeeded";
+              const execId =
+                typeof evt.data.execution_id === "string" &&
+                evt.data.execution_id
+                  ? evt.data.execution_id
+                  : typeof evt.data.executionId === "string" &&
+                      evt.data.executionId
+                    ? evt.data.executionId
+                    : undefined;
               const summary =
                 typeof evt.data.summary === "string"
                   ? evt.data.summary
@@ -1122,30 +1197,62 @@ export function useCommandCenterSession() {
                           if (m.id !== messageId) return m;
                           const idx = m.toolSteps.findIndex(
                             (s) =>
-                              s.toolName === toolName &&
-                              s.status === "running",
+                              (execId && s.id === execId) ||
+                              (s.toolName === toolName &&
+                                (s.status === "running" ||
+                                  s.status === "proposed")),
                           );
+                          const updatedStep: ToolStepProgress =
+                            idx >= 0
+                              ? {
+                                  ...m.toolSteps[idx],
+                                  id: execId ?? m.toolSteps[idx].id,
+                                  status: nextStatus,
+                                  ...(summary ? { summary } : {}),
+                                }
+                              : {
+                                  id: execId ?? `${toolName}-${m.toolSteps.length}`,
+                                  toolName,
+                                  status: nextStatus,
+                                  ...(summary ? { summary } : {}),
+                                };
                           const nextSteps =
                             idx >= 0
                               ? m.toolSteps.map((s, i) =>
-                                  i === idx
+                                  i === idx ? updatedStep : s,
+                                )
+                              : [...m.toolSteps, updatedStep];
+                          const tlIdx = m.timeline.findIndex(
+                            (b) =>
+                              b.kind === "tool" &&
+                              ((execId && b.step.id === execId) ||
+                                (b.step.toolName === toolName &&
+                                  (b.step.status === "running" ||
+                                    b.step.status === "proposed"))),
+                          );
+                          const nextTimeline: AiTimelineBlock[] =
+                            tlIdx >= 0
+                              ? m.timeline.map((b, i) =>
+                                  i === tlIdx
                                     ? {
-                                        ...s,
-                                        status: nextStatus,
-                                        ...(summary ? { summary } : {}),
+                                        id: updatedStep.id,
+                                        kind: "tool",
+                                        step: updatedStep,
                                       }
-                                    : s,
+                                    : b,
                                 )
                               : [
-                                  ...m.toolSteps,
+                                  ...m.timeline,
                                   {
-                                    id: `${toolName}-${m.toolSteps.length}`,
-                                    toolName,
-                                    status: nextStatus,
-                                    ...(summary ? { summary } : {}),
+                                    id: updatedStep.id,
+                                    kind: "tool",
+                                    step: updatedStep,
                                   },
                                 ];
-                          return m.withPatch({ toolSteps: nextSteps });
+                          return m.withPatch({
+                            toolSteps: nextSteps,
+                            timeline: nextTimeline,
+                          });
                         }),
                       })
                     : t,
@@ -1165,25 +1272,49 @@ export function useCommandCenterSession() {
                   t.id === threadId
                     ? t.withPatch({
                         preview: resumedContent.slice(0, 80),
-                        messages: t.messages.map((m) =>
-                          m.id === messageId
-                            ? m.withPatch({
-                                content: resumedContent,
-                                statusLabel: undefined,
-                                interrupts: m.interrupts.map((item) =>
-                                  item.interruptId === interruptId
-                                    ? {
-                                        ...item,
-                                        decisionStatus:
-                                          decision === "approve"
-                                            ? ("approved" as const)
-                                            : ("rejected" as const),
-                                      }
-                                    : item,
-                                ),
-                              })
-                            : m,
-                        ),
+                        messages: t.messages.map((m) => {
+                          if (m.id !== messageId) return m;
+                          const cleanedTimeline = m.timeline.filter(
+                            (b) =>
+                              !(
+                                b.kind === "text" &&
+                                b.content.trim() ===
+                                  "Approval required before executing the requested Eduvia action."
+                              ),
+                          );
+                          const last =
+                            cleanedTimeline[cleanedTimeline.length - 1];
+                          const nextTimeline: AiTimelineBlock[] =
+                            last && last.kind === "text"
+                              ? [
+                                  ...cleanedTimeline.slice(0, -1),
+                                  { ...last, content: last.content + delta },
+                                ]
+                              : [
+                                  ...cleanedTimeline,
+                                  {
+                                    id: `text-${cleanedTimeline.length}`,
+                                    kind: "text",
+                                    content: delta,
+                                  },
+                                ];
+                          return m.withPatch({
+                            content: resumedContent,
+                            timeline: nextTimeline,
+                            statusLabel: undefined,
+                            interrupts: m.interrupts.map((item) =>
+                              item.interruptId === interruptId
+                                ? {
+                                    ...item,
+                                    decisionStatus:
+                                      decision === "approve"
+                                        ? ("approved" as const)
+                                        : ("rejected" as const),
+                                  }
+                                : item,
+                            ),
+                          });
+                        }),
                       })
                     : t,
                 ),
