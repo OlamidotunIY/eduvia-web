@@ -67,6 +67,7 @@ export interface AiTurnUsage {
   outputTokens?: number;
   reasoningTokens?: number;
   totalTokens?: number;
+  contextTokens?: number;
   contextLimit?: number;
 }
 

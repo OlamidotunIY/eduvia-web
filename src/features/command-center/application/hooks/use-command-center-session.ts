@@ -54,6 +54,12 @@ function parseTurnUsage(raw: unknown): AiTurnUsage | undefined {
     reasoningTokens:
       typeof r.reasoning_tokens === "number" ? r.reasoning_tokens : undefined,
     totalTokens: typeof r.total_tokens === "number" ? r.total_tokens : undefined,
+    contextTokens:
+      typeof r.context_tokens === "number"
+        ? r.context_tokens
+        : typeof r.contextTokens === "number"
+          ? r.contextTokens
+          : undefined,
     contextLimit:
       typeof r.context_limit === "number"
         ? r.context_limit
@@ -157,11 +163,17 @@ export function useCommandCenterSession() {
         const input = u.inputTokens ?? 0;
         const output = u.outputTokens ?? 0;
         const reasoning = u.reasoningTokens ?? 0;
+        // Context window occupancy is the final prompt + completion footprint
+        // (contextTokens), NOT the sum of repeated prefixes across tool steps.
+        const used =
+          typeof u.contextTokens === "number" && u.contextTokens > 0
+            ? u.contextTokens
+            : input + output;
         return {
           input,
           output,
           reasoning,
-          used: u.totalTokens ?? input + output + reasoning,
+          used,
           limit: u.contextLimit,
         };
       }
