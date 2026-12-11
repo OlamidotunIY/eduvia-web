@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/shared/ui/button";
@@ -72,23 +72,20 @@ export function ClassroomsPage() {
     (classroom: Classroom) => setLearnerClassroom(classroom),
     [],
   );
-  const createAction = useMemo(
-    () => (
-      <Button
-        className="h-10 rounded-lg px-5 text-sm font-semibold"
-        disabled={!canCreate}
-        title={
-          canCreate
-            ? undefined
-            : "You need classroom creation permission to create a classroom."
-        }
-        onClick={() => setIsCreateOpen(true)}
-      >
-        <Plus className="size-4" />
-        Create classroom
-      </Button>
-    ),
-    [canCreate],
+  const createAction = (
+    <Button
+      className="h-10 rounded-lg px-5 text-sm font-semibold"
+      disabled={!canCreate}
+      title={
+        canCreate
+          ? undefined
+          : "You need classroom creation permission to create a classroom."
+      }
+      onClick={() => setIsCreateOpen(true)}
+    >
+      <Plus className="size-4" />
+      Create classroom
+    </Button>
   );
   const canUpdate = permissions.includes("classrooms:update");
 
