@@ -2,7 +2,6 @@ import { Compass, Settings } from "lucide-react";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import type { MarketplaceOrganization } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { AcademyCard } from "../academy-card";
 
@@ -35,21 +34,14 @@ export function BrowseResultsGrid({
 }: BrowseResultsGridProps) {
   if (isLoading) {
     return (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
-          <Card
-            key={idx}
-            size="sm"
-            variant="borderless"
-            className="gap-3 pt-0 overflow-hidden"
-          >
-            <Skeleton className="aspect-[16/9] w-full rounded-none" />
-            <div className="space-y-3 px-4 pb-4">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-          </Card>
+          <div key={idx} className="space-y-3">
+            <Skeleton className="aspect-[16/10] w-full rounded-2xl" />
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-28" />
+          </div>
         ))}
       </div>
     );
@@ -57,7 +49,7 @@ export function BrowseResultsGrid({
 
   if (organizations.length > 0) {
     return (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pb-8">
+      <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pb-8">
         {organizations.map((org) => (
           <AcademyCard
             key={org.id}
