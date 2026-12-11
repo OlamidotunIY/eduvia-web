@@ -445,7 +445,8 @@ export function QuestionsPage() {
               <Card
                 key={index}
                 size="sm"
-                className="gap-3 border-0 bg-card/80 p-4 shadow-none ring-0"
+                variant="borderless"
+                className="gap-3 p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex gap-2">

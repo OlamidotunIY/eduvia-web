@@ -1,7 +1,8 @@
 import {
-  ArrowRight,
   CalendarDays,
   CircleX,
+  ExternalLink,
+  MoreVertical,
   Pause,
   Trash2,
   UserPlus,
@@ -16,10 +17,16 @@ import {
   CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/shared/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 
 interface ClassroomCardTeacher {
   name: string;
@@ -69,7 +76,7 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-/** Borderless card view for a classroom showing subject, duration, teacher, schedule, learners, and capacity. */
+/** Borderless classroom card with inline status badge, top-right actions menu, plain teacher row, and learners/capacity. */
 export function ClassroomCard({
   classroom,
   subjectName,
@@ -83,12 +90,13 @@ export function ClassroomCard({
   onDelete,
 }: ClassroomCardProps) {
   const normalizedStatus = classroom.status.toLowerCase();
-  const statusClassName =
-    normalizedStatus === "active"
-      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-      : normalizedStatus === "paused"
-        ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-        : "border-muted-foreground/20 bg-muted text-muted-foreground";
+  const isClosed = normalizedStatus === "closed";
+  const isActive = normalizedStatus === "active";
+  const statusClassName = isActive
+    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+    : normalizedStatus === "paused"
+      ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+      : "border-muted-foreground/20 bg-muted text-muted-foreground";
 
   const days = classroom.recurrence.daysOfWeek.map(formatWeekday).join(", ");
   const scheduleSummary = `${days} · ${formatTime(classroom.recurrence.startTime)}`;
@@ -108,6 +116,7 @@ export function ClassroomCard({
   return (
     <Card
       size="sm"
+      variant="borderless"
       role="button"
       tabIndex={0}
       onClick={() => onOpen(classroom)}
@@ -117,13 +126,21 @@ export function ClassroomCard({
           onOpen(classroom);
         }
       }}
-      className="h-full justify-between gap-4 border-0 bg-card/80 shadow-none ring-0 transition-colors hover:bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="h-full justify-between gap-4 transition-colors hover:bg-muted/75 dark:hover:bg-card/65 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
-      <CardHeader className="gap-1.5">
+      <CardHeader className="gap-1">
         <div className="min-w-0">
-          <CardTitle className="truncate text-sm font-semibold text-foreground">
-            {classroom.name}
-          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="truncate text-sm font-semibold text-foreground">
+              {classroom.name}
+            </CardTitle>
+            <Badge
+              variant="outline"
+              className={`shrink-0 rounded-full px-2 py-0 text-[11px] font-medium capitalize ${statusClassName}`}
+            >
+              {normalizedStatus}
+            </Badge>
+          </div>
           <CardDescription className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             <span className="truncate font-medium text-foreground/80">
               {subjectName ?? "Subject unavailable"}
@@ -134,20 +151,76 @@ export function ClassroomCard({
             </span>
           </CardDescription>
         </div>
+
         <CardAction>
-          <Badge
-            variant="outline"
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${statusClassName}`}
-          >
-            {normalizedStatus}
-          </Badge>
+          <div onClick={(event) => event.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-7 text-muted-foreground hover:text-foreground"
+                    aria-label="Classroom actions"
+                  />
+                }
+              >
+                <MoreVertical className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onClick={() => onOpen(classroom)}>
+                  <ExternalLink className="size-3.5" />
+                  Open classroom
+                </DropdownMenuItem>
+
+                {canUpdate && !isClosed ? (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => onManageStudents(classroom)}
+                    >
+                      <UserPlus className="size-3.5" />
+                      Enroll learners
+                    </DropdownMenuItem>
+                    {isActive ? (
+                      <DropdownMenuItem onClick={() => onPause(classroom)}>
+                        <Pause className="size-3.5" />
+                        Pause classroom
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-amber-600 focus:text-amber-600 dark:text-amber-400"
+                      onClick={() => onClose(classroom)}
+                    >
+                      <CircleX className="size-3.5" />
+                      Close classroom
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+
+                {canUpdate && isClosed ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => onDelete(classroom)}
+                    >
+                      <Trash2 className="size-3.5" />
+                      Delete classroom
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardAction>
       </CardHeader>
 
       <CardContent className="gap-3 text-xs">
         {/* Assigned Teacher */}
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/35 px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Avatar size="sm" className="shrink-0">
               {teacher?.imageUrl ? (
                 <AvatarImage src={teacher.imageUrl} alt={teacherName} />
@@ -160,9 +233,12 @@ export function ClassroomCard({
               {teacherName}
             </span>
           </div>
-          <span className="shrink-0 text-[11px] text-muted-foreground">
+          <Badge
+            variant="secondary"
+            className="shrink-0 rounded-md bg-background/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-background/45"
+          >
             Teacher
-          </span>
+          </Badge>
         </div>
 
         {/* Schedule */}
@@ -191,7 +267,7 @@ export function ClassroomCard({
           />
           <Badge
             variant="secondary"
-            className="shrink-0 rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-normal text-muted-foreground"
+            className="shrink-0 rounded-md bg-background/60 px-2 py-0.5 text-[11px] font-normal text-muted-foreground dark:bg-background/45"
           >
             {classroom.maxStudents
               ? `Cap: ${classroom.maxStudents}`
@@ -199,99 +275,6 @@ export function ClassroomCard({
           </Badge>
         </div>
       </CardContent>
-
-      <CardFooter
-        className="justify-between border-t border-border/50 pt-3"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={() => onOpen(classroom)}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-        >
-          <span>Open</span>
-          <ArrowRight className="size-3 transition-transform group-hover/card:translate-x-0.5" />
-        </button>
-
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-7 text-muted-foreground hover:text-foreground"
-            disabled={!canUpdate || normalizedStatus === "closed"}
-            title={
-              normalizedStatus === "closed"
-                ? "Classroom is closed"
-                : "Manage learners"
-            }
-            aria-label="Manage learners"
-            onClick={() => onManageStudents(classroom)}
-          >
-            <UserPlus className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-7 text-muted-foreground hover:text-foreground"
-            disabled={!canUpdate || normalizedStatus !== "active"}
-            title={
-              normalizedStatus === "active"
-                ? "Pause classroom"
-                : "Classroom cannot be paused"
-            }
-            aria-label={
-              normalizedStatus === "active"
-                ? "Pause classroom"
-                : "Classroom cannot be paused"
-            }
-            onClick={() => onPause(classroom)}
-          >
-            <Pause className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-7 text-amber-600 hover:bg-amber-500/10 hover:text-amber-600 dark:text-amber-400"
-            disabled={!canUpdate || normalizedStatus === "closed"}
-            title={
-              normalizedStatus === "closed"
-                ? "Classroom is already closed"
-                : "Close classroom"
-            }
-            aria-label={
-              normalizedStatus === "closed"
-                ? "Classroom is already closed"
-                : "Close classroom"
-            }
-            onClick={() => onClose(classroom)}
-          >
-            <CircleX className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            disabled={!canUpdate || normalizedStatus !== "closed"}
-            title={
-              normalizedStatus === "closed"
-                ? "Delete classroom"
-                : "Close classroom first before deleting"
-            }
-            aria-label={
-              normalizedStatus === "closed"
-                ? "Delete classroom"
-                : "Close classroom first before deleting"
-            }
-            onClick={() => onDelete(classroom)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-      </CardFooter>
     </Card>
   );
 }

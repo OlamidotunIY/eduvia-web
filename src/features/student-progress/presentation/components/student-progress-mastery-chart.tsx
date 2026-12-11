@@ -65,7 +65,8 @@ export function StudentProgressMasteryChart({
     return (
       <Card
         size="sm"
-        className="gap-4 border-0 bg-card/80 p-5 shadow-none ring-0"
+        variant="borderless"
+        className="gap-4 p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
@@ -102,7 +103,8 @@ export function StudentProgressMasteryChart({
   return (
     <Card
       size="sm"
-      className="gap-4 border-0 bg-card/80 p-5 shadow-none ring-0"
+      variant="borderless"
+      className="gap-4 p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -199,7 +201,7 @@ export function StudentProgressMasteryChart({
                 "flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer",
                 isSelected
                   ? cfg.activeRingClass
-                  : "bg-muted/35 hover:bg-muted/60",
+                  : "bg-background/60 hover:bg-background/85 dark:bg-background/45 dark:hover:bg-background/65",
               )}
             >
               <div className="min-w-0">

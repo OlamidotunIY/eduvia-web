@@ -59,6 +59,7 @@ export function StudentProgressCard({
   return (
     <Card
       size="sm"
+      variant="borderless"
       role="button"
       tabIndex={0}
       onClick={() => onOpenProfile(student.studentId)}
@@ -68,7 +69,7 @@ export function StudentProgressCard({
           onOpenProfile(student.studentId);
         }
       }}
-      className="h-full justify-between gap-4 border-0 bg-card/80 shadow-none ring-0 transition-colors hover:bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="h-full justify-between gap-4 transition-colors hover:bg-muted/75 dark:hover:bg-card/65 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       <CardHeader className="gap-2">
         <div className="flex min-w-0 items-center gap-3">
@@ -153,7 +154,7 @@ export function StudentProgressCard({
         </div>
 
         {/* Metrics Strip */}
-        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/35 p-2.5 text-[11px]">
+        <div className="grid grid-cols-3 gap-2 rounded-lg bg-background/60 p-2.5 text-[11px] dark:bg-background/45">
           <div className="space-y-0.5">
             <p className="text-muted-foreground">Topics</p>
             <p className="flex items-center gap-1 font-medium text-foreground">

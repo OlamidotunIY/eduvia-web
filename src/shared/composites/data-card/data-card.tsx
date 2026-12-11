@@ -41,7 +41,7 @@ const DEFAULT_GRID_CLASS_NAME =
 
 function DefaultCardSkeleton() {
   return (
-    <Card size="sm" className="gap-3 border-0 bg-card/80 p-4 shadow-none ring-0">
+    <Card size="sm" variant="borderless" className="gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2 flex-1">
           <Skeleton className="h-4 w-2/3" />
