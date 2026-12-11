@@ -8,7 +8,8 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import type { Classroom } from "@/shared/domain";
+import { StackedAvatarGroup } from "@/shared/composites/avatar-group";
+import type { Classroom, ClassroomStudent } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -24,7 +25,7 @@ import {
 interface ClassroomCardProps {
   classroom: Classroom;
   subjectName?: string;
-  enrolledCount?: number;
+  enrolledStudents?: ClassroomStudent[];
   canUpdate: boolean;
   onOpen: (classroom: Classroom) => void;
   onManageStudents: (classroom: Classroom) => void;
@@ -57,7 +58,7 @@ function formatRecurrenceInterval(intervalWeeks: number): string {
 export function ClassroomCard({
   classroom,
   subjectName,
-  enrolledCount,
+  enrolledStudents,
   canUpdate,
   onOpen,
   onManageStudents,
@@ -65,6 +66,12 @@ export function ClassroomCard({
   onClose,
   onDelete,
 }: ClassroomCardProps) {
+  const enrolledCount = enrolledStudents?.length;
+  const studentAvatars = (enrolledStudents ?? []).map((student) => ({
+    id: student.studentId || student.id,
+    name: student.getDisplayName(),
+    imageUrl: student.learner?.image ?? null,
+  }));
   const normalizedStatus = classroom.status.toLowerCase();
   const statusClassName =
     normalizedStatus === "active"
@@ -99,7 +106,7 @@ export function ClassroomCard({
           onOpen(classroom);
         }
       }}
-      className="h-full justify-between gap-4 border border-border/60 bg-card/70 shadow-none ring-0 transition-colors hover:border-primary/40 hover:bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="h-full justify-between gap-4 border-0 bg-card/80 shadow-none ring-0 transition-colors hover:bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       <CardHeader className="gap-1.5">
         <div className="min-w-0">
@@ -155,6 +162,15 @@ export function ClassroomCard({
             <Users className="size-3.5 shrink-0 text-muted-foreground/80" />
             <span>{learnersLabel}</span>
           </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <StackedAvatarGroup
+            items={studentAvatars}
+            max={3}
+            size="sm"
+            emptyLabel="No enrolled learners yet"
+          />
         </div>
       </CardContent>
 

@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import type { Classroom } from "@/shared/domain";
+import type { Classroom, ClassroomStudent } from "@/shared/domain";
 import { classroomRepository } from "../../infrastructure";
 
 export const classroomsQueryKey = (organizationId: string) =>
@@ -49,10 +49,10 @@ export function useClassroomsQuery(organizationId: string | undefined) {
   });
 }
 
-export function useClassroomEnrollmentCounts(
+export function useClassroomStudentsMap(
   organizationId: string | undefined,
   classrooms: Classroom[],
-) {
+): Map<string, ClassroomStudent[]> {
   const results = useQueries({
     queries: classrooms.map((classroom) => ({
       queryKey: classroomStudentsQueryKey(organizationId ?? "", classroom.id),
@@ -65,8 +65,8 @@ export function useClassroomEnrollmentCounts(
   return new Map(
     classrooms.map((classroom, index) => [
       classroom.id,
-      results[index]?.data?.filter((student) => student.status === "active")
-        .length ?? 0,
+      results[index]?.data?.filter((student) => student.status === "active") ??
+        [],
     ]),
   );
 }

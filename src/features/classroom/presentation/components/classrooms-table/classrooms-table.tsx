@@ -3,7 +3,11 @@ import { School } from "lucide-react";
 import { DataCard } from "@/shared/composites/data-card";
 import { DataTable } from "@/shared/composites/data-table";
 import { DataViewToggle } from "@/shared/composites/data-view";
-import type { Classroom, OrganizationSubject } from "@/shared/domain";
+import type {
+  Classroom,
+  ClassroomStudent,
+  OrganizationSubject,
+} from "@/shared/domain";
 import { systemSettingsStore } from "@/shared/store";
 import { Button } from "@/shared/ui/button";
 import {
@@ -29,7 +33,7 @@ import {
 interface ClassroomsTableProps {
   classrooms: Classroom[];
   subjects: OrganizationSubject[];
-  enrollmentCounts?: Map<string, number>;
+  studentsByClassroom?: Map<string, ClassroomStudent[]>;
   isLoading?: boolean;
   isReloading?: boolean;
   onReload?: () => void;
@@ -45,7 +49,7 @@ interface ClassroomsTableProps {
 export function ClassroomsTable({
   classrooms,
   subjects,
-  enrollmentCounts,
+  studentsByClassroom,
   isLoading,
   isReloading,
   onReload,
@@ -172,7 +176,7 @@ export function ClassroomsTable({
           <ClassroomCard
             classroom={classroom}
             subjectName={subjectNameById.get(classroom.subjectId)}
-            enrolledCount={enrollmentCounts?.get(classroom.id)}
+            enrolledStudents={studentsByClassroom?.get(classroom.id)}
             canUpdate={canUpdate}
             onOpen={onOpen}
             onManageStudents={onManageStudents}

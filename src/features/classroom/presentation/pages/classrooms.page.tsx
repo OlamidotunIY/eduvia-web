@@ -24,7 +24,7 @@ import {
   useCloseClassroomMutation,
   useDeleteClassroomMutation,
   usePauseClassroomMutation,
-  useClassroomEnrollmentCounts,
+  useClassroomStudentsMap,
 } from "../../application";
 import { CreateClassroomDialog } from "../components/create-classroom-dialog";
 import { AddLearnerDialog } from "../components/classroom-action-dialogs";
@@ -59,7 +59,7 @@ export function ClassroomsPage() {
   );
   const canCreate = permissions.includes("classrooms:create");
   const classroomItems = classrooms.data ?? [];
-  const enrollmentCounts = useClassroomEnrollmentCounts(
+  const studentsByClassroom = useClassroomStudentsMap(
     organizationId,
     classroomItems,
   );
@@ -133,7 +133,7 @@ export function ClassroomsPage() {
       <ClassroomsTable
         classrooms={classroomItems}
         subjects={subjects.data ?? []}
-        enrollmentCounts={enrollmentCounts}
+        studentsByClassroom={studentsByClassroom}
         isLoading={classrooms.isPending}
         isReloading={classrooms.isFetching && !classrooms.isPending}
         onReload={() => void classrooms.refetch()}
