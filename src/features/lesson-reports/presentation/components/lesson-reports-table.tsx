@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,10 +11,13 @@ import {
   MessageSquare,
 } from "lucide-react";
 import type { OrgReportItem, OrgReportsFilterOption } from "@/shared/domain";
+import { DataCard } from "@/shared/composites/data-card";
 import {
   DataTable,
   type DataTableFeatures,
 } from "@/shared/composites/data-table";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import { systemSettingsStore } from "@/shared/store";
 import { Badge } from "@/shared/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
@@ -26,6 +29,7 @@ import {
   DropdownMenuSeparator,
 } from "@/shared/ui/dropdown-menu";
 import { lessonReportRoute } from "@/shared/constant/routes.constants";
+import { LessonReportCard } from "./lesson-report-card";
 import {
   ReportStatusBadge,
   ReportAttendanceBadge,
@@ -77,6 +81,9 @@ export function LessonReportsTable({
   availableSubjects = [],
 }: LessonReportsTableProps) {
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  const viewMode = systemSettingsStore((state) => state.lessonReports.viewMode);
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
 
   const isFiltered =
     Boolean(selectedClassroomId) ||
@@ -325,6 +332,61 @@ export function LessonReportsTable({
     [navigate, onSelectReport],
   );
 
+  const filterContent = (
+    <ReportsFilters
+      selectedClassroomId={selectedClassroomId}
+      onSelectClassroom={onSelectClassroom}
+      selectedSubjectId={selectedSubjectId}
+      onSelectSubject={onSelectSubject}
+      selectedAttendance={selectedAttendance}
+      onSelectAttendance={onSelectAttendance}
+      availableClassrooms={availableClassrooms}
+      availableSubjects={availableSubjects}
+      isFiltered={isFiltered}
+      onResetFilters={onResetFilters}
+    />
+  );
+
+  const viewToggle = (
+    <DataViewToggle
+      value={viewMode}
+      onChange={(nextMode) => setViewMode("lessonReports", nextMode)}
+    />
+  );
+
+  if (viewMode === "card") {
+    return (
+      <DataCard
+        data={reports}
+        getItemKey={(report) => report.id}
+        gridClassName="grid grid-cols-1 gap-4 md:grid-cols-2"
+        pageSize={8}
+        isLoading={isLoading}
+        isReloading={isReloading}
+        onReload={onReload}
+        filterContent={filterContent}
+        isFiltered={isFiltered}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        getSearchText={(r) =>
+          `${r.studentName} ${r.studentEmail} ${r.classroomName} ${r.subjectName} ${r.teacherName}`
+        }
+        searchPlaceholder="Search by learner, classroom, or email..."
+        toolbarActions={viewToggle}
+        emptyIcon={FileText}
+        emptyHeading="No lesson reports found"
+        emptyDescription="No reports match your current filters, or no lesson reports have been drafted yet."
+        renderCard={(report) => (
+          <LessonReportCard
+            report={report}
+            onSelect={onSelectReport}
+            onOpenWorkspace={(id) => navigate(lessonReportRoute(id))}
+          />
+        )}
+      />
+    );
+  }
+
   return (
     <DataTable
       columns={tableColumns}
@@ -332,24 +394,14 @@ export function LessonReportsTable({
       isLoading={isLoading}
       isReloading={isReloading}
       onReload={onReload}
-      filterContent={
-        <ReportsFilters
-          selectedClassroomId={selectedClassroomId}
-          onSelectClassroom={onSelectClassroom}
-          selectedSubjectId={selectedSubjectId}
-          onSelectSubject={onSelectSubject}
-          selectedAttendance={selectedAttendance}
-          onSelectAttendance={onSelectAttendance}
-          availableClassrooms={availableClassrooms}
-          availableSubjects={availableSubjects}
-          isFiltered={isFiltered}
-          onResetFilters={onResetFilters}
-        />
-      }
+      filterContent={filterContent}
       isFiltered={isFiltered}
       searchKey="learner"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
       searchPlaceholder="Search by learner, classroom, or email..."
       columnLabels={columnLabels}
+      toolbarActions={viewToggle}
       emptyIcon={FileText}
       emptyHeading="No lesson reports found"
       emptyDescription="No reports match your current filters, or no lesson reports have been drafted yet."
