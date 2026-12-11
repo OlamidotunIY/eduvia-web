@@ -1,49 +1,14 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Crown,
-  Eye,
-  GraduationCap,
-  Layers,
-  Pencil,
-  ShieldCheck,
-  User,
-  UserCheck,
-  Users,
-  UsersRound,
-} from "lucide-react";
+import { Eye, Pencil, User } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
 import type { OrganizationRoleDefinition } from "@/shared/domain";
 import type { DataTableFeatures } from "@/shared/composites/data-table/data-table-features";
+import { getRoleIcon } from "./role-icon";
 
 interface CreateRoleColumnsOptions {
   onOpenEdit: (role: OrganizationRoleDefinition) => void;
   canManage?: boolean;
-}
-
-function getRoleIcon(role: OrganizationRoleDefinition) {
-  const key = (role.key ?? "").toLowerCase();
-  const name = role.name.toLowerCase();
-
-  if (key.includes("owner") || name.includes("owner")) {
-    return Crown;
-  }
-  if (key.includes("admin") || name.includes("admin")) {
-    return UsersRound;
-  }
-  if (key.includes("lead") || name.includes("lead")) {
-    return GraduationCap;
-  }
-  if (key.includes("coordinator") || name.includes("coordinator")) {
-    return Layers;
-  }
-  if (key.includes("assistant") || name.includes("assistant")) {
-    return Users;
-  }
-  if (key.includes("teacher") || name.includes("teacher")) {
-    return UserCheck;
-  }
-  return ShieldCheck;
 }
 
 export function createRoleColumns({

@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { Check, PauseCircle, Plus, UsersRound } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
-import { Skeleton } from "@/shared/ui/skeleton";
 import { sessionStore } from "@/shared/store";
 import {
   useChangeMemberRoleMutation,
@@ -42,15 +40,6 @@ export function TeamMembersPage() {
   const suspendMutation = useSuspendMemberMutation(organizationId);
 
   const members = membersQuery.data ?? [];
-
-  // Metric counts
-  const totalCount = members.length;
-  const activeCount = members.filter(
-    (m) => m.status === "active",
-  ).length;
-  const suspendedCount = members.filter(
-    (m) => m.status === "suspended",
-  ).length;
 
   // Handlers
   const handleInviteSubmit = (input: SendInvitationDto) => {
@@ -113,54 +102,6 @@ export function TeamMembersPage() {
           <Plus className="size-4" />
           <span>Invite member</span>
         </Button>
-      </div>
-
-      {/* Top 3 Summary Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Total members */}
-        <Card className="bg-card/70 border-border/70 rounded-xl shadow-none py-0">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="size-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <UsersRound className="size-5" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <p className="text-xs font-normal text-muted-foreground">Total members</p>
-              <h3 className="text-2xl font-bold tracking-tight text-foreground mt-0.5">
-                {membersQuery.isLoading ? <Skeleton className="h-7 w-10" /> : totalCount}
-              </h3>
-            </div>
-          </div>
-        </Card>
-
-        {/* Card 2: Active members */}
-        <Card className="bg-card/70 border-border/70 rounded-xl shadow-none py-0">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="size-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <Check className="size-5 stroke-[2.5]" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <p className="text-xs font-normal text-muted-foreground">Active members</p>
-              <h3 className="text-2xl font-bold tracking-tight text-foreground mt-0.5">
-                {membersQuery.isLoading ? <Skeleton className="h-7 w-10" /> : activeCount}
-              </h3>
-            </div>
-          </div>
-        </Card>
-
-        {/* Card 3: Suspended members */}
-        <Card className="bg-card/70 border-border/70 rounded-xl shadow-none py-0">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="size-10 rounded-full bg-muted/70 border border-border/60 text-muted-foreground flex items-center justify-center shrink-0">
-              <PauseCircle className="size-5" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <p className="text-xs font-normal text-muted-foreground">Suspended members</p>
-              <h3 className="text-2xl font-bold tracking-tight text-foreground mt-0.5">
-                {membersQuery.isLoading ? <Skeleton className="h-7 w-10" /> : suspendedCount}
-              </h3>
-            </div>
-          </div>
-        </Card>
       </div>
 
       {/* Members Reusable DataTable */}

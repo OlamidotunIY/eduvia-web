@@ -15,7 +15,6 @@ import type {
 } from "@/shared/api/generated";
 import {
   RoleDrawer,
-  RolesMetrics,
   RolesTable,
 } from "../components";
 
@@ -106,10 +105,7 @@ export function RolesPermissionsPage() {
         </Button>
       </div>
 
-      {/* Top 3 Summary Metric Cards */}
-      <RolesMetrics roles={roles} isLoading={rolesQuery.isLoading} />
-
-      {/* Roles Reusable DataTable */}
+      {/* Roles Reusable DataTable / DataCard */}
       <div className="space-y-4">
         <RolesTable
           roles={roles}
