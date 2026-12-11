@@ -9,27 +9,33 @@ import {
 } from "lucide-react";
 import type { OrganizationRoleDefinition } from "@/shared/domain";
 
-export function getRoleIcon(role: OrganizationRoleDefinition) {
+export function RoleTypeIcon({
+  role,
+  className = "size-4",
+}: {
+  role: OrganizationRoleDefinition;
+  className?: string;
+}) {
   const key = (role.key ?? "").toLowerCase();
   const name = role.name.toLowerCase();
 
   if (key.includes("owner") || name.includes("owner")) {
-    return Crown;
+    return <Crown className={className} />;
   }
   if (key.includes("admin") || name.includes("admin")) {
-    return UsersRound;
+    return <UsersRound className={className} />;
   }
   if (key.includes("lead") || name.includes("lead")) {
-    return GraduationCap;
+    return <GraduationCap className={className} />;
   }
   if (key.includes("coordinator") || name.includes("coordinator")) {
-    return Layers;
+    return <Layers className={className} />;
   }
   if (key.includes("assistant") || name.includes("assistant")) {
-    return Users;
+    return <Users className={className} />;
   }
   if (key.includes("teacher") || name.includes("teacher")) {
-    return UserCheck;
+    return <UserCheck className={className} />;
   }
-  return ShieldCheck;
+  return <ShieldCheck className={className} />;
 }

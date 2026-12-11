@@ -133,9 +133,14 @@ export function QuestionsPage() {
     publishedOrgQuestions: 0,
   };
 
-  const items = Array.isArray(questionsQuery.data)
-    ? questionsQuery.data
-    : (questionsQuery.data as { items?: QuestionRecord[] } | undefined)?.items ?? [];
+  const items = useMemo(
+    () =>
+      Array.isArray(questionsQuery.data)
+        ? questionsQuery.data
+        : ((questionsQuery.data as { items?: QuestionRecord[] } | undefined)
+            ?.items ?? []),
+    [questionsQuery.data],
+  );
   const totalItems = Array.isArray(questionsQuery.data)
     ? questionsQuery.data.length
     : (questionsQuery.data as { total?: number } | undefined)?.total ?? items.length;

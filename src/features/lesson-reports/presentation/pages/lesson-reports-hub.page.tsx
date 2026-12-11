@@ -71,7 +71,10 @@ export function LessonReportsHubPage() {
   } = useMissingReportLessonsQuery(organizationId);
 
   const meta = reportsData?.meta;
-  const reports = reportsData?.reports ?? [];
+  const reports = useMemo(
+    () => reportsData?.reports ?? [],
+    [reportsData?.reports],
+  );
 
   const selectedReportMeta = useMemo(
     () => reports.find((r) => r.id === selectedReportId) ?? null,

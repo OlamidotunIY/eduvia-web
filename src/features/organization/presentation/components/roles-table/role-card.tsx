@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/ui/card";
-import { getRoleIcon } from "./role-icon";
+import { RoleTypeIcon } from "./role-icon";
 
 interface RoleCardProps {
   role: OrganizationRoleDefinition;
@@ -28,7 +28,6 @@ export function RoleCard({
   canManage = true,
   onSelect,
 }: RoleCardProps) {
-  const IconComponent = getRoleIcon(role);
   const permissionCount = role.permissions.length;
 
   return (
@@ -51,7 +50,7 @@ export function RoleCard({
       <CardHeader className="gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
-            <IconComponent className="size-4" />
+            <RoleTypeIcon role={role} className="size-4" />
           </div>
           <div className="min-w-0">
             <CardTitle className="truncate text-sm font-semibold text-foreground">

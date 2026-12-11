@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
 import type { OrganizationRoleDefinition } from "@/shared/domain";
 import type { DataTableFeatures } from "@/shared/composites/data-table/data-table-features";
-import { getRoleIcon } from "./role-icon";
+import { RoleTypeIcon } from "./role-icon";
 
 interface CreateRoleColumnsOptions {
   onOpenEdit: (role: OrganizationRoleDefinition) => void;
@@ -26,12 +26,11 @@ export function createRoleColumns({
       enableSorting: true,
       cell: ({ row }) => {
         const role = row.original;
-        const IconComponent = getRoleIcon(role);
 
         return (
           <div className="flex items-center gap-3">
             <div className="size-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <IconComponent className="size-4" />
+              <RoleTypeIcon role={role} className="size-4" />
             </div>
             <span className="font-medium text-foreground text-sm truncate">
               {role.name}
