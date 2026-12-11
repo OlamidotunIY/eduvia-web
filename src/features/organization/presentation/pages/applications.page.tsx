@@ -8,9 +8,7 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
   useApproveApplicationMutation,
   useRejectApplicationMutation,
-  useTeacherApplicationSettingsQuery,
   useTeacherApplicationsQuery,
-  useUpdateApplicationSettingsMutation,
 } from '../../application';
 import {
   ApplicationReviewDrawer,
@@ -26,20 +24,14 @@ import {
 export function ApplicationsPage() {
   const currentUser = sessionStore((state) => state.currentUser);
   const organizationId = currentUser?.activeOrganization?.id;
-  const slug = currentUser?.activeOrganization?.slug;
   const permissions = currentUser?.activeOrganization?.permissions ?? [];
 
   const canReview =
     permissions.length === 0 || permissions.includes('applications:review');
 
   const applicationsQuery = useTeacherApplicationsQuery(organizationId);
-  const settingsQuery = useTeacherApplicationSettingsQuery(organizationId);
   const approveMutation = useApproveApplicationMutation(organizationId);
   const rejectMutation = useRejectApplicationMutation(organizationId);
-  const updateSettingsMutation = useUpdateApplicationSettingsMutation(
-    organizationId,
-    slug,
-  );
 
   const [activeTab, setActiveTab] = useState<ApplicationTab>('pending_review');
   const [reviewTarget, setReviewTarget] =
@@ -81,64 +73,6 @@ export function ApplicationsPage() {
         return applications;
     }
   }, [applications, activeTab]);
-
-  const acceptingTeachers = settingsQuery.data?.acceptingTeachers ?? false;
-  const marketplaceListed = settingsQuery.data?.marketplaceListed ?? false;
-  const readyForEnrollment =
-    settingsQuery.data?.isReadyForEnrollment ?? false;
-  const readyForHiring = settingsQuery.data?.isReadyForHiring ?? false;
-
-  const handleToggleMarketplaceListed = () => {
-    setFeedbackBanner(null);
-    updateSettingsMutation.mutate(
-      { marketplaceListed: !marketplaceListed },
-      {
-        onSuccess: (updated) => {
-          setFeedbackBanner({
-            type: 'success',
-            message: updated.marketplaceListed
-              ? 'Your academy is now publicly listed on the Eduvia Marketplace.'
-              : 'Your academy has been hidden from the public Eduvia Marketplace.',
-          });
-        },
-        onError: (err) => {
-          setFeedbackBanner({
-            type: 'error',
-            message: extractErrorMessage(
-              err,
-              'Complete your Marketplace Setup first before publishing.',
-            ),
-          });
-        },
-      },
-    );
-  };
-
-  const handleToggleAccepting = () => {
-    setFeedbackBanner(null);
-    updateSettingsMutation.mutate(
-      { acceptingTeachers: !acceptingTeachers },
-      {
-        onSuccess: (updated) => {
-          setFeedbackBanner({
-            type: 'success',
-            message: updated.acceptingTeachers
-              ? 'Teacher applications are now open for your organization.'
-              : 'Teacher applications have been paused.',
-          });
-        },
-        onError: (err) => {
-          setFeedbackBanner({
-            type: 'error',
-            message: extractErrorMessage(
-              err,
-              'Complete Marketplace Setup and choose hiring subjects first.',
-            ),
-          });
-        },
-      },
-    );
-  };
 
   const handleApproveConfirm = (input: ApproveApplicationDto) => {
     if (!approveTarget) return;
@@ -190,22 +124,7 @@ export function ApplicationsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 w-full">
-      <ApplicationsHeaderBar
-        isSettingsLoading={settingsQuery.isLoading}
-        isApplicationsFetching={applicationsQuery.isFetching}
-        isUpdatingSettings={updateSettingsMutation.isPending}
-        canReview={canReview}
-        marketplaceListed={marketplaceListed}
-        acceptingTeachers={acceptingTeachers}
-        readyForEnrollment={readyForEnrollment}
-        readyForHiring={readyForHiring}
-        onToggleMarketplaceListed={handleToggleMarketplaceListed}
-        onToggleAccepting={handleToggleAccepting}
-        onRefresh={() => {
-          void applicationsQuery.refetch();
-          void settingsQuery.refetch();
-        }}
-      />
+      <ApplicationsHeaderBar />
 
       {feedbackBanner && (
         <Alert
@@ -236,7 +155,6 @@ export function ApplicationsPage() {
 
       <ApplicationsKpiGrid
         counts={counts}
-        isLoading={applicationsQuery.isLoading}
         activeTab={activeTab}
         onTabChange={setActiveTab}
       />

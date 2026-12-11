@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, ShieldAlert } from "lucide-react";
-import { useMainHeaderSlot } from "@/app/shell/main/header";
 import { curriculumDetailRoute } from "@/shared/constant/routes.constants";
-import type { CurriculumProfileSummary, CurriculumSearchResult } from "@/shared/domain";
+import type { CurriculumProfileSummary } from "@/shared/domain";
 import { sessionStore } from "@/shared/store";
 import {
   Empty,
@@ -14,18 +13,14 @@ import {
 } from "@/shared/ui/empty";
 import { useCurriculumOverviewQuery, usePlatformCurriculaQuery } from "../../application";
 import { CurriculaTable } from "../components/curricula-table";
-import { CurriculumMainHeader } from "../components/curriculum-main-header";
-import { CurriculumSearchDialog } from "../components/curriculum-search-dialog";
 
 export function CurriculumPage() {
   const navigate = useNavigate();
-  const { element: headerSlot } = useMainHeaderSlot();
   const currentUser = sessionStore((state) => state.currentUser);
   const isPlatformAdmin = currentUser?.user.userType === "admin";
   const organizationId = currentUser?.activeOrganization?.id;
   const permissions = currentUser?.activeOrganization?.permissions ?? [];
   const canRead = isPlatformAdmin || permissions.includes("curriculum:read");
-  const [searchOpen, setSearchOpen] = useState(false);
   const overviewQuery = useCurriculumOverviewQuery(
     isPlatformAdmin ? undefined : organizationId,
   );
@@ -40,28 +35,8 @@ export function CurriculumPage() {
     [isPlatformAdmin, overviewQuery.data?.curricula, platformCurriculaQuery.data],
   );
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === "/" &&
-        !["INPUT", "TEXTAREA", "SELECT"].includes(
-          (event.target as HTMLElement)?.tagName,
-        )
-      ) {
-        event.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   const openCurriculum = (curriculum: CurriculumProfileSummary) => {
     navigate(curriculumDetailRoute(curriculum.id));
-  };
-
-  const selectSearchResult = (result: CurriculumSearchResult) => {
-    navigate(curriculumDetailRoute(result.curriculumId));
   };
 
   if (!isPlatformAdmin && !organizationId) {
@@ -95,29 +70,14 @@ export function CurriculumPage() {
   }
 
   return (
-    <>
-      <CurriculumMainHeader
-        headerSlot={headerSlot}
-        onOpenSearch={() => setSearchOpen(true)}
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
+      <CurriculaTable
+        curricula={curricula}
+        isLoading={activeQuery.isLoading}
+        isRefreshing={activeQuery.isRefetching}
+        onRefresh={() => activeQuery.refetch()}
+        onViewCurriculum={openCurriculum}
       />
-
-      <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
-        <CurriculaTable
-          curricula={curricula}
-          isLoading={activeQuery.isLoading}
-          isRefreshing={activeQuery.isRefetching}
-          onRefresh={() => activeQuery.refetch()}
-          onViewCurriculum={openCurriculum}
-        />
-      </div>
-
-      <CurriculumSearchDialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        organizationId={organizationId}
-        isPlatformAdmin={isPlatformAdmin}
-        onSelectResult={selectSearchResult}
-      />
-    </>
+    </div>
   );
 }
