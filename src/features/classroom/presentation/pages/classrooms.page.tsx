@@ -68,6 +68,12 @@ export function ClassroomsPage() {
     organizationId,
     classroomItems,
   );
+  const currentUserId = currentUser?.user.id;
+  const currentUserFirstName = currentUser?.user.firstName;
+  const currentUserLastName = currentUser?.user.lastName;
+  const currentUserEmail = currentUser?.user.email;
+  const currentUserImage = currentUser?.user.image ?? null;
+
   const teachersById = useMemo(() => {
     const map = new Map<string, { name: string; imageUrl: string | null }>();
     for (const member of membersQuery.data ?? []) {
@@ -76,18 +82,25 @@ export function ClassroomsPage() {
         imageUrl: member.avatarUrl ?? member.image ?? null,
       });
     }
-    if (currentUser?.user.id && !map.has(currentUser.user.id)) {
+    if (currentUserId && !map.has(currentUserId)) {
       const fullName =
-        `${currentUser.user.firstName ?? ""} ${currentUser.user.lastName ?? ""}`.trim() ||
-        currentUser.user.email ||
+        `${currentUserFirstName ?? ""} ${currentUserLastName ?? ""}`.trim() ||
+        currentUserEmail ||
         "You";
-      map.set(currentUser.user.id, {
+      map.set(currentUserId, {
         name: fullName,
-        imageUrl: currentUser.user.image ?? null,
+        imageUrl: currentUserImage,
       });
     }
     return map;
-  }, [currentUser?.user, membersQuery.data]);
+  }, [
+    currentUserEmail,
+    currentUserFirstName,
+    currentUserId,
+    currentUserImage,
+    currentUserLastName,
+    membersQuery.data,
+  ]);
 
   const openClassroom = useCallback(
     (classroom: Classroom) => navigate(classroomRoute(classroom.id)),
