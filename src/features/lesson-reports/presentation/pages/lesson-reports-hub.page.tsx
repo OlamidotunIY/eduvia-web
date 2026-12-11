@@ -5,7 +5,6 @@ import {
   useMissingReportLessonsQuery,
 } from "../../application";
 import {
-  LessonReportsKPIs,
   LessonReportsTable,
   MissingReportsTable,
   CreateReportDialog,
@@ -110,9 +109,6 @@ export function LessonReportsHubPage() {
           <span>Draft Report</span>
         </Button>
       </div>
-
-      {/* Aggregate KPI Cards */}
-      <LessonReportsKPIs meta={meta} isLoading={isReportsLoading} />
 
       {/* Status Filter Tabs */}
       <Tabs

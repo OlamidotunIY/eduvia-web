@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -26,7 +25,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent } from "@/shared/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -171,65 +169,6 @@ export function QuestionsPage() {
         >
           <Plus className="size-4" /> Create question
         </Button>
-      </div>
-
-      {/* Metrics Row */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Layers className="size-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Available questions</p>
-              <p className="font-sans text-2xl font-bold text-foreground">
-                {summaryQuery.isLoading ? (
-                  <Skeleton className="h-7 w-12" />
-                ) : (
-                  summary.totalAccessible
-                )}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Landmark className="size-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Organization questions</p>
-              <p className="font-sans text-2xl font-bold text-foreground">
-                {summaryQuery.isLoading ? (
-                  <Skeleton className="h-7 w-12" />
-                ) : (
-                  summary.orgQuestions
-                )}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <CheckCircle2 className="size-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Published in your organization
-              </p>
-              <p className="font-sans text-2xl font-bold text-foreground">
-                {summaryQuery.isLoading ? (
-                  <Skeleton className="h-7 w-12" />
-                ) : (
-                  summary.publishedOrgQuestions
-                )}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Scope Tabs */}
