@@ -23,6 +23,8 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import { Card } from "@/shared/ui/card";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -56,7 +58,7 @@ import {
 } from "@/shared/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { questionRoute } from "@/shared/constant/routes.constants";
-import { sessionStore } from "@/shared/store";
+import { sessionStore, systemSettingsStore } from "@/shared/store";
 import {
   useCreateQuestionMutation,
   useDeleteQuestionMutation,
@@ -71,6 +73,7 @@ import type {
   QuestionType,
 } from "@/shared/domain";
 import { CreateQuestionDialog } from "../components/create-question-dialog";
+import { QuestionCard } from "../components/question-card";
 import { ViewQuestionDialog } from "../components/view-question-dialog";
 
 type ScopeTab = "all" | "platform" | "org";
@@ -94,6 +97,8 @@ export function QuestionsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(0);
   const pageSize = 10;
+  const viewMode = systemSettingsStore((state) => state.questions.viewMode);
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
 
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -393,6 +398,13 @@ export function QuestionsPage() {
           </Button>
         );
 
+        const viewToggle = (
+          <DataViewToggle
+            value={viewMode}
+            onChange={(nextMode) => setViewMode("questions", nextMode)}
+          />
+        );
+
         return (
           <>
             {/* Desktop Toolbar (sm and up) */}
@@ -402,7 +414,10 @@ export function QuestionsPage() {
                 {searchInput}
                 {filterSelects}
               </div>
-              {refreshButton}
+              <div className="flex items-center gap-2 shrink-0">
+                {refreshButton}
+                {viewToggle}
+              </div>
             </div>
 
             {/* Mobile Toolbar (below sm) */}
@@ -410,6 +425,7 @@ export function QuestionsPage() {
               <div className="flex items-center gap-2 w-full">
                 {searchInput}
                 {refreshButton}
+                {viewToggle}
               </div>
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth w-full flex-nowrap py-0.5">
                 {filterButton}
@@ -420,208 +436,269 @@ export function QuestionsPage() {
         );
       })()}
 
-      {/* Question Table */}
-      <div className="border-b border-border/80">
-        <Table>
-          <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
-            <TableRow className="hover:bg-muted/50">
-              <TableHead>Question</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead>Subject</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Difficulty</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody className="[&_td]:px-4 [&_td]:py-3.5 [&_tr]:hover:bg-transparent">
-            {questionsQuery.isLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <TableRow key={i} className="hover:bg-transparent">
-                  <TableCell>
-                    <Skeleton className="h-4 w-56" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-16 rounded-full" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-20" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-24" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-10" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-16 rounded-full" />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Skeleton className="ml-auto h-7 w-16" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : items.length ? (
-              items.map((q) => {
-                const isPlatform = q.ownerType === "platform";
-                return (
-                  <TableRow key={q.id} className="hover:bg-transparent">
-                    <TableCell
-                      className="max-w-md cursor-pointer"
-                      onClick={() => navigate(questionRoute(q.id))}
-                    >
-                      <p className="truncate text-xs font-semibold text-foreground transition-colors hover:text-primary">
-                        {q.stem}
-                      </p>
-                    </TableCell>
-
+      {/* Question Content (Card Preview Grid or Table) */}
+      {viewMode === "card" ? (
+        questionsQuery.isLoading ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Card
+                key={index}
+                size="sm"
+                className="gap-3 border-0 bg-card/80 p-4 shadow-none ring-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex gap-2">
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                    <Skeleton className="h-5 w-24 rounded-md" />
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <div className="flex items-center justify-between border-t border-border/50 pt-3">
+                  <Skeleton className="h-3 w-36" />
+                  <Skeleton className="h-6 w-14" />
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : items.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {items.map((q) => (
+              <QuestionCard
+                key={q.id}
+                question={q}
+                canPublish={canPublish}
+                canDelete={canDelete}
+                isPublishPending={
+                  publishMutation.isPending || unpublishMutation.isPending
+                }
+                isDeletePending={deleteMutation.isPending}
+                onOpen={(question) => navigate(questionRoute(question.id))}
+                onPreview={(question) => setViewingQuestion(question)}
+                onPublish={(id) => publishMutation.mutate(id)}
+                onUnpublish={(id) => unpublishMutation.mutate(id)}
+                onDelete={(id) => deleteMutation.mutate(id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <Empty className="min-h-40 flex-none border-0 bg-transparent px-4 py-10">
+            <EmptyHeader className="gap-1">
+              <EmptyMedia variant="icon" className="mb-1 size-9">
+                <Layers className="size-4" />
+              </EmptyMedia>
+              <EmptyTitle className="text-base">No questions found</EmptyTitle>
+              <EmptyDescription className="max-w-xs text-xs">
+                Questions matching your selected filter or library will appear
+                here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )
+      ) : (
+        <div className="border-b border-border/80">
+          <Table>
+            <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
+              <TableRow className="hover:bg-muted/50">
+                <TableHead>Question</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Subject</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Difficulty</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="[&_td]:px-4 [&_td]:py-3.5 [&_tr]:hover:bg-transparent">
+              {questionsQuery.isLoading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <TableRow key={i} className="hover:bg-transparent">
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          isPlatform
-                            ? "rounded-full border-muted-foreground/30 bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-                            : "rounded-full border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
-                        }
-                      >
-                        {isPlatform ? "Platform" : "Organization"}
-                      </Badge>
+                      <Skeleton className="h-4 w-56" />
                     </TableCell>
-
-                    <TableCell className="text-xs text-foreground">
-                      {q.subject}
-                    </TableCell>
-
-                    <TableCell className="text-xs text-foreground">
-                      {q.type === "mcq"
-                        ? "Multiple choice"
-                        : q.type === "short_answer"
-                          ? "Short answer"
-                          : "Long answer"}
-                    </TableCell>
-
-                    <TableCell className="text-xs text-muted-foreground">
-                      {q.difficultyLevel} / 5
-                    </TableCell>
-
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          q.isPublished
-                            ? "rounded-full border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
-                            : "rounded-full border-muted-foreground/20 bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-                        }
-                      >
-                        {q.isPublished ? "Published" : "Draft"}
-                      </Badge>
+                      <Skeleton className="h-5 w-16 rounded-full" />
                     </TableCell>
-
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="size-7 text-muted-foreground hover:text-foreground"
-                          title="View question details"
-                          onClick={() => navigate(questionRoute(q.id))}
-                        >
-                          <Eye className="size-4" />
-                        </Button>
-
-                        {!isPlatform ? (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              className="size-7 text-muted-foreground hover:text-foreground"
-                              title="Edit question"
-                              onClick={() => navigate(questionRoute(q.id))}
-                            >
-                              <Pencil className="size-3.5" />
-                            </Button>
-
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    className="size-7 text-muted-foreground hover:text-foreground"
-                                    aria-label="Question actions"
-                                  />
-                                }
-                              >
-                                <MoreHorizontal className="size-4" />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-40">
-                                {q.isPublished ? (
-                                  <DropdownMenuItem
-                                    disabled={
-                                      !canPublish ||
-                                      unpublishMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      unpublishMutation.mutate(q.id)
-                                    }
-                                  >
-                                    Unpublish
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem
-                                    disabled={
-                                      !canPublish || publishMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      publishMutation.mutate(q.id)
-                                    }
-                                  >
-                                    Publish
-                                  </DropdownMenuItem>
-                                )}
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  disabled={
-                                    !canDelete ||
-                                    q.usageCount > 0 ||
-                                    deleteMutation.isPending
-                                  }
-                                  onClick={() => deleteMutation.mutate(q.id)}
-                                >
-                                  <Trash2 className="size-3.5" /> Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </>
-                        ) : null}
-                      </div>
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-24" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-10" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Skeleton className="ml-auto h-7 w-16" />
                     </TableCell>
                   </TableRow>
-                );
-              })
-            ) : (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7}>
-                  <Empty className="min-h-40 flex-none border-0 bg-transparent px-4 py-8">
-                    <EmptyHeader className="gap-1">
-                      <EmptyMedia variant="icon" className="mb-1 size-9">
-                        <Layers className="size-4" />
-                      </EmptyMedia>
-                      <EmptyTitle className="text-base">
-                        No questions found
-                      </EmptyTitle>
-                      <EmptyDescription className="max-w-xs text-xs">
-                        Questions matching your selected filter or library will
-                        appear here.
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                ))
+              ) : items.length ? (
+                items.map((q) => {
+                  const isPlatform = q.ownerType === "platform";
+                  return (
+                    <TableRow key={q.id} className="hover:bg-transparent">
+                      <TableCell
+                        className="max-w-md cursor-pointer"
+                        onClick={() => navigate(questionRoute(q.id))}
+                      >
+                        <p className="truncate text-xs font-semibold text-foreground transition-colors hover:text-primary">
+                          {q.stem}
+                        </p>
+                      </TableCell>
+
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={
+                            isPlatform
+                              ? "rounded-full border-muted-foreground/30 bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              : "rounded-full border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+                          }
+                        >
+                          {isPlatform ? "Platform" : "Organization"}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell className="text-xs text-foreground">
+                        {q.subject}
+                      </TableCell>
+
+                      <TableCell className="text-xs text-foreground">
+                        {q.type === "mcq"
+                          ? "Multiple choice"
+                          : q.type === "short_answer"
+                            ? "Short answer"
+                            : "Long answer"}
+                      </TableCell>
+
+                      <TableCell className="text-xs text-muted-foreground">
+                        {q.difficultyLevel} / 5
+                      </TableCell>
+
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={
+                            q.isPublished
+                              ? "rounded-full border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+                              : "rounded-full border-muted-foreground/20 bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                          }
+                        >
+                          {q.isPublished ? "Published" : "Draft"}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            title="View question details"
+                            onClick={() => navigate(questionRoute(q.id))}
+                          >
+                            <Eye className="size-4" />
+                          </Button>
+
+                          {!isPlatform ? (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="size-7 text-muted-foreground hover:text-foreground"
+                                title="Edit question"
+                                onClick={() => navigate(questionRoute(q.id))}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      className="size-7 text-muted-foreground hover:text-foreground"
+                                      aria-label="Question actions"
+                                    />
+                                  }
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-40">
+                                  {q.isPublished ? (
+                                    <DropdownMenuItem
+                                      disabled={
+                                        !canPublish ||
+                                        unpublishMutation.isPending
+                                      }
+                                      onClick={() =>
+                                        unpublishMutation.mutate(q.id)
+                                      }
+                                    >
+                                      Unpublish
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      disabled={
+                                        !canPublish || publishMutation.isPending
+                                      }
+                                      onClick={() =>
+                                        publishMutation.mutate(q.id)
+                                      }
+                                    >
+                                      Publish
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    disabled={
+                                      !canDelete ||
+                                      q.usageCount > 0 ||
+                                      deleteMutation.isPending
+                                    }
+                                    onClick={() => deleteMutation.mutate(q.id)}
+                                  >
+                                    <Trash2 className="size-3.5" /> Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              ) : (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={7}>
+                    <Empty className="min-h-40 flex-none border-0 bg-transparent px-4 py-8">
+                      <EmptyHeader className="gap-1">
+                        <EmptyMedia variant="icon" className="mb-1 size-9">
+                          <Layers className="size-4" />
+                        </EmptyMedia>
+                        <EmptyTitle className="text-base">
+                          No questions found
+                        </EmptyTitle>
+                        <EmptyDescription className="max-w-xs text-xs">
+                          Questions matching your selected filter or library will
+                          appear here.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Pagination Footer */}
       <div className="flex items-center justify-between px-2 pt-1 text-xs">
