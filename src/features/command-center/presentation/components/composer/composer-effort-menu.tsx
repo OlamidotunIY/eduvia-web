@@ -13,15 +13,11 @@ import { InputGroupButton } from "@/shared/ui/input-group";
 
 const IS_DEV_MODE = import.meta.env.DEV;
 
-const EFFORT_OPTIONS: Array<{
-  id: AiEffortLevel;
-  name: string;
-  description: string;
-}> = [
-  { id: "low", name: "Low", description: "Free models" },
-  { id: "medium", name: "Medium", description: "Balanced models" },
-  { id: "high", name: "High", description: "Flagship models" },
-  { id: "auto", name: "Auto", description: "Based on task difficulty" },
+const EFFORT_OPTIONS: Array<{ id: AiEffortLevel; name: string }> = [
+  { id: "low", name: "Low" },
+  { id: "medium", name: "Medium" },
+  { id: "high", name: "High" },
+  { id: "auto", name: "Auto" },
 ];
 
 interface ComposerEffortMenuProps {
@@ -55,16 +51,9 @@ export function ComposerEffortMenu({
         <span>{currentEffort.name}</span>
         <ChevronDownIcon className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-52">
+      <DropdownMenuContent side="top" align="start" className="w-40">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex items-center justify-between">
-            <span>Effort</span>
-            {IS_DEV_MODE && (
-              <span className="text-[10px] font-normal text-muted-foreground">
-                Dev: Low only
-              </span>
-            )}
-          </DropdownMenuLabel>
+          <DropdownMenuLabel>Effort</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={effectiveEffort}
             onValueChange={(value) => {
@@ -72,23 +61,15 @@ export function ComposerEffortMenu({
               onEffortChange(value as AiEffortLevel);
             }}
           >
-            {EFFORT_OPTIONS.map((item) => {
-              const disabled = IS_DEV_MODE && item.id !== "low";
-              return (
-                <DropdownMenuRadioItem
-                  key={item.id}
-                  value={item.id}
-                  disabled={disabled}
-                >
-                  <div className="flex flex-col">
-                    <span>{item.name}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {item.description}
-                    </span>
-                  </div>
-                </DropdownMenuRadioItem>
-              );
-            })}
+            {EFFORT_OPTIONS.map((item) => (
+              <DropdownMenuRadioItem
+                key={item.id}
+                value={item.id}
+                disabled={IS_DEV_MODE && item.id !== "low"}
+              >
+                {item.name}
+              </DropdownMenuRadioItem>
+            ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
       </DropdownMenuContent>
