@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
 import {
@@ -8,14 +8,14 @@ import {
   CheckCircle2,
   Clock,
 } from "lucide-react";
-import type {
-  OrgStudentProgressItem,
-  MasteryTier,
-} from "@/shared/domain";
+import type { OrgStudentProgressItem } from "@/shared/domain";
+import { DataCard } from "@/shared/composites/data-card";
 import {
   DataTable,
   type DataTableFeatures,
 } from "@/shared/composites/data-table";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import { systemSettingsStore } from "@/shared/store";
 import { Badge } from "@/shared/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
@@ -26,6 +26,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/shared/ui/dropdown-menu";
+import {
+  getMasteryBarColor,
+  MasteryTierBadge,
+} from "./student-progress-badges";
+import { StudentProgressCard } from "./student-progress-card";
 
 const columns = createColumnHelper<DataTableFeatures, OrgStudentProgressItem>();
 
@@ -70,6 +75,11 @@ export function StudentProgressTable({
   availableSubjects = [],
 }: StudentProgressTableProps) {
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  const viewMode = systemSettingsStore(
+    (state) => state.studentProgress.viewMode,
+  );
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
 
   const isFiltered =
     Boolean(selectedClassroomId) ||
@@ -328,6 +338,62 @@ export function StudentProgressTable({
     [navigate],
   );
 
+  const filterContent = (
+    <StudentProgressFilters
+      selectedClassroomId={selectedClassroomId}
+      onSelectClassroom={onSelectClassroom}
+      selectedSubjectId={selectedSubjectId}
+      onSelectSubject={onSelectSubject}
+      selectedTier={selectedTier}
+      onSelectTier={onSelectTier}
+      availableClassrooms={availableClassrooms}
+      availableSubjects={availableSubjects}
+      isFiltered={isFiltered}
+      onResetFilters={onResetFilters}
+    />
+  );
+
+  const viewToggle = (
+    <DataViewToggle
+      value={viewMode}
+      onChange={(nextMode) => setViewMode("studentProgress", nextMode)}
+    />
+  );
+
+  if (viewMode === "card") {
+    return (
+      <DataCard
+        data={students}
+        getItemKey={(student) => student.studentId}
+        isLoading={isLoading}
+        isReloading={isReloading}
+        onReload={onReload}
+        filterContent={filterContent}
+        isFiltered={isFiltered}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        getSearchText={(student) =>
+          `${student.firstName} ${student.lastName} ${student.email} ${student.classrooms
+            .map((c) => c.name)
+            .join(" ")}`
+        }
+        searchPlaceholder="Search learners by name or email..."
+        toolbarActions={viewToggle}
+        emptyIcon={GraduationCap}
+        emptyHeading="No learners found"
+        emptyDescription="No learner records matched your filter criteria or no students are currently enrolled."
+        renderCard={(student) => (
+          <StudentProgressCard
+            student={student}
+            onOpenProfile={(studentId) =>
+              navigate(`/student-progress/${studentId}`)
+            }
+          />
+        )}
+      />
+    );
+  }
+
   return (
     <DataTable
       columns={tableColumns}
@@ -335,24 +401,14 @@ export function StudentProgressTable({
       isLoading={isLoading}
       isReloading={isReloading}
       onReload={onReload}
-      filterContent={
-        <StudentProgressFilters
-          selectedClassroomId={selectedClassroomId}
-          onSelectClassroom={onSelectClassroom}
-          selectedSubjectId={selectedSubjectId}
-          onSelectSubject={onSelectSubject}
-          selectedTier={selectedTier}
-          onSelectTier={onSelectTier}
-          availableClassrooms={availableClassrooms}
-          availableSubjects={availableSubjects}
-          isFiltered={isFiltered}
-          onResetFilters={onResetFilters}
-        />
-      }
+      filterContent={filterContent}
       isFiltered={isFiltered}
       searchKey="learner"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
       searchPlaceholder="Search learners by name or email..."
       columnLabels={columnLabels}
+      toolbarActions={viewToggle}
       emptyIcon={GraduationCap}
       emptyHeading="No learners found"
       emptyDescription="No learner records matched your filter criteria or no students are currently enrolled."
@@ -462,60 +518,4 @@ function StudentProgressFilters({
       )}
     </>
   );
-}
-
-function MasteryTierBadge({ tier }: { tier: MasteryTier }) {
-  switch (tier) {
-    case "Mastered":
-      return (
-        <Badge
-          variant="outline"
-          className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] px-1.5 py-0"
-        >
-          Mastered
-        </Badge>
-      );
-    case "Proficient":
-      return (
-        <Badge
-          variant="outline"
-          className="bg-sky-500/10 text-sky-500 border-sky-500/20 text-[10px] px-1.5 py-0"
-        >
-          Proficient
-        </Badge>
-      );
-    case "In Progress":
-      return (
-        <Badge
-          variant="outline"
-          className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[10px] px-1.5 py-0"
-        >
-          In Progress
-        </Badge>
-      );
-    case "Needs Support":
-    default:
-      return (
-        <Badge
-          variant="outline"
-          className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] px-1.5 py-0"
-        >
-          Needs Support
-        </Badge>
-      );
-  }
-}
-
-function getMasteryBarColor(tier: MasteryTier): string {
-  switch (tier) {
-    case "Mastered":
-      return "bg-emerald-500";
-    case "Proficient":
-      return "bg-sky-500";
-    case "In Progress":
-      return "bg-blue-500";
-    case "Needs Support":
-    default:
-      return "bg-amber-500";
-  }
 }

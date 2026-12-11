@@ -2,7 +2,7 @@ import { useState } from "react";
 import { sessionStore } from "@/shared/store";
 import { useOrgStudentsProgressQuery } from "../../application";
 import {
-  StudentProgressKPIs,
+  StudentProgressMasteryChart,
   StudentProgressTable,
 } from "../components";
 
@@ -42,13 +42,16 @@ export function StudentProgressHubPage() {
         </p>
       </div>
 
-      {/* Aggregate KPI Cards */}
-      <StudentProgressKPIs
+      {/* Visual Mastery Distribution Chart */}
+      <StudentProgressMasteryChart
+        students={students}
         meta={meta}
+        selectedTier={selectedTier}
+        onSelectTier={setSelectedTier}
         isLoading={isLoading}
       />
 
-      {/* Roster & Mastery Table with Filters */}
+      {/* Learner Progress Cards & Table with Filters */}
       <div className="flex flex-col gap-3">
         <StudentProgressTable
           students={students}

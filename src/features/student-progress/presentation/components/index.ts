@@ -1,4 +1,6 @@
 export * from "./student-progress-kpis";
+export * from "./student-progress-mastery-chart";
+export * from "./student-progress-card";
 export * from "./student-progress-table";
 export * from "./student-profile-banner";
 export * from "./teacher-override-dialog";
