@@ -293,7 +293,7 @@ export function CurriculaTable({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
       {/* Section Header */}
       <div>
         <h1 className="font-sans text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

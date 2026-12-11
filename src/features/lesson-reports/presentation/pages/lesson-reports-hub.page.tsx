@@ -117,7 +117,7 @@ export function LessonReportsHubPage() {
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as HubTab)}
-        className="gap-4 w-full"
+        className="flex min-h-0 w-full flex-1 flex-col gap-4"
       >
         <TabsList
           variant="line"
@@ -183,7 +183,10 @@ export function LessonReportsHubPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="all" className="pt-1 outline-none">
+        <TabsContent
+          value="all"
+          className="flex min-h-0 flex-1 flex-col pt-1 outline-none [&[hidden]]:hidden"
+        >
           <LessonReportsTable
             reports={reports}
             isLoading={isReportsLoading}
@@ -201,7 +204,10 @@ export function LessonReportsHubPage() {
           />
         </TabsContent>
 
-        <TabsContent value="needs_review" className="pt-1 outline-none">
+        <TabsContent
+          value="needs_review"
+          className="flex min-h-0 flex-1 flex-col pt-1 outline-none [&[hidden]]:hidden"
+        >
           <LessonReportsTable
             reports={reports}
             isLoading={isReportsLoading}
@@ -219,7 +225,10 @@ export function LessonReportsHubPage() {
           />
         </TabsContent>
 
-        <TabsContent value="submitted" className="pt-1 outline-none">
+        <TabsContent
+          value="submitted"
+          className="flex min-h-0 flex-1 flex-col pt-1 outline-none [&[hidden]]:hidden"
+        >
           <LessonReportsTable
             reports={reports}
             isLoading={isReportsLoading}
@@ -237,7 +246,10 @@ export function LessonReportsHubPage() {
           />
         </TabsContent>
 
-        <TabsContent value="missing" className="pt-1 outline-none">
+        <TabsContent
+          value="missing"
+          className="flex min-h-0 flex-1 flex-col pt-1 outline-none [&[hidden]]:hidden"
+        >
           <MissingReportsTable
             lessons={missingLessons}
             isLoading={isMissingLoading}

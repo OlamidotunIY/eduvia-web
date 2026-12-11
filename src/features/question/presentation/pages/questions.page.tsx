@@ -437,6 +437,7 @@ export function QuestionsPage() {
       })()}
 
       {/* Question Content (Card Preview Grid or Table) */}
+      <div className="flex-1 pt-1">
       {viewMode === "card" ? (
         questionsQuery.isLoading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -699,9 +700,10 @@ export function QuestionsPage() {
           </Table>
         </div>
       )}
+      </div>
 
       {/* Pagination Footer */}
-      <div className="flex items-center justify-between px-2 pt-1 text-xs">
+      <div className="mt-auto flex shrink-0 items-center justify-between px-2 py-3 text-xs">
         <span className="flex-1 text-muted-foreground">
           {totalItems} total items
         </span>

@@ -52,7 +52,7 @@ export function StudentProgressHubPage() {
       />
 
       {/* Learner Progress Cards & Table with Filters */}
-      <div className="flex flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <StudentProgressTable
           students={students}
           isLoading={isLoading}

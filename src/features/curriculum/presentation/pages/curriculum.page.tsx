@@ -101,7 +101,7 @@ export function CurriculumPage() {
         onOpenSearch={() => setSearchOpen(true)}
       />
 
-      <div className="space-y-6 pb-12">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
         <CurriculaTable
           curricula={curricula}
           isLoading={activeQuery.isLoading}

@@ -276,7 +276,7 @@ export function OrganizationParentsPage() {
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as "parents" | "invitations")}
-        className="space-y-4"
+        className="flex min-h-0 flex-1 flex-col gap-4"
       >
         <TabsList>
           <TabsTrigger value="parents" className="gap-1.5 text-xs">
@@ -289,7 +289,10 @@ export function OrganizationParentsPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="parents">
+        <TabsContent
+          value="parents"
+          className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden"
+        >
           {viewMode === "card" ? (
             <DataCard
               data={parents}
@@ -373,7 +376,10 @@ export function OrganizationParentsPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="invitations">
+        <TabsContent
+          value="invitations"
+          className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden"
+        >
           {organizationId && (
             <ParentInvitationsTable
               organizationId={organizationId}
