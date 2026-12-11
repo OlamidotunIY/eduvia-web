@@ -2,24 +2,26 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createColumnHelper } from "@tanstack/react-table";
 import {
-  Clock,
-  GraduationCap,
   HeartHandshake,
   Loader2,
   MailPlus,
   MessageSquare,
 } from "lucide-react";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import { DataCard } from "@/shared/composites/data-card";
 import {
   DataTable,
   type DataTableFeatures,
 } from "@/shared/composites/data-table";
-import { sessionStore, workspaceRouteMemoryStore } from "@/shared/store";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import {
+  sessionStore,
+  systemSettingsStore,
+  workspaceRouteMemoryStore,
+} from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
-import { Skeleton } from "@/shared/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { toast } from "@/shared/ui/toast";
 import { useCreateConversationMutation } from "@/features/messages";
@@ -29,6 +31,7 @@ import {
 } from "../../application/use-parent-invitations";
 import type { OrgParentDirectoryItem } from "../../domain/parent-invitation.types";
 import { InviteParentDialog } from "../components/invite-parent-dialog";
+import { ParentCard } from "../components/parent-card";
 import { ParentInvitationsTable } from "../components/parent-invitations-table";
 
 const parentColumnHelper = createColumnHelper<
@@ -52,10 +55,13 @@ export function OrganizationParentsPage() {
   const [activeTab, setActiveTab] = useState<"parents" | "invitations">(
     "parents",
   );
+  const [searchQuery, setSearchQuery] = useState("");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [messagingParentId, setMessagingParentId] = useState<string | null>(
     null,
   );
+  const viewMode = systemSettingsStore((state) => state.parents.viewMode);
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
 
   const parentsQuery = useOrgParentsQuery(organizationId);
   const invitationsQuery = useOrgParentInvitationsQuery(organizationId);
@@ -68,15 +74,6 @@ export function OrganizationParentsPage() {
   const invitations = useMemo(
     () => invitationsQuery.data ?? [],
     [invitationsQuery.data],
-  );
-
-  const totalChildrenCount = useMemo(
-    () => parents.reduce((acc, p) => acc + p.children.length, 0),
-    [parents],
-  );
-  const pendingInvitesCount = useMemo(
-    () => invitations.filter((i) => i.status === "pending").length,
-    [invitations],
   );
 
   const handleMessageParent = useCallback(
@@ -275,69 +272,6 @@ export function OrganizationParentsPage() {
         )}
       </div>
 
-      {/* Summary Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card className="rounded-xl border-border/70 bg-card/70 py-0 shadow-none">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
-              <HeartHandshake className="size-5" />
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <p className="text-xs font-normal text-muted-foreground">
-                Enrolled parents
-              </p>
-              <h3 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
-                {parentsQuery.isLoading ? (
-                  <Skeleton className="h-7 w-10" />
-                ) : (
-                  parents.length
-                )}
-              </h3>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border-border/70 bg-card/70 py-0 shadow-none">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
-              <GraduationCap className="size-5" />
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <p className="text-xs font-normal text-muted-foreground">
-                Enrolled children
-              </p>
-              <h3 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
-                {parentsQuery.isLoading ? (
-                  <Skeleton className="h-7 w-10" />
-                ) : (
-                  totalChildrenCount
-                )}
-              </h3>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border-border/70 bg-card/70 py-0 shadow-none">
-          <div className="flex flex-row items-center gap-4 px-5 py-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-500">
-              <Clock className="size-5" />
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <p className="text-xs font-normal text-muted-foreground">
-                Pending invitations
-              </p>
-              <h3 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
-                {invitationsQuery.isLoading ? (
-                  <Skeleton className="h-7 w-10" />
-                ) : (
-                  pendingInvitesCount
-                )}
-              </h3>
-            </div>
-          </div>
-        </Card>
-      </div>
-
       {/* Tabs: Enrolled Parents vs Invitations */}
       <Tabs
         value={activeTab}
@@ -356,31 +290,87 @@ export function OrganizationParentsPage() {
         </TabsList>
 
         <TabsContent value="parents">
-          <DataTable
-            columns={parentColumns}
-            data={parents}
-            isLoading={parentsQuery.isLoading}
-            isReloading={parentsQuery.isFetching && !parentsQuery.isLoading}
-            onReload={() => void parentsQuery.refetch()}
-            searchKey="parent"
-            searchPlaceholder="Search parents by name, email, or child..."
-            columnLabels={parentColumnLabels}
-            emptyIcon={HeartHandshake}
-            emptyHeading="No parents enrolled yet"
-            emptyDescription="Send a direct enrollment invitation to onboard your existing clients and automatically place their children into classrooms."
-            emptyAction={
-              organizationId ? (
-                <Button
-                  size="sm"
-                  onClick={() => setIsInviteOpen(true)}
-                  className="mt-4 gap-1.5 bg-emerald-500 text-white hover:bg-emerald-600"
-                >
-                  <MailPlus className="size-4" />
-                  Invite First Parent
-                </Button>
-              ) : undefined
-            }
-          />
+          {viewMode === "card" ? (
+            <DataCard
+              data={parents}
+              getItemKey={(parent) => parent.parentUserId}
+              isLoading={parentsQuery.isLoading}
+              isReloading={parentsQuery.isFetching && !parentsQuery.isLoading}
+              onReload={() => void parentsQuery.refetch()}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              getSearchText={(parent) =>
+                `${parent.firstName} ${parent.lastName} ${parent.email} ${parent.children
+                  .map((c) => `${c.firstName} ${c.lastName}`)
+                  .join(" ")}`.trim()
+              }
+              searchPlaceholder="Search parents by name, email, or child..."
+              toolbarActions={
+                <DataViewToggle
+                  value={viewMode}
+                  onChange={(nextMode) => setViewMode("parents", nextMode)}
+                />
+              }
+              emptyIcon={HeartHandshake}
+              emptyHeading="No parents enrolled yet"
+              emptyDescription="Send a direct enrollment invitation to onboard your existing clients and automatically place their children into classrooms."
+              emptyAction={
+                organizationId ? (
+                  <Button
+                    size="sm"
+                    onClick={() => setIsInviteOpen(true)}
+                    className="mt-4 gap-1.5 bg-emerald-500 text-white hover:bg-emerald-600"
+                  >
+                    <MailPlus className="size-4" />
+                    Invite First Parent
+                  </Button>
+                ) : undefined
+              }
+              renderCard={(parent) => (
+                <ParentCard
+                  parent={parent}
+                  isMessaging={messagingParentId === parent.parentUserId}
+                  onMessage={(parentUserId, fullName) =>
+                    void handleMessageParent(parentUserId, fullName)
+                  }
+                />
+              )}
+            />
+          ) : (
+            <DataTable
+              columns={parentColumns}
+              data={parents}
+              isLoading={parentsQuery.isLoading}
+              isReloading={parentsQuery.isFetching && !parentsQuery.isLoading}
+              onReload={() => void parentsQuery.refetch()}
+              searchKey="parent"
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search parents by name, email, or child..."
+              columnLabels={parentColumnLabels}
+              toolbarActions={
+                <DataViewToggle
+                  value={viewMode}
+                  onChange={(nextMode) => setViewMode("parents", nextMode)}
+                />
+              }
+              emptyIcon={HeartHandshake}
+              emptyHeading="No parents enrolled yet"
+              emptyDescription="Send a direct enrollment invitation to onboard your existing clients and automatically place their children into classrooms."
+              emptyAction={
+                organizationId ? (
+                  <Button
+                    size="sm"
+                    onClick={() => setIsInviteOpen(true)}
+                    className="mt-4 gap-1.5 bg-emerald-500 text-white hover:bg-emerald-600"
+                  >
+                    <MailPlus className="size-4" />
+                    Invite First Parent
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="invitations">
