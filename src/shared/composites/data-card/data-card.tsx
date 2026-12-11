@@ -139,7 +139,7 @@ export function DataCard<TData>({
 
   return (
     <div
-      className={cn("flex min-h-0 w-full flex-1 flex-col space-y-3", className)}
+      className={cn("flex min-h-0 w-full flex-1 flex-col gap-5", className)}
     >
       <DataToolbar
         filterContent={filterContent}
@@ -156,41 +156,43 @@ export function DataCard<TData>({
         toolbarActions={toolbarActions}
       />
 
-      {isEmpty ? (
-        <div className="flex min-h-[300px] flex-col rounded-xl border border-dashed border-border/70">
-          <DataEmptyState
-            icon={emptyIcon}
-            heading={emptyHeading}
-            description={emptyDescription}
-            action={emptyAction}
-            className="bg-transparent hover:bg-transparent"
-          />
-        </div>
-      ) : isLoading ? (
-        <div className={gridClassName}>
-          {Array.from({ length: Math.min(6, safePageSize) }).map((_, index) =>
-            renderSkeleton ? (
-              <React.Fragment key={index}>{renderSkeleton(index)}</React.Fragment>
-            ) : (
-              <DefaultCardSkeleton key={index} />
-            ),
-          )}
-        </div>
-      ) : (
-        <div className={gridClassName}>
-          {pagedItems.map((item, idx) => {
-            const globalIndex = safePageIndex * safePageSize + idx;
-            const key = getItemKey ? getItemKey(item, globalIndex) : globalIndex;
-            return (
-              <React.Fragment key={key}>
-                {renderCard(item, globalIndex)}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      )}
+      <div className="flex-1">
+        {isEmpty ? (
+          <div className="flex min-h-[300px] flex-col rounded-xl border border-dashed border-border/70">
+            <DataEmptyState
+              icon={emptyIcon}
+              heading={emptyHeading}
+              description={emptyDescription}
+              action={emptyAction}
+              className="bg-transparent hover:bg-transparent"
+            />
+          </div>
+        ) : isLoading ? (
+          <div className={gridClassName}>
+            {Array.from({ length: Math.min(6, safePageSize) }).map((_, index) =>
+              renderSkeleton ? (
+                <React.Fragment key={index}>{renderSkeleton(index)}</React.Fragment>
+              ) : (
+                <DefaultCardSkeleton key={index} />
+              ),
+            )}
+          </div>
+        ) : (
+          <div className={gridClassName}>
+            {pagedItems.map((item, idx) => {
+              const globalIndex = safePageIndex * safePageSize + idx;
+              const key = getItemKey ? getItemKey(item, globalIndex) : globalIndex;
+              return (
+                <React.Fragment key={key}>
+                  {renderCard(item, globalIndex)}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-      {!isLoading && filteredItems.length > 0 ? (
+      {!isLoading ? (
         <DataPagination
           totalItems={filteredItems.length}
           pageIndex={safePageIndex}
@@ -203,7 +205,7 @@ export function DataCard<TData>({
             setPageIndex(Math.min(pageCount - 1, safePageIndex + 1))
           }
           onLastPage={() => setPageIndex(pageCount - 1)}
-          className="shrink-0 pt-1"
+          className="mt-auto shrink-0 pt-2"
         />
       ) : null}
     </div>

@@ -178,7 +178,7 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div
-      className={cn("flex min-h-0 w-full flex-1 flex-col space-y-3", className)}
+      className={cn("flex min-h-0 w-full flex-1 flex-col gap-4", className)}
     >
       <DataToolbar
         filterContent={filterContent}
@@ -194,63 +194,65 @@ export function DataTable<TData extends RowData>({
         settingsSlot={settingsSlot}
         toolbarActions={toolbarActions}
       />
-      <div className="border-b border-border/80">
-        {isEmpty ? (
-          <div className="flex min-h-[300px] flex-col overflow-hidden">
-            <Table>
-              <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
-                <HeaderRows table={table} />
-              </TableHeader>
-            </Table>
-            <DataEmptyState
-              icon={emptyIcon}
-              heading={emptyHeading}
-              description={emptyDescription}
-              action={emptyAction}
-              className="bg-transparent hover:bg-transparent"
-            />
-          </div>
-        ) : (
-          <div className="overflow-hidden">
-            <Table>
-              <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
-                <HeaderRows table={table} />
-              </TableHeader>
-              <TableBody className="[&_td]:px-4 [&_td]:py-3 [&_tr]:hover:bg-transparent">
-                {isLoading
-                  ? Array.from({ length: 6 }).map((_, rowIndex) => (
-                      <TableRow key={rowIndex} className="hover:bg-transparent">
-                        {columns.map((_, cellIndex) => (
-                          <TableCell key={cellIndex}>
-                            <Skeleton className="h-4 w-full" />
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  : table.getRowModel().rows.map((row) => (
-                      <TableRow
-                        key={row.id}
-                        onClick={() => onRowClick?.(row.original)}
-                        className={cn(
-                          "hover:bg-transparent",
-                          onRowClick && "cursor-pointer",
-                          getRowClassName?.(row.original),
-                        )}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id}>
-                            <table.FlexRender cell={cell} />
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+      <div className="flex-1">
+        <div className="border-b border-border/80">
+          {isEmpty ? (
+            <div className="flex min-h-[300px] flex-col overflow-hidden">
+              <Table>
+                <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
+                  <HeaderRows table={table} />
+                </TableHeader>
+              </Table>
+              <DataEmptyState
+                icon={emptyIcon}
+                heading={emptyHeading}
+                description={emptyDescription}
+                action={emptyAction}
+                className="bg-transparent hover:bg-transparent"
+              />
+            </div>
+          ) : (
+            <div className="overflow-hidden">
+              <Table>
+                <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
+                  <HeaderRows table={table} />
+                </TableHeader>
+                <TableBody className="[&_td]:px-4 [&_td]:py-3 [&_tr]:hover:bg-transparent">
+                  {isLoading
+                    ? Array.from({ length: 6 }).map((_, rowIndex) => (
+                        <TableRow key={rowIndex} className="hover:bg-transparent">
+                          {columns.map((_, cellIndex) => (
+                            <TableCell key={cellIndex}>
+                              <Skeleton className="h-4 w-full" />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    : table.getRowModel().rows.map((row) => (
+                        <TableRow
+                          key={row.id}
+                          onClick={() => onRowClick?.(row.original)}
+                          className={cn(
+                            "hover:bg-transparent",
+                            onRowClick && "cursor-pointer",
+                            getRowClassName?.(row.original),
+                          )}
+                        >
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                              <table.FlexRender cell={cell} />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
       </div>
-      {!isLoading && table.getFilteredRowModel().rows.length > 0 ? (
-        <DataTablePagination table={table} className="shrink-0 pt-1" />
+      {!isLoading ? (
+        <DataTablePagination table={table} className="mt-auto shrink-0 pt-2" />
       ) : null}
     </div>
   );

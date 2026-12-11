@@ -66,7 +66,7 @@ function MainLayoutContent() {
             isCalendarPage ? (
               <Outlet />
             ) : (
-              <div className="flex min-h-full w-full flex-col p-4 md:p-6">
+              <div className="flex min-h-full w-full flex-1 flex-col p-4 md:p-6">
                 <Outlet />
               </div>
             )}
