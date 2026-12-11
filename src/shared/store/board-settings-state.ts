@@ -8,6 +8,7 @@ import type {
   BoardSurfaceStyle,
   NotebookWidthMode,
 } from "@/shared/domain";
+import { systemSettingsStore } from "./system-settings-state";
 
 export const BOARD_SETTINGS_STORAGE_KEY = "eduvia-board-settings";
 export const DEFAULT_LIGHT_BOARD_BG = "#ffffff";
@@ -211,9 +212,13 @@ export const boardSettingsStore = create<BoardSettingsStoreState>()(
         cardsCollapsed: state.cardsCollapsed,
       }),
       merge: (persisted, current) => {
-        const incoming = (persisted ?? {}) as Partial<BoardSettingsValues>;
+        const fromSystem = systemSettingsStore.getState().board;
+        const incoming = (persisted ??
+          fromSystem ??
+          {}) as Partial<BoardSettingsValues>;
         return {
           ...current,
+          ...fromSystem,
           ...incoming,
           zoom: Number(
             clampNumber(incoming.zoom ?? current.zoom, 0.5, 2.5).toFixed(2),
@@ -227,3 +232,19 @@ export const boardSettingsStore = create<BoardSettingsStoreState>()(
     },
   ),
 );
+
+// Mirror board setting changes into the unified modular systemSettingsStore.
+boardSettingsStore.subscribe((state) => {
+  systemSettingsStore.getState().updateModule("board", {
+    surfaceStyle: state.surfaceStyle,
+    boardBgColor: state.boardBgColor,
+    notebookWidthMode: state.notebookWidthMode,
+    zoom: state.zoom,
+    activeTool: state.activeTool,
+    toolConfigs: state.toolConfigs,
+    eraserMode: state.eraserMode,
+    eraserSize: state.eraserSize,
+    shapeFilled: state.shapeFilled,
+    cardsCollapsed: state.cardsCollapsed,
+  });
+});

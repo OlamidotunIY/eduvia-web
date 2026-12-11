@@ -17,6 +17,7 @@ import { useUiContext } from "@/shared/hooks";
 import {
   commandCenterStore,
   sessionStore,
+  systemSettingsStore,
   useCommandCenterThreads,
   useRememberedCommandCenterThread,
   workspaceRouteMemoryStore,
@@ -28,25 +29,9 @@ import {
 } from "../mutations";
 import { useAiConversationsQuery } from "../queries";
 
-const EFFORT_STORAGE_KEY = "eduvia:ai-effort";
-const VALID_EFFORTS: ReadonlySet<AiEffortLevel> = new Set([
-  "low",
-  "medium",
-  "high",
-  "auto",
-]);
-
 function loadInitialEffort(): AiEffortLevel {
   if (import.meta.env.DEV) return "low";
-  try {
-    const saved = window.localStorage.getItem(EFFORT_STORAGE_KEY);
-    if (saved && VALID_EFFORTS.has(saved as AiEffortLevel)) {
-      return saved as AiEffortLevel;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return "low";
+  return systemSettingsStore.getState().commandCenter.effort ?? "low";
 }
 
 export interface ComposerContextUsage {
@@ -127,11 +112,7 @@ export function useCommandCenterSession() {
   const setEffort = useCallback((next: AiEffortLevel) => {
     const resolved: AiEffortLevel = import.meta.env.DEV ? "low" : next;
     setEffortState(resolved);
-    try {
-      window.localStorage.setItem(EFFORT_STORAGE_KEY, resolved);
-    } catch {
-      // Ignore storage access errors
-    }
+    systemSettingsStore.getState().setCommandCenterEffort(resolved);
   }, []);
   const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
     [],
