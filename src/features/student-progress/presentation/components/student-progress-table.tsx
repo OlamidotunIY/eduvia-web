@@ -26,10 +26,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/shared/ui/dropdown-menu";
-import {
-  getMasteryBarColor,
-  MasteryTierBadge,
-} from "./student-progress-badges";
+import { MasteryTierBadge } from "./student-progress-badges";
+import { getMasteryBarColor } from "./student-progress-utils";
 import { StudentProgressCard } from "./student-progress-card";
 
 const columns = createColumnHelper<DataTableFeatures, OrgStudentProgressItem>();

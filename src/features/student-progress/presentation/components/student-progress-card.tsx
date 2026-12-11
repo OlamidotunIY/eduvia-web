@@ -17,10 +17,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/ui/card";
-import {
-  getMasteryBarColor,
-  MasteryTierBadge,
-} from "./student-progress-badges";
+import { MasteryTierBadge } from "./student-progress-badges";
+import { getMasteryBarColor } from "./student-progress-utils";
 
 interface StudentProgressCardProps {
   student: OrgStudentProgressItem;
