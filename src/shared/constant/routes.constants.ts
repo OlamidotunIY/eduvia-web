@@ -35,7 +35,6 @@ export const APP_ROUTES = {
   ORGANIZATION_MARKETPLACE_SETTINGS: "/organization/marketplace-settings",
   STUDENT_PROGRESS: "/student-progress",
   LESSON_REPORTS: "/lesson-reports",
-  ASSESSMENTS: "/assessments",
   QUESTIONS: "/questions",
   MESSAGES: "/messages",
   NOTIFICATIONS: "/notifications",

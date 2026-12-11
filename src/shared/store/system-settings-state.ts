@@ -19,7 +19,10 @@ export type ViewModeModuleKey =
   | "subjects"
   | "curriculum"
   | "parents"
-  | "roles";
+  | "roles"
+  | "questions"
+  | "lessonReports"
+  | "studentProgress";
 
 export interface ViewModeModuleSettings {
   viewMode: DataViewMode;
@@ -62,6 +65,9 @@ export interface SystemSettingsValues {
   curriculum: ViewModeModuleSettings;
   parents: ViewModeModuleSettings;
   roles: ViewModeModuleSettings;
+  questions: ViewModeModuleSettings;
+  lessonReports: ViewModeModuleSettings;
+  studentProgress: ViewModeModuleSettings;
   board: BoardModuleSettings;
   media: MediaModuleSettings;
   commandCenter: CommandCenterModuleSettings;
@@ -93,6 +99,15 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettingsValues = {
   },
   roles: {
     viewMode: "table",
+  },
+  questions: {
+    viewMode: "card",
+  },
+  lessonReports: {
+    viewMode: "card",
+  },
+  studentProgress: {
+    viewMode: "card",
   },
   board: {
     surfaceStyle: "blank",
@@ -171,6 +186,9 @@ function buildInitialSettings(): SystemSettingsValues {
     curriculum: { ...DEFAULT_SYSTEM_SETTINGS.curriculum },
     parents: { ...DEFAULT_SYSTEM_SETTINGS.parents },
     roles: { ...DEFAULT_SYSTEM_SETTINGS.roles },
+    questions: { ...DEFAULT_SYSTEM_SETTINGS.questions },
+    lessonReports: { ...DEFAULT_SYSTEM_SETTINGS.lessonReports },
+    studentProgress: { ...DEFAULT_SYSTEM_SETTINGS.studentProgress },
     board: {
       ...DEFAULT_SYSTEM_SETTINGS.board,
       ...legacyBoard,
@@ -274,6 +292,9 @@ export const systemSettingsStore = create<SystemSettingsStoreState>()(
         curriculum: state.curriculum,
         parents: state.parents,
         roles: state.roles,
+        questions: state.questions,
+        lessonReports: state.lessonReports,
+        studentProgress: state.studentProgress,
         board: state.board,
         media: state.media,
         commandCenter: state.commandCenter,
@@ -299,6 +320,9 @@ export const systemSettingsStore = create<SystemSettingsStoreState>()(
           curriculum: mergeViewModule("curriculum"),
           parents: mergeViewModule("parents"),
           roles: mergeViewModule("roles"),
+          questions: mergeViewModule("questions"),
+          lessonReports: mergeViewModule("lessonReports"),
+          studentProgress: mergeViewModule("studentProgress"),
           board: {
             ...current.board,
             ...incoming.board,

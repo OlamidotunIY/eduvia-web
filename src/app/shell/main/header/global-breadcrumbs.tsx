@@ -128,10 +128,7 @@ export function GlobalBreadcrumbs() {
       ];
     }
 
-    // 6. Assessments & Lesson Reports
-    if (pathname === APP_ROUTES.ASSESSMENTS) {
-      return [{ label: "Assessments" }];
-    }
+    // 6. Lesson Reports
     if (pathname === APP_ROUTES.LESSON_REPORTS) {
       return [
         { label: "Teaching" },
