@@ -1,4 +1,5 @@
 export * from './ai'
+export * from './avatar-group'
 export * from './chat'
 export * from './data-card'
 export * from './data-table'

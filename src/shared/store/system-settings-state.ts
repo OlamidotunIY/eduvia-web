@@ -14,9 +14,18 @@ export const SYSTEM_SETTINGS_STORAGE_KEY = "eduvia-system-settings";
 
 export type DataViewMode = "table" | "card";
 
-export interface ClassroomsModuleSettings {
+export type ViewModeModuleKey =
+  | "classrooms"
+  | "subjects"
+  | "curriculum"
+  | "parents"
+  | "roles";
+
+export interface ViewModeModuleSettings {
   viewMode: DataViewMode;
 }
+
+export type ClassroomsModuleSettings = ViewModeModuleSettings;
 
 export interface BoardModuleSettings {
   surfaceStyle: BoardSurfaceStyle;
@@ -48,7 +57,11 @@ export interface CommandCenterModuleSettings {
 }
 
 export interface SystemSettingsValues {
-  classrooms: ClassroomsModuleSettings;
+  classrooms: ViewModeModuleSettings;
+  subjects: ViewModeModuleSettings;
+  curriculum: ViewModeModuleSettings;
+  parents: ViewModeModuleSettings;
+  roles: ViewModeModuleSettings;
   board: BoardModuleSettings;
   media: MediaModuleSettings;
   commandCenter: CommandCenterModuleSettings;
@@ -67,6 +80,18 @@ const DEFAULT_BOARD_TOOL_CONFIGS: Record<
 
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettingsValues = {
   classrooms: {
+    viewMode: "table",
+  },
+  subjects: {
+    viewMode: "table",
+  },
+  curriculum: {
+    viewMode: "table",
+  },
+  parents: {
+    viewMode: "table",
+  },
+  roles: {
     viewMode: "table",
   },
   board: {
@@ -142,6 +167,10 @@ function buildInitialSettings(): SystemSettingsValues {
 
   return {
     classrooms: { ...DEFAULT_SYSTEM_SETTINGS.classrooms },
+    subjects: { ...DEFAULT_SYSTEM_SETTINGS.subjects },
+    curriculum: { ...DEFAULT_SYSTEM_SETTINGS.curriculum },
+    parents: { ...DEFAULT_SYSTEM_SETTINGS.parents },
+    roles: { ...DEFAULT_SYSTEM_SETTINGS.roles },
     board: {
       ...DEFAULT_SYSTEM_SETTINGS.board,
       ...legacyBoard,
@@ -170,6 +199,7 @@ export interface SystemSettingsStoreState extends SystemSettingsValues {
       | Partial<SystemSettingsValues[K]>
       | ((prev: SystemSettingsValues[K]) => SystemSettingsValues[K]),
   ) => void;
+  setViewMode: (module: ViewModeModuleKey, viewMode: DataViewMode) => void;
   setClassroomsViewMode: (viewMode: DataViewMode) => void;
   setMediaSettings: (
     patch:
@@ -197,6 +227,14 @@ export const systemSettingsStore = create<SystemSettingsStoreState>()(
             typeof module
           >;
         }),
+
+      setViewMode: (module, viewMode) =>
+        set((state) => ({
+          [module]: {
+            ...state[module],
+            viewMode: VALID_VIEW_MODES.has(viewMode) ? viewMode : "table",
+          },
+        }) as Pick<SystemSettingsValues, ViewModeModuleKey>),
 
       setClassroomsViewMode: (viewMode) =>
         set((state) => ({
@@ -232,24 +270,35 @@ export const systemSettingsStore = create<SystemSettingsStoreState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state): SystemSettingsValues => ({
         classrooms: state.classrooms,
+        subjects: state.subjects,
+        curriculum: state.curriculum,
+        parents: state.parents,
+        roles: state.roles,
         board: state.board,
         media: state.media,
         commandCenter: state.commandCenter,
       }),
       merge: (persisted, current) => {
         const incoming = (persisted ?? {}) as Partial<SystemSettingsValues>;
-        const rawViewMode = incoming.classrooms?.viewMode;
+        const mergeViewModule = (key: ViewModeModuleKey): ViewModeModuleSettings => {
+          const rawMode = incoming[key]?.viewMode;
+          return {
+            ...current[key],
+            ...incoming[key],
+            viewMode:
+              rawMode && VALID_VIEW_MODES.has(rawMode)
+                ? rawMode
+                : current[key].viewMode,
+          };
+        };
         const rawEffort = incoming.commandCenter?.effort;
         return {
           ...current,
-          classrooms: {
-            ...current.classrooms,
-            ...incoming.classrooms,
-            viewMode:
-              rawViewMode && VALID_VIEW_MODES.has(rawViewMode)
-                ? rawViewMode
-                : current.classrooms.viewMode,
-          },
+          classrooms: mergeViewModule("classrooms"),
+          subjects: mergeViewModule("subjects"),
+          curriculum: mergeViewModule("curriculum"),
+          parents: mergeViewModule("parents"),
+          roles: mergeViewModule("roles"),
           board: {
             ...current.board,
             ...incoming.board,
