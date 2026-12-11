@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
-import { Layers3, PlayCircle, Plus, UsersRound } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent } from "@/shared/ui/card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,13 +63,6 @@ export function ClassroomsPage() {
     organizationId,
     classroomItems,
   );
-  const totalLearners = [...enrollmentCounts.values()].reduce(
-    (total, count) => total + count,
-    0,
-  );
-  const activeClassrooms = classroomItems.filter(
-    (item) => item.status.toLowerCase() === "active",
-  ).length;
 
   const openClassroom = useCallback(
     (classroom: Classroom) => navigate(classroomRoute(classroom.id)),
@@ -119,58 +111,14 @@ export function ClassroomsPage() {
     <section className="flex min-h-0 w-full flex-1 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            Classroom management
-          </p>
-          <h1 className="mt-1 font-sans text-4xl font-bold tracking-tight text-foreground">
-            Classrooms
+          <h1 className="font-sans text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            All classrooms
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-            Manage learning groups, schedules, and enrolled students.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Organize and manage your teaching spaces.
           </p>
         </div>
         {createAction}
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <Layers3 className="size-7 shrink-0 text-primary" />
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Total classrooms
-              </p>
-              <p className="mt-1 font-sans text-2xl font-bold tracking-tight text-foreground">
-                {classroomItems.length}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <PlayCircle className="size-7 shrink-0 text-primary" />
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Active classrooms
-              </p>
-              <p className="mt-1 font-sans text-2xl font-bold tracking-tight text-foreground">
-                {activeClassrooms}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card/60 py-0 shadow-none">
-          <CardContent className="flex flex-row items-center gap-4 px-5 py-4">
-            <UsersRound className="size-7 shrink-0 text-primary" />
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Enrolled learners
-              </p>
-              <p className="mt-1 font-sans text-2xl font-bold tracking-tight text-foreground">
-                {totalLearners}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
       {classrooms.error ? (
         <p className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -185,17 +133,10 @@ export function ClassroomsPage() {
           available.
         </p>
       ) : null}
-      <div>
-        <h2 className="font-sans text-2xl font-bold tracking-tight text-foreground">
-          All classrooms
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Organize and manage your teaching spaces.
-        </p>
-      </div>
       <ClassroomsTable
         classrooms={classroomItems}
         subjects={subjects.data ?? []}
+        enrollmentCounts={enrollmentCounts}
         isLoading={classrooms.isPending}
         isReloading={classrooms.isFetching && !classrooms.isPending}
         onReload={() => void classrooms.refetch()}

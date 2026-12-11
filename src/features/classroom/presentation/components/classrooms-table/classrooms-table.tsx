@@ -1,4 +1,10 @@
 import { useMemo, useState } from "react";
+import { School } from "lucide-react";
+import { DataCard } from "@/shared/composites/data-card";
+import { DataTable } from "@/shared/composites/data-table";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import type { Classroom, OrganizationSubject } from "@/shared/domain";
+import { systemSettingsStore } from "@/shared/store";
 import { Button } from "@/shared/ui/button";
 import {
   DropdownMenuGroup,
@@ -14,17 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/ui/select";
-import { DataTable } from "@/shared/composites/data-table";
-import type { Classroom, OrganizationSubject } from "@/shared/domain";
-import { School } from "lucide-react";
+import { ClassroomCard } from "./classroom-card";
 import {
-  createClassroomColumns,
   classroomColumnLabels,
+  createClassroomColumns,
 } from "./classroom-columns";
 
 interface ClassroomsTableProps {
   classrooms: Classroom[];
   subjects: OrganizationSubject[];
+  enrollmentCounts?: Map<string, number>;
   isLoading?: boolean;
   isReloading?: boolean;
   onReload?: () => void;
@@ -40,6 +45,7 @@ interface ClassroomsTableProps {
 export function ClassroomsTable({
   classrooms,
   subjects,
+  enrollmentCounts,
   isLoading,
   isReloading,
   onReload,
@@ -52,6 +58,12 @@ export function ClassroomsTable({
   emptyAction,
 }: ClassroomsTableProps) {
   const [status, setStatus] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const viewMode = systemSettingsStore((state) => state.classrooms.viewMode);
+  const setViewMode = systemSettingsStore(
+    (state) => state.setClassroomsViewMode,
+  );
+
   const subjectNameById = useMemo(
     () => new Map(subjects.map((subject) => [subject.id, subject.name])),
     [subjects],
@@ -132,6 +144,47 @@ export function ClassroomsTable({
     </Select>
   );
 
+  const viewToggle = (
+    <DataViewToggle value={viewMode} onChange={setViewMode} />
+  );
+
+  if (viewMode === "card") {
+    return (
+      <DataCard
+        data={filteredClassrooms}
+        getItemKey={(classroom) => classroom.id}
+        isLoading={isLoading}
+        isReloading={isReloading}
+        onReload={onReload}
+        filterContent={filterContent}
+        filterSlot={filterSlot}
+        isFiltered={isFiltered}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        getSearchText={(classroom) => classroom.name}
+        searchPlaceholder="Search classrooms..."
+        toolbarActions={viewToggle}
+        emptyIcon={School}
+        emptyHeading="No classrooms yet"
+        emptyDescription="Create your first classroom to organise learners, recurring lessons, and teaching materials."
+        emptyAction={emptyAction}
+        renderCard={(classroom) => (
+          <ClassroomCard
+            classroom={classroom}
+            subjectName={subjectNameById.get(classroom.subjectId)}
+            enrolledCount={enrollmentCounts?.get(classroom.id)}
+            canUpdate={canUpdate}
+            onOpen={onOpen}
+            onManageStudents={onManageStudents}
+            onPause={onPause}
+            onClose={onClose}
+            onDelete={onDelete}
+          />
+        )}
+      />
+    );
+  }
+
   return (
     <DataTable
       columns={columns}
@@ -143,8 +196,11 @@ export function ClassroomsTable({
       filterSlot={filterSlot}
       isFiltered={isFiltered}
       searchKey="name"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
       searchPlaceholder="Search classrooms..."
       columnLabels={classroomColumnLabels}
+      toolbarActions={viewToggle}
       emptyIcon={School}
       emptyHeading="No classrooms yet"
       emptyDescription="Create your first classroom to organise learners, recurring lessons, and teaching materials."
