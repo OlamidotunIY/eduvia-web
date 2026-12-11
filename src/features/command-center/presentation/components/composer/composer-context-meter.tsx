@@ -47,20 +47,18 @@ export function ComposerContextMeter({ orgId }: ComposerContextMeterProps) {
   if (totalBudget <= 0) return null;
 
   const remaining = Math.max(0, quota.tokensRemaining);
-  const rawRemainingPercent = Math.min(
-    100,
-    Math.max(0, (remaining / totalBudget) * 100),
-  );
+  const used = Math.max(0, totalBudget - remaining);
+  const rawUsedPercent = Math.min(100, Math.max(0, (used / totalBudget) * 100));
   const percentLabel =
-    rawRemainingPercent > 0 && rawRemainingPercent < 10
-      ? `${rawRemainingPercent.toFixed(1)}%`
-      : `${Math.round(rawRemainingPercent)}%`;
-  const progressValue = Math.min(100, Math.round(rawRemainingPercent));
+    rawUsedPercent > 0 && rawUsedPercent < 10
+      ? `${rawUsedPercent.toFixed(1)}%`
+      : `${Math.round(rawUsedPercent)}%`;
+  const progressValue = Math.min(100, Math.round(rawUsedPercent));
 
   const dotClass =
-    rawRemainingPercent <= 10
+    rawUsedPercent >= 90
       ? "bg-destructive"
-      : rawRemainingPercent <= 30
+      : rawUsedPercent >= 70
         ? "bg-amber-500"
         : "bg-emerald-500";
 
@@ -77,7 +75,7 @@ export function ComposerContextMeter({ orgId }: ComposerContextMeterProps) {
             variant="ghost"
             size="xs"
             className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground tabular-nums"
-            aria-label={`${percentLabel} AI tokens remaining`}
+            aria-label={`${percentLabel} AI tokens used`}
           />
         }
       >
@@ -91,10 +89,10 @@ export function ComposerContextMeter({ orgId }: ComposerContextMeterProps) {
       >
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium text-foreground">
-            {percentLabel} remaining
+            {percentLabel} used
           </span>
           <span className="text-muted-foreground tabular-nums">
-            {formatAiTokenCount(remaining)} / {formatAiTokenCount(totalBudget)}
+            {formatAiTokenCount(used)} / {formatAiTokenCount(totalBudget)}
           </span>
         </div>
 
@@ -102,10 +100,9 @@ export function ComposerContextMeter({ orgId }: ComposerContextMeterProps) {
 
         <div className="space-y-1.5 border-t border-border/50 pt-2 text-muted-foreground">
           <div className="flex items-center justify-between">
-            <span>Monthly Used</span>
+            <span>Remaining</span>
             <span className="font-mono text-foreground tabular-nums">
-              {formatAiTokenCount(quota.monthlyUsed)} /{" "}
-              {formatAiTokenCount(quota.monthlyLimit)}
+              {formatAiTokenCount(remaining)}
             </span>
           </div>
           {quota.purchasedBalance > 0 && (
