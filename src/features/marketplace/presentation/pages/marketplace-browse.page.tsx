@@ -101,8 +101,10 @@ export function MarketplaceBrowsePage() {
       }
       if (filters.maxMonthlyBudget !== "all") {
         const cap = Number(filters.maxMonthlyBudget);
-        const price = org.startingPrice?.amount;
-        if (!Number.isFinite(price) || (price ?? 0) > cap) return false;
+        const priceMinor = org.startingPrice?.amount;
+        if (!Number.isFinite(priceMinor) || (priceMinor ?? 0) / 100 > cap) {
+          return false;
+        }
       }
       if (effectiveSubjectName) {
         const needle = effectiveSubjectName.toLowerCase();

@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { MarketplaceOrganizationDetail } from "@/shared/domain";
+import { formatMinorCurrency } from "@/shared/lib/currency";
 import { Button } from "@/shared/ui/button";
 
 interface AcademyPlansTableProps {
@@ -33,7 +34,7 @@ export function AcademyPlansTable({
               {visiblePlans.map((plan) => (
                 <th key={plan.id} className="p-4 align-top">
                   <p className="font-heading text-lg font-bold text-foreground">
-                    {plan.currency} {plan.priceAmount.toLocaleString()}
+                    {formatMinorCurrency(plan.priceAmount, plan.currency)}
                     <span className="text-xs font-normal text-muted-foreground">
                       /{plan.billingInterval}
                     </span>

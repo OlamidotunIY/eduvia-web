@@ -13,6 +13,7 @@ import type {
   SubscribeParentDto,
 } from "@/shared/api/generated";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
+import { formatMinorCurrency } from "@/shared/lib/currency";
 import { extractErrorMessage } from "@/shared/lib/errors";
 import { authStore, sessionStore } from "@/shared/store";
 import { Button } from "@/shared/ui/button";
@@ -136,7 +137,7 @@ export function AcademyDetailPage() {
         id: "org-faq-tuition",
         question: "How does monthly or recurring tuition billing work?",
         answer: lowest
-          ? `Tuition plans start at ${lowest.currency} ${lowest.priceAmount.toLocaleString()} per ${lowest.billingInterval} (${lowest.lessonsPerInterval} lessons per ${lowest.billingInterval}). You can link your child profile and manage subscriptions directly from your Parent workspace.`
+          ? `Tuition plans start at ${formatMinorCurrency(lowest.priceAmount, lowest.currency)} per ${lowest.billingInterval} (${lowest.lessonsPerInterval} lessons per ${lowest.billingInterval}). You can link your child profile and manage subscriptions directly from your Parent workspace.`
           : `You can contact ${org.name} directly to confirm available cohorts and tailored family tuition arrangements.`,
       },
       {
@@ -176,7 +177,7 @@ export function AcademyDetailPage() {
     }
     if (lowest) {
       bullets.push(
-        `Tuition starts at ${lowest.currency} ${lowest.priceAmount.toLocaleString()} / ${lowest.billingInterval} (${lowest.lessonsPerInterval} scheduled lessons).`,
+        `Tuition starts at ${formatMinorCurrency(lowest.priceAmount, lowest.currency)} / ${lowest.billingInterval} (${lowest.lessonsPerInterval} scheduled lessons).`,
       );
     }
     bullets.push(

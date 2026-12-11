@@ -1,5 +1,6 @@
 import { ArrowRight, Briefcase, Check, Send } from "lucide-react";
 import type { MarketplaceOrganizationDetail } from "@/shared/domain";
+import { formatMinorCurrency } from "@/shared/lib/currency";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 
@@ -57,7 +58,7 @@ export function AcademySidebarPlans({
               <TabsContent key={plan.id} value={plan.id} className="p-6 space-y-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-heading text-2xl font-bold text-foreground">
-                    {plan.currency} {plan.priceAmount.toLocaleString()}
+                    {formatMinorCurrency(plan.priceAmount, plan.currency)}
                   </span>
                   <span className="text-xs font-medium text-muted-foreground">
                     / {plan.billingInterval}
