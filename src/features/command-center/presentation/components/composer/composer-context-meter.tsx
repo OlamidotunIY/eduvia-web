@@ -13,7 +13,7 @@ interface ComposerContextMeterProps {
   orgId?: string;
 }
 
-export function formatAiTokenCount(count: number): string {
+function formatAiTokenCount(count: number): string {
   const safe = Math.max(0, count);
   if (safe >= 1_000_000) {
     const millions = safe / 1_000_000;
