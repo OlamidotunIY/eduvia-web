@@ -2,14 +2,13 @@ import {
   ArrowRight,
   CalendarDays,
   CircleX,
-  Clock3,
   Pause,
   Trash2,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { StackedAvatarGroup } from "@/shared/composites/avatar-group";
 import type { Classroom, ClassroomStudent } from "@/shared/domain";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -22,9 +21,15 @@ import {
   CardTitle,
 } from "@/shared/ui/card";
 
+interface ClassroomCardTeacher {
+  name: string;
+  imageUrl?: string | null;
+}
+
 interface ClassroomCardProps {
   classroom: Classroom;
   subjectName?: string;
+  teacher?: ClassroomCardTeacher;
   enrolledStudents?: ClassroomStudent[];
   canUpdate: boolean;
   onOpen: (classroom: Classroom) => void;
@@ -54,10 +59,21 @@ function formatRecurrenceInterval(intervalWeeks: number): string {
   return `Every ${intervalWeeks} weeks`;
 }
 
-/** Domain-tailored card view for a classroom matching table fields and quick actions. */
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "TR";
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
+/** Borderless card view for a classroom showing subject, duration, teacher, schedule, learners, and capacity. */
 export function ClassroomCard({
   classroom,
   subjectName,
+  teacher,
   enrolledStudents,
   canUpdate,
   onOpen,
@@ -66,12 +82,6 @@ export function ClassroomCard({
   onClose,
   onDelete,
 }: ClassroomCardProps) {
-  const enrolledCount = enrolledStudents?.length;
-  const studentAvatars = (enrolledStudents ?? []).map((student) => ({
-    id: student.studentId || student.id,
-    name: student.getDisplayName(),
-    imageUrl: student.learner?.image ?? null,
-  }));
   const normalizedStatus = classroom.status.toLowerCase();
   const statusClassName =
     normalizedStatus === "active"
@@ -85,14 +95,15 @@ export function ClassroomCard({
   const cadenceLabel = formatRecurrenceInterval(
     classroom.recurrence.intervalWeeks,
   );
-  const learnersLabel =
-    enrolledCount !== undefined && classroom.maxStudents
-      ? `${enrolledCount} / ${classroom.maxStudents} learners`
-      : enrolledCount !== undefined
-        ? `${enrolledCount} enrolled · Not capped`
-        : classroom.maxStudents
-          ? `${classroom.maxStudents} learners max`
-          : "Not capped";
+  const teacherName =
+    teacher?.name ??
+    (classroom.primaryTeacherId ? "Assigned teacher" : "No teacher assigned");
+
+  const studentAvatars = (enrolledStudents ?? []).map((student) => ({
+    id: student.studentId || student.id,
+    name: student.getDisplayName(),
+    imageUrl: student.learner?.image ?? null,
+  }));
 
   return (
     <Card
@@ -113,10 +124,14 @@ export function ClassroomCard({
           <CardTitle className="truncate text-sm font-semibold text-foreground">
             {classroom.name}
           </CardTitle>
-          <CardDescription className="mt-0.5 text-[11px]">
-            {classroom.primaryTeacherId === ""
-              ? "No teacher assigned"
-              : "Teacher-led classroom"}
+          <CardDescription className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="truncate font-medium text-foreground/80">
+              {subjectName ?? "Subject unavailable"}
+            </span>
+            <span className="text-muted-foreground/60">·</span>
+            <span className="shrink-0 text-muted-foreground">
+              {classroom.lessonDurationMins} min
+            </span>
           </CardDescription>
         </div>
         <CardAction>
@@ -127,17 +142,30 @@ export function ClassroomCard({
             {normalizedStatus}
           </Badge>
         </CardAction>
-        <div className="col-span-2 pt-1.5">
-          <Badge
-            variant="secondary"
-            className="rounded-md bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-          >
-            {subjectName ?? "Subject unavailable"}
-          </Badge>
-        </div>
       </CardHeader>
 
-      <CardContent className="gap-2.5 text-xs">
+      <CardContent className="gap-3 text-xs">
+        {/* Assigned Teacher */}
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/35 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar size="sm" className="shrink-0">
+              {teacher?.imageUrl ? (
+                <AvatarImage src={teacher.imageUrl} alt={teacherName} />
+              ) : null}
+              <AvatarFallback className="text-[10px] font-semibold">
+                {classroom.primaryTeacherId ? getInitials(teacherName) : "—"}
+              </AvatarFallback>
+            </Avatar>
+            <span className="truncate font-medium text-foreground">
+              {teacherName}
+            </span>
+          </div>
+          <span className="shrink-0 text-[11px] text-muted-foreground">
+            Teacher
+          </span>
+        </div>
+
+        {/* Schedule */}
         <div className="flex items-start gap-2 text-muted-foreground">
           <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-primary/80" />
           <div className="min-w-0">
@@ -153,24 +181,22 @@ export function ClassroomCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock3 className="size-3.5 shrink-0 text-muted-foreground/80" />
-            <span>{classroom.lessonDurationMins} min</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="size-3.5 shrink-0 text-muted-foreground/80" />
-            <span>{learnersLabel}</span>
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1">
+        {/* Enrolled Learners + Capacity */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
           <StackedAvatarGroup
             items={studentAvatars}
             max={3}
             size="sm"
-            emptyLabel="No enrolled learners yet"
+            emptyLabel="No enrolled learners"
           />
+          <Badge
+            variant="secondary"
+            className="shrink-0 rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-normal text-muted-foreground"
+          >
+            {classroom.maxStudents
+              ? `Cap: ${classroom.maxStudents}`
+              : "Open cap"}
+          </Badge>
         </div>
       </CardContent>
 

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/shared/ui/button";
@@ -15,6 +15,7 @@ import {
 import { classroomRoute } from "@/shared/constant/routes.constants";
 import { sessionStore } from "@/shared/store";
 import type { Classroom } from "@/shared/domain";
+import { useOrganizationMembersQuery } from "@/features/organization";
 import {
   useClassroomsQuery,
   useCreateClassroomMutation,
@@ -58,11 +59,35 @@ export function ClassroomsPage() {
     learnerClassroom?.id,
   );
   const canCreate = permissions.includes("classrooms:create");
-  const classroomItems = classrooms.data ?? [];
+  const canReadMembers = permissions.includes("members:read");
+  const membersQuery = useOrganizationMembersQuery(
+    canReadMembers ? organizationId : undefined,
+  );
+  const classroomItems = useMemo(() => classrooms.data ?? [], [classrooms.data]);
   const studentsByClassroom = useClassroomStudentsMap(
     organizationId,
     classroomItems,
   );
+  const teachersById = useMemo(() => {
+    const map = new Map<string, { name: string; imageUrl: string | null }>();
+    for (const member of membersQuery.data ?? []) {
+      map.set(member.userId, {
+        name: member.getDisplayName(),
+        imageUrl: member.avatarUrl ?? member.image ?? null,
+      });
+    }
+    if (currentUser?.user.id && !map.has(currentUser.user.id)) {
+      const fullName =
+        `${currentUser.user.firstName ?? ""} ${currentUser.user.lastName ?? ""}`.trim() ||
+        currentUser.user.email ||
+        "You";
+      map.set(currentUser.user.id, {
+        name: fullName,
+        imageUrl: currentUser.user.image ?? null,
+      });
+    }
+    return map;
+  }, [currentUser?.user, membersQuery.data]);
 
   const openClassroom = useCallback(
     (classroom: Classroom) => navigate(classroomRoute(classroom.id)),
@@ -134,6 +159,7 @@ export function ClassroomsPage() {
         classrooms={classroomItems}
         subjects={subjects.data ?? []}
         studentsByClassroom={studentsByClassroom}
+        teachersById={teachersById}
         isLoading={classrooms.isPending}
         isReloading={classrooms.isFetching && !classrooms.isPending}
         onReload={() => void classrooms.refetch()}

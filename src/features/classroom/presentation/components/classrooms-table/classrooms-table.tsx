@@ -34,6 +34,7 @@ interface ClassroomsTableProps {
   classrooms: Classroom[];
   subjects: OrganizationSubject[];
   studentsByClassroom?: Map<string, ClassroomStudent[]>;
+  teachersById?: Map<string, { name: string; imageUrl: string | null }>;
   isLoading?: boolean;
   isReloading?: boolean;
   onReload?: () => void;
@@ -50,6 +51,7 @@ export function ClassroomsTable({
   classrooms,
   subjects,
   studentsByClassroom,
+  teachersById,
   isLoading,
   isReloading,
   onReload,
@@ -176,6 +178,7 @@ export function ClassroomsTable({
           <ClassroomCard
             classroom={classroom}
             subjectName={subjectNameById.get(classroom.subjectId)}
+            teacher={teachersById?.get(classroom.primaryTeacherId)}
             enrolledStudents={studentsByClassroom?.get(classroom.id)}
             canUpdate={canUpdate}
             onOpen={onOpen}
