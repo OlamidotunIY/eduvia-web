@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/shared/ui/button";
@@ -14,7 +14,7 @@ import {
 } from "@/shared/ui/alert-dialog";
 import { classroomRoute } from "@/shared/constant/routes.constants";
 import { sessionStore } from "@/shared/store";
-import type { Classroom } from "@/shared/domain";
+import type { Classroom, OrganizationMemberRecord } from "@/shared/domain";
 import { useOrganizationMembersQuery } from "@/features/organization";
 import {
   useClassroomsQuery,
@@ -30,6 +30,38 @@ import {
 import { CreateClassroomDialog } from "../components/create-classroom-dialog";
 import { AddLearnerDialog } from "../components/classroom-action-dialogs";
 import { ClassroomsTable } from "../components/classrooms-table";
+
+function buildTeachersById(
+  members: OrganizationMemberRecord[] | undefined,
+  currentUser:
+    | {
+        id: string;
+        firstName?: string | null;
+        lastName?: string | null;
+        email?: string | null;
+        image?: string | null;
+      }
+    | undefined,
+): Map<string, { name: string; imageUrl: string | null }> {
+  const map = new Map<string, { name: string; imageUrl: string | null }>();
+  for (const member of members ?? []) {
+    map.set(member.userId, {
+      name: member.getDisplayName(),
+      imageUrl: member.avatarUrl ?? member.image ?? null,
+    });
+  }
+  if (currentUser?.id && !map.has(currentUser.id)) {
+    const fullName =
+      `${currentUser.firstName ?? ""} ${currentUser.lastName ?? ""}`.trim() ||
+      currentUser.email ||
+      "You";
+    map.set(currentUser.id, {
+      name: fullName,
+      imageUrl: currentUser.image ?? null,
+    });
+  }
+  return map;
+}
 
 export function ClassroomsPage() {
   const navigate = useNavigate();
@@ -63,44 +95,12 @@ export function ClassroomsPage() {
   const membersQuery = useOrganizationMembersQuery(
     canReadMembers ? organizationId : undefined,
   );
-  const classroomItems = useMemo(() => classrooms.data ?? [], [classrooms.data]);
+  const classroomItems = classrooms.data ?? [];
   const studentsByClassroom = useClassroomStudentsMap(
     organizationId,
     classroomItems,
   );
-  const currentUserId = currentUser?.user.id;
-  const currentUserFirstName = currentUser?.user.firstName;
-  const currentUserLastName = currentUser?.user.lastName;
-  const currentUserEmail = currentUser?.user.email;
-  const currentUserImage = currentUser?.user.image ?? null;
-
-  const teachersById = useMemo(() => {
-    const map = new Map<string, { name: string; imageUrl: string | null }>();
-    for (const member of membersQuery.data ?? []) {
-      map.set(member.userId, {
-        name: member.getDisplayName(),
-        imageUrl: member.avatarUrl ?? member.image ?? null,
-      });
-    }
-    if (currentUserId && !map.has(currentUserId)) {
-      const fullName =
-        `${currentUserFirstName ?? ""} ${currentUserLastName ?? ""}`.trim() ||
-        currentUserEmail ||
-        "You";
-      map.set(currentUserId, {
-        name: fullName,
-        imageUrl: currentUserImage,
-      });
-    }
-    return map;
-  }, [
-    currentUserEmail,
-    currentUserFirstName,
-    currentUserId,
-    currentUserImage,
-    currentUserLastName,
-    membersQuery.data,
-  ]);
+  const teachersById = buildTeachersById(membersQuery.data, currentUser?.user);
 
   const openClassroom = useCallback(
     (classroom: Classroom) => navigate(classroomRoute(classroom.id)),
