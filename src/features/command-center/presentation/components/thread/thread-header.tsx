@@ -4,7 +4,6 @@ import {
   Share2,
   Sparkles,
 } from "lucide-react";
-import { TokenUsagePopover } from "@/shared/composites/ai";
 import type { AiConversation } from "@/shared/domain";
 import {
   DropdownMenu,
@@ -12,7 +11,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { TooltipProvider } from "@/shared/ui/tooltip";
 
 interface ThreadHeaderProps {
   thread: AiConversation | null;
@@ -41,10 +39,6 @@ export function ThreadHeader({ thread, onNewSession }: ThreadHeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 sm:gap-1.5">
-        <TooltipProvider delay={250}>
-          <TokenUsagePopover tooltipSide="bottom" />
-        </TooltipProvider>
-
         <button
           type="button"
           className="flex size-7.5 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"

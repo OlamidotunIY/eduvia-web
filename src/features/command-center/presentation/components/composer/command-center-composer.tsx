@@ -26,7 +26,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/shared/ui/tooltip";
-import type { ComposerContextUsage } from "../../../application";
 import { ComposerAttachMenu } from "./composer-attach-menu";
 import { ComposerAttachmentsBar } from "./composer-attachments-bar";
 import { ComposerContextMeter } from "./composer-context-meter";
@@ -41,7 +40,6 @@ interface CommandCenterComposerProps {
   uiContext: UiContextSnapshotDto;
   effort: AiEffortLevel;
   selectedContexts: ContextAttachment[];
-  contextUsage: ComposerContextUsage | null;
   isGenerating?: boolean;
   prefillPrompt?: { id: number; text: string } | null;
   onEffortChange: (effort: AiEffortLevel) => void;
@@ -60,7 +58,6 @@ export function CommandCenterComposer({
   uiContext,
   effort,
   selectedContexts,
-  contextUsage,
   isGenerating = false,
   prefillPrompt,
   onEffortChange,
@@ -270,7 +267,7 @@ export function CommandCenterComposer({
                 />
 
                 <div className="ml-auto flex items-center gap-1.5">
-                  <ComposerContextMeter usage={contextUsage} />
+                  <ComposerContextMeter orgId={orgId} />
 
                   <Tooltip>
                     <TooltipTrigger

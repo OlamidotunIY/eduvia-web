@@ -1,7 +1,6 @@
 import type {
   AiAttachmentDto,
   AiContextAttachmentDto,
-  SendTeacherAiMessageRequestDto,
 } from "@/shared/api/generated";
 import type { AiActionProposal } from "./ai-action-proposal.entity";
 
@@ -9,7 +8,7 @@ export type CommandMode = "discuss" | "orchestrate";
 
 export type ContextAttachment = AiContextAttachmentDto;
 
-export type AiEffortLevel = NonNullable<SendTeacherAiMessageRequestDto["effort"]>;
+export type AiEffortLevel = "low" | "medium" | "high" | "auto";
 
 export interface OrchestrationStep {
   id: string;

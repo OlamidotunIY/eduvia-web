@@ -131,7 +131,6 @@ export function CommandCenterPage() {
           uiContext={session.uiContext}
           effort={session.effort}
           selectedContexts={session.selectedContexts}
-          contextUsage={session.contextUsage}
           isGenerating={session.isSending}
           prefillPrompt={activePrefillPrompt}
           onEffortChange={session.setEffort}

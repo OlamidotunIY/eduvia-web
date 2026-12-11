@@ -28,6 +28,27 @@ import {
 } from "../mutations";
 import { useAiConversationsQuery } from "../queries";
 
+const EFFORT_STORAGE_KEY = "eduvia:ai-effort";
+const VALID_EFFORTS: ReadonlySet<AiEffortLevel> = new Set([
+  "low",
+  "medium",
+  "high",
+  "auto",
+]);
+
+function loadInitialEffort(): AiEffortLevel {
+  if (import.meta.env.DEV) return "low";
+  try {
+    const saved = window.localStorage.getItem(EFFORT_STORAGE_KEY);
+    if (saved && VALID_EFFORTS.has(saved as AiEffortLevel)) {
+      return saved as AiEffortLevel;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return "low";
+}
+
 export interface ComposerContextUsage {
   used: number;
   limit: number;
@@ -102,7 +123,16 @@ export function useCommandCenterSession() {
   );
 
   const [isLoadingThread, setIsLoadingThread] = useState(false);
-  const [effort, setEffort] = useState<AiEffortLevel>("medium");
+  const [effort, setEffortState] = useState<AiEffortLevel>(loadInitialEffort);
+  const setEffort = useCallback((next: AiEffortLevel) => {
+    const resolved: AiEffortLevel = import.meta.env.DEV ? "low" : next;
+    setEffortState(resolved);
+    try {
+      window.localStorage.setItem(EFFORT_STORAGE_KEY, resolved);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
   const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
     [],
   );
@@ -505,7 +535,7 @@ export function useCommandCenterSession() {
           targetThreadId,
           {
             message: trimmed,
-            effort: turnEffort,
+            effort: turnEffort as "low" | "medium" | "high",
             uiContext,
             ...(turnContexts.length > 0 ? { contexts: turnContexts } : {}),
             ...(turnAttachments.length > 0
