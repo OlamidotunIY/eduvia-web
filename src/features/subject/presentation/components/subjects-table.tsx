@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { Edit3, FolderKanban, Power } from "lucide-react";
+import { DataCard } from "@/shared/composites/data-card";
 import {
   DataTable,
   type DataTableFeatures,
 } from "@/shared/composites/data-table";
+import { DataViewToggle } from "@/shared/composites/data-view";
 import type {
   OrganizationSubjectRecord,
   PlatformSubject,
 } from "@/shared/domain";
+import { systemSettingsStore } from "@/shared/store";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -18,6 +21,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/shared/ui/dropdown-menu";
+import { SubjectCard } from "./subject-card";
 
 const columns = createColumnHelper<
   DataTableFeatures,
@@ -31,6 +35,17 @@ const columnLabels = {
   status: "Status",
   createdAt: "Created",
 };
+
+function formatSubjectDate(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
 
 interface SubjectsTableProps {
   subjects: OrganizationSubjectRecord[];
@@ -56,6 +71,9 @@ export function SubjectsTable({
   emptyAction,
 }: SubjectsTableProps) {
   const [status, setStatus] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const viewMode = systemSettingsStore((state) => state.subjects.viewMode);
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
   const platformSubjectNames = useMemo(
     () =>
       new Map(platformSubjects.map((subject) => [subject.id, subject.name])),
@@ -80,6 +98,52 @@ export function SubjectsTable({
     [status, subjects],
   );
   const isFiltered = status !== "all";
+  const filterContent = (
+    <StatusFilter status={status} onStatusChange={setStatus} />
+  );
+  const viewToggle = (
+    <DataViewToggle
+      value={viewMode}
+      onChange={(nextMode) => setViewMode("subjects", nextMode)}
+    />
+  );
+
+  if (viewMode === "card") {
+    return (
+      <DataCard
+        data={filteredSubjects}
+        getItemKey={(subject) => subject.id}
+        isLoading={isLoading}
+        isReloading={isReloading}
+        onReload={onReload}
+        filterContent={filterContent}
+        isFiltered={isFiltered}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        getSearchText={(subject) => subject.name}
+        searchPlaceholder="Search subjects..."
+        toolbarActions={viewToggle}
+        emptyIcon={FolderKanban}
+        emptyHeading="No subjects yet"
+        emptyDescription="Add a subject from the Eduvia catalog or create one for your organization."
+        emptyAction={emptyAction}
+        renderCard={(subject) => (
+          <SubjectCard
+            subject={subject}
+            platformSubjectName={
+              subject.platformSubjectId
+                ? platformSubjectNames.get(subject.platformSubjectId)
+                : null
+            }
+            formattedCreatedAt={formatSubjectDate(subject.createdAt)}
+            canUpdate={canUpdate}
+            onEdit={onEdit}
+            onToggleActive={onToggleActive}
+          />
+        )}
+      />
+    );
+  }
 
   return (
     <DataTable
@@ -88,13 +152,14 @@ export function SubjectsTable({
       isLoading={isLoading}
       isReloading={isReloading}
       onReload={onReload}
-      filterContent={
-        <StatusFilter status={status} onStatusChange={setStatus} />
-      }
+      filterContent={filterContent}
       isFiltered={isFiltered}
       searchKey="name"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
       searchPlaceholder="Search subjects..."
       columnLabels={columnLabels}
+      toolbarActions={viewToggle}
       emptyIcon={FolderKanban}
       emptyHeading="No subjects yet"
       emptyDescription="Add a subject from the Eduvia catalog or create one for your organization."
@@ -169,11 +234,7 @@ function createSubjectColumns({
       header: "Created",
       cell: ({ getValue }) => (
         <span className="text-xs text-muted-foreground">
-          {new Intl.DateTimeFormat(undefined, {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          }).format(new Date(getValue()))}
+          {formatSubjectDate(getValue())}
         </span>
       ),
     }),
