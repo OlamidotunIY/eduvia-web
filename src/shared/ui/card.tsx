@@ -5,10 +5,12 @@ function Card({
   className,
   size = "default",
   variant = "default",
+  interactive = false,
   ...props
 }: React.ComponentProps<"div"> & {
   size?: "default" | "sm"
   variant?: "default" | "borderless"
+  interactive?: boolean
 }) {
   return (
     <div
@@ -18,8 +20,10 @@ function Card({
       className={cn(
         "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl py-(--card-spacing) text-sm text-card-foreground [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         variant === "borderless"
-          ? "border-0 bg-muted/50 shadow-none ring-0 dark:bg-card/45"
+          ? "border-0 bg-secondary/75 shadow-none ring-0 dark:bg-secondary/65"
           : "bg-card shadow-xs ring-1 ring-foreground/10",
+        interactive &&
+          "cursor-pointer transition-colors hover:bg-secondary dark:hover:bg-secondary/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
         className
       )}
       {...props}

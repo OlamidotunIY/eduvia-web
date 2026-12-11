@@ -34,6 +34,7 @@ export function RoleCard({
     <Card
       size="sm"
       variant="borderless"
+      interactive
       role="button"
       tabIndex={0}
       onClick={() => onSelect(role)}
@@ -44,8 +45,8 @@ export function RoleCard({
         }
       }}
       className={cn(
-        "h-full justify-between gap-4 transition-colors hover:bg-muted/75 dark:hover:bg-card/65 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-        isSelected && "bg-emerald-500/5 ring-1 ring-emerald-500/30",
+        "h-full justify-between gap-4",
+        isSelected && "bg-emerald-500/10 ring-1 ring-emerald-500/30",
       )}
     >
       <CardHeader className="gap-2">

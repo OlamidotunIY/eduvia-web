@@ -25,6 +25,7 @@ export function CurriculumCard({ curriculum, onView }: CurriculumCardProps) {
     <Card
       size="sm"
       variant="borderless"
+      interactive
       role="button"
       tabIndex={0}
       onClick={() => onView(curriculum)}
@@ -34,7 +35,7 @@ export function CurriculumCard({ curriculum, onView }: CurriculumCardProps) {
           onView(curriculum);
         }
       }}
-      className="h-full justify-between gap-4 transition-colors hover:bg-muted/75 dark:hover:bg-card/65 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="h-full justify-between gap-4"
     >
       <CardHeader className="gap-1.5">
         <div className="min-w-0">

@@ -59,7 +59,7 @@ export function ParentCard({
     <Card
       size="sm"
       variant="borderless"
-      className="h-full justify-between gap-4 transition-colors hover:bg-muted/75 dark:hover:bg-card/65"
+      className="h-full justify-between gap-4"
     >
       <CardHeader className="gap-2">
         <div className="flex min-w-0 items-center gap-3">
