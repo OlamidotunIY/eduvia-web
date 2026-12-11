@@ -15,7 +15,6 @@ import {
 import { useCurriculumOverviewQuery, usePlatformCurriculaQuery } from "../../application";
 import { CurriculaTable } from "../components/curricula-table";
 import { CurriculumMainHeader } from "../components/curriculum-main-header";
-import { CurriculumMetrics } from "../components/curriculum-metrics";
 import { CurriculumSearchDialog } from "../components/curriculum-search-dialog";
 
 export function CurriculumPage() {
@@ -39,14 +38,6 @@ export function CurriculumPage() {
         ? (platformCurriculaQuery.data ?? [])
         : (overviewQuery.data?.curricula ?? []),
     [isPlatformAdmin, overviewQuery.data?.curricula, platformCurriculaQuery.data],
-  );
-  const activeCurricula = useMemo(
-    () => curricula.filter((curriculum) => curriculum.isActive).length,
-    [curricula],
-  );
-  const countriesRepresented = useMemo(
-    () => new Set(curricula.map((curriculum) => curriculum.countryCode)).size,
-    [curricula],
   );
 
   useEffect(() => {
@@ -110,30 +101,7 @@ export function CurriculumPage() {
         onOpenSearch={() => setSearchOpen(true)}
       />
 
-      <div className="space-y-8 pb-12">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">Curriculum</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isPlatformAdmin
-              ? "Platform-wide curriculum standards and official frameworks across all jurisdictions."
-              : "Standards selected from your organization’s active subjects, learner grades, and jurisdictions."}
-          </p>
-          {!isPlatformAdmin && overviewQuery.data && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {overviewQuery.data.learnerGrades.length > 0
-                ? `Learner grades: ${overviewQuery.data.learnerGrades.join(", ")}`
-                : "Add enrolled learners with grade information to narrow the available courses."}
-            </p>
-          )}
-        </div>
-
-        <CurriculumMetrics
-          totalCurricula={curricula.length}
-          activeCurricula={activeCurricula}
-          countriesRepresented={countriesRepresented}
-          isLoading={activeQuery.isLoading}
-        />
-
+      <div className="space-y-6 pb-12">
         <CurriculaTable
           curricula={curricula}
           isLoading={activeQuery.isLoading}

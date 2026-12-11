@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { BookOpen, Eye } from "lucide-react";
+import { DataCard } from "@/shared/composites/data-card";
 import {
   DataTable,
   type DataTableFeatures,
 } from "@/shared/composites/data-table";
+import { DataViewToggle } from "@/shared/composites/data-view";
+import { systemSettingsStore } from "@/shared/store";
+import { CurriculumCard } from "./curriculum-card";
 import { Button } from "@/shared/ui/button";
 import {
   DropdownMenuRadioGroup,
@@ -50,6 +54,9 @@ export function CurriculaTable({
 }: CurriculaTableProps) {
   const [selectedCountry, setSelectedCountry] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const viewMode = systemSettingsStore((state) => state.curriculum.viewMode);
+  const setViewMode = systemSettingsStore((state) => state.setViewMode);
 
   // Extract unique countries dynamically from data
   const availableCountries = useMemo(() => {
@@ -278,36 +285,74 @@ export function CurriculaTable({
     </div>
   );
 
+  const viewToggle = (
+    <DataViewToggle
+      value={viewMode}
+      onChange={(nextMode) => setViewMode("curriculum", nextMode)}
+    />
+  );
+
   return (
     <div className="space-y-4">
       {/* Section Header */}
       <div>
-        <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="font-sans text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           All curricula
-        </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           A library of recognized curricula used for teaching and learning.
         </p>
       </div>
 
-      {/* Reusable DataTable component */}
-      <DataTable
-        columns={columns}
-        data={filteredCurricula}
-        isLoading={isLoading}
-        isReloading={isRefreshing}
-        onReload={onRefresh}
-        onRowClick={onViewCurriculum}
-        searchKey="name"
-        searchPlaceholder="Search curricula..."
-        filterContent={filterContent}
-        filterSlot={filterSlot}
-        isFiltered={isFiltered}
-        columnLabels={columnLabels}
-        emptyIcon={BookOpen}
-        emptyHeading="No recognized curricula found"
-        emptyDescription="A library of recognized curricula used for teaching and learning."
-      />
+      {viewMode === "card" ? (
+        <DataCard
+          data={filteredCurricula}
+          getItemKey={(curriculum) => curriculum.id}
+          isLoading={isLoading}
+          isReloading={isRefreshing}
+          onReload={onRefresh}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          getSearchText={(curriculum) =>
+            `${curriculum.name} ${curriculum.shortCode} ${curriculum.authority ?? ""}`
+          }
+          searchPlaceholder="Search curricula..."
+          filterContent={filterContent}
+          filterSlot={filterSlot}
+          isFiltered={isFiltered}
+          toolbarActions={viewToggle}
+          emptyIcon={BookOpen}
+          emptyHeading="No recognized curricula found"
+          emptyDescription="A library of recognized curricula used for teaching and learning."
+          renderCard={(curriculum) => (
+            <CurriculumCard
+              curriculum={curriculum}
+              onView={onViewCurriculum}
+            />
+          )}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filteredCurricula}
+          isLoading={isLoading}
+          isReloading={isRefreshing}
+          onReload={onRefresh}
+          onRowClick={onViewCurriculum}
+          searchKey="name"
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search curricula..."
+          filterContent={filterContent}
+          filterSlot={filterSlot}
+          isFiltered={isFiltered}
+          columnLabels={columnLabels}
+          toolbarActions={viewToggle}
+          emptyIcon={BookOpen}
+          emptyHeading="No recognized curricula found"
+          emptyDescription="A library of recognized curricula used for teaching and learning."
+        />
+      )}
     </div>
   );
 }
