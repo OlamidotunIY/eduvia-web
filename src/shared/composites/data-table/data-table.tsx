@@ -7,15 +7,8 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
-import {
-  ChevronDown,
-  Funnel,
-  RefreshCw,
-  Search,
-  Settings2,
-} from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   Table,
@@ -35,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
-import { DataTableEmptyState } from "./data-table-empty-state";
+import { DataEmptyState, DataToolbar } from "../data-view";
 import {
   dataTableFeatures,
   type DataTableFeatures,
@@ -51,6 +44,8 @@ export interface DataTableProps<TData extends RowData> {
   emptyIcon?: React.ComponentType<{ className?: string }> | React.ReactNode;
   emptyAction?: React.ReactNode;
   searchKey?: string;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   onRowClick?: (row: TData) => void;
   className?: string;
@@ -75,6 +70,8 @@ export function DataTable<TData extends RowData>({
   emptyIcon,
   emptyAction,
   searchKey,
+  searchValue,
+  onSearchChange,
   searchPlaceholder = "Search...",
   onRowClick,
   getRowClassName,
@@ -95,6 +92,19 @@ export function DataTable<TData extends RowData>({
   );
   const [columnVisibility, setColumnVisibility] =
     React.useState<ColumnVisibilityState>({});
+
+  const isSearchControlled =
+    Boolean(searchKey) &&
+    searchValue !== undefined &&
+    onSearchChange !== undefined;
+
+  const effectiveColumnFilters = React.useMemo<ColumnFiltersState>(() => {
+    if (!isSearchControlled || !searchKey) return columnFilters;
+    const withoutSearch = columnFilters.filter((f) => f.id !== searchKey);
+    if (!searchValue) return withoutSearch;
+    return [...withoutSearch, { id: searchKey, value: searchValue }];
+  }, [columnFilters, isSearchControlled, searchKey, searchValue]);
+
   const table = useTable({
     features: dataTableFeatures,
     data,
@@ -102,154 +112,88 @@ export function DataTable<TData extends RowData>({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    state: { sorting, columnFilters, columnVisibility },
+    state: {
+      sorting,
+      columnFilters: effectiveColumnFilters,
+      columnVisibility,
+    },
   });
   const isEmpty = !isLoading && table.getRowModel().rows.length === 0;
 
-  const filterButtonElement = filterContent ? (
+  const currentSearchValue = isSearchControlled
+    ? (searchValue ?? "")
+    : searchKey
+      ? ((table.getColumn(searchKey)?.getFilterValue() as string) ?? "")
+      : "";
+
+  const handleSearchChange = searchKey
+    ? (value: string) => {
+        if (isSearchControlled) {
+          onSearchChange?.(value);
+          table.setPageIndex(0);
+        } else {
+          table.getColumn(searchKey)?.setFilterValue(value);
+        }
+      }
+    : undefined;
+
+  const settingsSlot = enableColumnVisibility ? (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button
             variant="ghost"
             size="sm"
-            className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-muted/60 border border-border/60 sm:border-0",
-              isFiltered && "bg-primary/10 text-primary border-primary/30",
-            )}
+            className="size-8 sm:size-auto sm:h-8 gap-2 rounded-lg p-0 sm:px-2.5 text-xs text-muted-foreground"
+            aria-label="Settings"
+            title="Settings"
           >
-            <Funnel className="size-3 shrink-0" />
-            <span>Filter</span>
-            <ChevronDown className="size-3 shrink-0 opacity-70" />
+            <Settings2 className="size-3.5" />
+            <span className="hidden sm:inline">Settings</span>
           </Button>
         }
       />
-      <DropdownMenuContent align="start" className="w-64 p-3">
-        {filterContent}
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          {table
+            .getAllLeafColumns()
+            .filter((column) => column.getCanHide())
+            .map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.id}
+                checked={column.getIsVisible()}
+                onCheckedChange={(checked) => column.toggleVisibility(checked)}
+              >
+                {columnLabels?.[column.id] ?? column.id}
+              </DropdownMenuCheckboxItem>
+            ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  ) : onFilterClick ? (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground border border-border/60 sm:border-0"
-      onClick={onFilterClick}
-    >
-      <Funnel className="size-3 shrink-0" />
-      <span>Filter</span>
-      <ChevronDown className="size-3 shrink-0 opacity-70" />
-    </Button>
-  ) : null;
-
-  const searchInputElement = searchKey ? (
-    <div className="relative min-w-[140px] flex-1 sm:w-64 sm:max-w-xs sm:flex-initial">
-      <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        className="h-8 rounded-lg pl-8 text-xs w-full"
-        placeholder={searchPlaceholder}
-        value={
-          (table.getColumn(searchKey)?.getFilterValue() as string) ?? ""
-        }
-        onChange={(event) =>
-          table.getColumn(searchKey)?.setFilterValue(event.target.value)
-        }
-      />
-    </div>
-  ) : null;
-
-  const actionsElement = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      {onReload ? (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-8 rounded-lg text-muted-foreground"
-          onClick={onReload}
-          disabled={isLoading || isReloading}
-          aria-label="Reload"
-        >
-          <RefreshCw
-            className={cn(
-              "size-3.5",
-              (isLoading || isReloading) && "animate-spin",
-            )}
-          />
-        </Button>
-      ) : null}
-      {enableColumnVisibility ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="size-8 sm:size-auto sm:h-8 gap-2 rounded-lg p-0 sm:px-2.5 text-xs text-muted-foreground"
-                aria-label="Settings"
-                title="Settings"
-              >
-                <Settings2 className="size-3.5" />
-                <span className="hidden sm:inline">Settings</span>
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              {table
-                .getAllLeafColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(checked) =>
-                      column.toggleVisibility(checked)
-                    }
-                  >
-                    {columnLabels?.[column.id] ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-      {toolbarActions}
-    </div>
-  );
+  ) : undefined;
 
   return (
     <div
       className={cn("flex min-h-0 w-full flex-1 flex-col space-y-3", className)}
     >
-      {/* Desktop Toolbar (sm and up) */}
-      <div className="hidden sm:flex shrink-0 items-center justify-between gap-3 w-full">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {filterButtonElement}
-          {searchInputElement}
-          {filterSlot}
-        </div>
-        {actionsElement}
-      </div>
-
-      {/* Mobile Toolbar (below sm) */}
-      <div className="flex sm:hidden flex-col gap-2 w-full shrink-0">
-        {/* Row 1: Search + Actions */}
-        <div className="flex items-center gap-2 w-full">
-          {searchInputElement}
-          <div className="ml-auto shrink-0">{actionsElement}</div>
-        </div>
-
-        {/* Row 2: Scrollable Filter strip */}
-        {(filterButtonElement || filterSlot) ? (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth w-full flex-nowrap py-0.5">
-            {filterButtonElement}
-            {filterSlot}
-          </div>
-        ) : null}
-      </div>
+      <DataToolbar
+        filterContent={filterContent}
+        onFilterClick={onFilterClick}
+        isFiltered={isFiltered}
+        filterSlot={filterSlot}
+        searchValue={currentSearchValue}
+        onSearchChange={handleSearchChange}
+        searchPlaceholder={searchPlaceholder}
+        onReload={onReload}
+        isReloading={isReloading}
+        isLoading={isLoading}
+        settingsSlot={settingsSlot}
+        toolbarActions={toolbarActions}
+      />
       <div className="border-b border-border/80">
         {isEmpty ? (
           <div className="flex min-h-[300px] flex-col overflow-hidden">
@@ -258,7 +202,7 @@ export function DataTable<TData extends RowData>({
                 <HeaderRows table={table} />
               </TableHeader>
             </Table>
-            <DataTableEmptyState
+            <DataEmptyState
               icon={emptyIcon}
               heading={emptyHeading}
               description={emptyDescription}

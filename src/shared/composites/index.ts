@@ -1,4 +1,7 @@
 export * from './ai'
 export * from './chat'
+export * from './data-card'
+export * from './data-table'
+export * from './data-view'
 export * from './global-loading-overlay'
 export * from './splash-screen'
