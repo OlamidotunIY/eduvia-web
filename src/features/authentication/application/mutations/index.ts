@@ -1,4 +1,6 @@
+export * from './use-change-password.mutation'
 export * from './use-email-registration.mutation'
 export * from './use-google-exchange.mutation'
 export * from './use-login.mutation'
+export * from './use-request-password-reset.mutation'
 export * from './use-verify-email.mutation'

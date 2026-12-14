@@ -6,9 +6,13 @@ const RETURN_TO_STORAGE_KEY = "eduvia:auth-return-to";
 const PREFERRED_ROLE_STORAGE_KEY = "eduvia:auth-preferred-role";
 const AUTH_MODE_STORAGE_KEY = "eduvia:auth-mode";
 
+const SIGNUP_COUNTRY_STORAGE_KEY = "eduvia_signup_country";
+
 const DISALLOWED_RETURN_PREFIXES = [
   "/login",
+  "/signup",
   "/register",
+  "/forgot-password",
   APP_ROUTES.VERIFY_EMAIL,
   APP_ROUTES.AUTH_CALLBACK,
   APP_ROUTES.CALLBACK,
@@ -118,6 +122,27 @@ export function consumeAuthFlowMode(): AuthFlowMode {
   }
 }
 
+export function saveSignupCountry(country: string | null | undefined): void {
+  const normalized = country?.trim().toUpperCase();
+  if (!normalized || normalized.length !== 2) {
+    sessionStorage.removeItem(SIGNUP_COUNTRY_STORAGE_KEY);
+    return;
+  }
+  sessionStorage.setItem(SIGNUP_COUNTRY_STORAGE_KEY, normalized);
+}
+
+export function getSignupCountry(): string | null {
+  const raw = sessionStorage.getItem(SIGNUP_COUNTRY_STORAGE_KEY)?.trim().toUpperCase();
+  if (!raw || raw.length !== 2) {
+    return null;
+  }
+  return raw;
+}
+
+export function clearSignupCountry(): void {
+  sessionStorage.removeItem(SIGNUP_COUNTRY_STORAGE_KEY);
+}
+
 export function resolveDefaultLandingRoute(
   user: CurrentUserBootstrap | null | undefined,
 ): string {
@@ -128,7 +153,7 @@ export function resolveDefaultLandingRoute(
   if (userType === "parent" || userType === "teacher") {
     return APP_ROUTES.MARKETPLACE_SUBJECTS;
   }
-  return APP_ROUTES.HOME;
+  return APP_ROUTES.LOGIN;
 }
 
 export function resolvePostAuthDestination(

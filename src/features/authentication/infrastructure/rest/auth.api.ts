@@ -4,6 +4,8 @@ import type {
   RegisterEmailDto,
   VerifyOtpDto,
   RefreshTokenDto,
+  RequestPasswordResetDto,
+  ChangePasswordDto,
 } from '@/shared/api/generated';
 
 export const authApi = {
@@ -25,6 +27,12 @@ export const authApi = {
 
   resendVerification: (email: string) =>
     apiClient.post('/auth/resend-otp', { email }).then(() => undefined),
+
+  requestPasswordReset: (body: RequestPasswordResetDto) =>
+    apiClient.post('/auth/request-password-reset', body).then(() => undefined),
+
+  changePassword: (body: ChangePasswordDto) =>
+    apiClient.post('/auth/change-password', body).then(() => undefined),
 
   exchangeGoogle: (code: string) =>
     apiClient.post<unknown>('/auth/google/exchange', { code }).then((response) => response.data),

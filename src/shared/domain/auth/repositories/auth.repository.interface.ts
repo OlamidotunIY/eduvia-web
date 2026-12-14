@@ -17,6 +17,8 @@ export abstract class IAuthRepository {
   ): Promise<RegistrationStatus>
   abstract verifyEmail(input: VerifyEmailCode): Promise<AuthSession>
   abstract resendVerification(email: string): Promise<void>
+  abstract requestPasswordReset(email: string): Promise<void>
+  abstract changePassword(input: { email: string; code: string; newPassword: string }): Promise<void>
   abstract exchangeGoogle(code: string): Promise<AuthSession>
   abstract refresh(sessionId: string, refreshToken: string): Promise<AuthSession>
   abstract logout(): Promise<void>

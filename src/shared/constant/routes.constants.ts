@@ -1,5 +1,8 @@
 export const APP_ROUTES = {
   HOME: "/",
+  LOGIN: "/login",
+  SIGNUP: "/signup",
+  FORGOT_PASSWORD: "/forgot-password",
   LANDING: "/",
   PLATFORM: "/platform",
   AI: "/ai",

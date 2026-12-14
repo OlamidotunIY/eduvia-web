@@ -9,7 +9,12 @@ import {
   type RegistrationStatus,
   type VerifyEmailCode,
 } from "@/shared/domain";
-import type { LoginDto, RegisterEmailDto, VerifyOtpDto } from "@/shared/api/generated";
+import type {
+  ChangePasswordDto,
+  LoginDto,
+  RegisterEmailDto,
+  VerifyOtpDto,
+} from "@/shared/api/generated";
 import { authApi } from "../rest/auth.api";
 
 export class AuthRepository implements IAuthRepository {
@@ -50,6 +55,14 @@ export class AuthRepository implements IAuthRepository {
 
   async resendVerification(email: string): Promise<void> {
     await authApi.resendVerification(email);
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    await authApi.requestPasswordReset({ email });
+  }
+
+  async changePassword(input: ChangePasswordDto): Promise<void> {
+    await authApi.changePassword(input);
   }
 
   async exchangeGoogle(code: string): Promise<AuthSession> {
