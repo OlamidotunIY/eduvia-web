@@ -329,7 +329,6 @@ export function AcademyDetailPage() {
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         <AcademyBreadcrumbToolbar
           orgName={org.name}
-          isAuthenticated={isAuthenticated}
           primaryTaxonomySubject={primaryTaxonomySubject}
           copiedShare={copiedShare}
           onShareCopy={handleShareCopy}

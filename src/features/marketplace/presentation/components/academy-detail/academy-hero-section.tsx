@@ -21,7 +21,6 @@ import { Button } from "@/shared/ui/button";
 
 interface AcademyBreadcrumbToolbarProps {
   orgName: string;
-  isAuthenticated: boolean;
   primaryTaxonomySubject: PlatformSubjectTaxonomyItem | null;
   copiedShare: boolean;
   onShareCopy: () => void;
@@ -29,7 +28,6 @@ interface AcademyBreadcrumbToolbarProps {
 
 export function AcademyBreadcrumbToolbar({
   orgName,
-  isAuthenticated,
   primaryTaxonomySubject,
   copiedShare,
   onShareCopy,

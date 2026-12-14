@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { APP_ROUTES } from '@/shared/constant/routes.constants';
 import { authStore, globalLoadingStore } from '@/shared/store';
@@ -24,16 +24,26 @@ export function AuthCallbackPage() {
     registrationContinuation,
   );
 
-  const error =
-    oauthError
-      ? new Error(oauthError)
-      : !oauthCode && !registrationRequestId
-        ? new Error('This sign-in link is invalid or has expired.')
-        : registration.data?.nextAction === 'sign_in'
-          ? new Error(
-              'This Google sign-up link has already been used. Please sign in instead.',
-            )
-          : (exchange.error ?? registration.error);
+  const error = useMemo(
+    () =>
+      oauthError
+        ? new Error(oauthError)
+        : !oauthCode && !registrationRequestId
+          ? new Error('This sign-in link is invalid or has expired.')
+          : registration.data?.nextAction === 'sign_in'
+            ? new Error(
+                'This Google sign-up link has already been used. Please sign in instead.',
+              )
+            : (exchange.error ?? registration.error),
+    [
+      exchange.error,
+      oauthCode,
+      oauthError,
+      registration.data?.nextAction,
+      registration.error,
+      registrationRequestId,
+    ],
+  );
 
   useEffect(() => {
     if (error) {

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useMeQuery } from "@/features/authentication";
 import { SplashScreen } from "@/shared/composites";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
@@ -14,7 +14,6 @@ import { authStore, sessionStore } from "@/shared/store";
  * - Parents & teachers (with or without an org) stay in Marketplace Mode as default.
  */
 export function MarketplaceGuard({ children }: { children: React.ReactNode }) {
-  const location = useLocation();
   const isAuthHydrated = authStore((state) => state.isHydrated);
   const isSessionHydrated = sessionStore((state) => state.isHydrated);
   const isHydrated = isAuthHydrated && isSessionHydrated;
