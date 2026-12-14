@@ -3,9 +3,17 @@ import { Building2, Eye, EyeOff, Loader2, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
-import { COUNTRY_OPTIONS } from "@/shared/lib/countries";
+import { COUNTRY_OPTIONS, type CountryOption } from "@/shared/lib/countries";
 import { extractErrorMessage } from "@/shared/lib/errors";
 import { Button } from "@/shared/ui/button";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/shared/ui/combobox";
 import { CountryFlag } from "@/shared/ui/country-flag";
 import {
   Field,
@@ -15,13 +23,7 @@ import {
   FieldLabel,
 } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/ui/select";
+import { InputGroupAddon } from "@/shared/ui/input-group";
 import {
   saveAuthFlowMode,
   saveAuthReturnTo,
@@ -250,39 +252,52 @@ export function SignupForm() {
           {(field) => {
             const isInvalid =
               field.state.meta.isTouched && field.state.meta.errors.length > 0;
-            const selectedCountry = COUNTRY_OPTIONS.find(
-              (option) => option.code === field.state.value,
-            );
+            const selectedCountry =
+              COUNTRY_OPTIONS.find(
+                (option) => option.code === field.state.value,
+              ) ?? null;
             return (
               <Field data-invalid={isInvalid}>
                 <FieldLabel htmlFor="signup-country">
                   Country / Region<span className="text-destructive">*</span>
                 </FieldLabel>
-                <Select
-                  value={field.state.value}
-                  onValueChange={(nextValue) => {
-                    if (nextValue) {
-                      field.handleChange(nextValue);
+                <Combobox
+                  items={COUNTRY_OPTIONS}
+                  value={selectedCountry}
+                  onValueChange={(nextCountry) => {
+                    if (nextCountry) {
+                      field.handleChange(nextCountry.code);
                     }
                   }}
+                  itemToStringLabel={(item) => item.name}
+                  itemToStringValue={(item) => item.code}
+                  isItemEqualToValue={(a, b) => a.code === b.code}
                 >
-                  <SelectTrigger id="signup-country" className="w-full h-9">
-                    <SelectValue>
-                      {selectedCountry ? (
-                        <CountryFlag code={selectedCountry.code} name />
-                      ) : (
-                        "Select your country or region"
+                  <ComboboxInput
+                    id="signup-country"
+                    placeholder="Select your country or region"
+                    className="w-full"
+                    aria-invalid={isInvalid}
+                  >
+                    <InputGroupAddon align="inline-start">
+                      <CountryFlag
+                        code={selectedCountry?.code ?? field.state.value}
+                        name={selectedCountry?.name}
+                      />
+                    </InputGroupAddon>
+                  </ComboboxInput>
+                  <ComboboxContent>
+                    <ComboboxEmpty>No country found.</ComboboxEmpty>
+                    <ComboboxList>
+                      {(item: CountryOption) => (
+                        <ComboboxItem key={item.code} value={item}>
+                          <CountryFlag code={item.code} name={item.name} />
+                          <span className="truncate">{item.name}</span>
+                        </ComboboxItem>
                       )}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    {COUNTRY_OPTIONS.map((option) => (
-                      <SelectItem key={option.code} value={option.code}>
-                        <CountryFlag code={option.code} name />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
                 <FieldError errors={field.state.meta.errors} />
               </Field>
             );

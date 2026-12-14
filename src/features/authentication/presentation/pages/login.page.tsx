@@ -32,23 +32,21 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-svh w-full flex-col items-center justify-center bg-background px-4 py-10">
-      <div className="flex w-full max-w-[360px] flex-col items-center">
+      <div className="flex w-full max-w-[440px] flex-col items-center">
         <Logo size="xl" />
         <h1 className="mt-4 text-center font-heading text-2xl font-semibold tracking-tight text-foreground">
           Sign in to Eduvia
         </h1>
 
-        <div className="mt-6 w-full rounded-xl border border-border bg-card p-6 shadow-xs">
+        <div className="mt-6 w-full">
           <LoginForm />
 
-          <FieldSeparator className="my-5 [&_[data-slot=field-separator-content]]:bg-card">
-            or
-          </FieldSeparator>
+          <FieldSeparator className="my-5">or</FieldSeparator>
 
           <GoogleAuthSection intent="login" />
         </div>
 
-        <div className="mt-4 w-full rounded-xl border border-border bg-card/50 px-6 py-4 text-center text-sm text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-muted-foreground">
           New to Eduvia?{" "}
           <Link
             to={APP_ROUTES.SIGNUP}
@@ -56,7 +54,7 @@ export function LoginPage() {
           >
             Create an account
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );
