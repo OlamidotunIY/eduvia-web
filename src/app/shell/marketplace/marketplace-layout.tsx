@@ -2,25 +2,18 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { LayoutProvider } from "@/app/providers/layout-provider";
 import { MainHeaderSlotProvider } from "@/app/shell/main/header";
-import { SettingsDialog } from "@/features/settings";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
+import { SettingsDialog } from "@/features/settings";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
-import { HeroSearchProvider } from "./hero-search-context";
 import { MarketplaceFooter } from "./marketplace-footer";
 import { MarketplaceHeader } from "./marketplace-header";
-import { useHeroSearchVisibility } from "./use-hero-search";
 
 function MarketplaceShellInner() {
-  const { pathname, search } = useLocation();
-  const { setHeroSearchVisible, setPastHero } = useHeroSearchVisibility();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0 });
-    if (pathname !== APP_ROUTES.HOME) {
-      setHeroSearchVisible(false);
-      setPastHero(false);
-    }
-  }, [pathname, search, setHeroSearchVisible, setPastHero]);
+  }, [pathname]);
 
   const isMessagesPage = pathname.startsWith(APP_ROUTES.MESSAGES);
   const isFullViewportWorkspaceView =
@@ -69,9 +62,7 @@ function MarketplaceShellInner() {
 export function MarketplaceLayout() {
   return (
     <LayoutProvider>
-      <HeroSearchProvider>
-        <MarketplaceShellInner />
-      </HeroSearchProvider>
+      <MarketplaceShellInner />
     </LayoutProvider>
   );
 }

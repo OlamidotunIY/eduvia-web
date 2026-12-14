@@ -380,7 +380,7 @@ export function ParentInviteAcceptPage() {
           incorrectly. Please ask your learning organization to send a fresh
           invitation.
         </p>
-        <Button className="mt-6" onClick={() => navigate(APP_ROUTES.HOME)}>
+        <Button className="mt-6" onClick={() => navigate(APP_ROUTES.LOGIN)}>
           Return to Eduvia
         </Button>
       </div>
@@ -426,7 +426,7 @@ export function ParentInviteAcceptPage() {
         <Button
           className="mt-6"
           onClick={() =>
-            navigate(isAuthenticated ? APP_ROUTES.CHILDREN : APP_ROUTES.HOME)
+            navigate(isAuthenticated ? APP_ROUTES.CHILDREN : APP_ROUTES.LOGIN)
           }
         >
           {isAuthenticated ? "Go to My Children" : "Return to Eduvia"}
@@ -448,7 +448,7 @@ export function ParentInviteAcceptPage() {
         {/* Top brand bar */}
         <div className="flex items-center justify-between">
           <Link
-            to={APP_ROUTES.HOME}
+            to={isAuthenticated ? APP_ROUTES.CHILDREN : APP_ROUTES.LOGIN}
             className="flex items-center gap-2 text-lg font-bold tracking-tight font-serif"
           >
             <Sparkles className="size-5 text-primary" />

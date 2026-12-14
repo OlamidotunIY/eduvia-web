@@ -38,7 +38,13 @@ export function LoginForm() {
           email: value.email.trim(),
           password: value.password,
         });
-        authStore.getState().setSession(session);
+        authStore.getState().setSession({
+          accessToken: session.props.accessToken,
+          refreshToken: session.props.refreshToken,
+          expiresAt: session.props.accessTokenExpiresAt,
+          refreshExpiresAt: session.props.refreshTokenExpiresAt,
+          sessionId: session.props.sessionId,
+        });
         const currentUser = await refreshCurrentUser();
         const returnTo = searchParams.get("returnTo");
         navigate(resolvePostAuthDestination(currentUser, returnTo), {
@@ -65,7 +71,7 @@ export function LoginForm() {
       noValidate
     >
       <FieldGroup className="gap-4">
-        <AuthErrorBanner message={errorMessage} />
+        <AuthErrorBanner error={errorMessage ? new Error(errorMessage) : null} />
 
         <form.Field name="email">
           {(field) => {

@@ -40,11 +40,7 @@ export function AcademyBreadcrumbToolbar({
         <BreadcrumbList>
           <BreadcrumbItem>
             <Link
-              to={
-                isAuthenticated
-                  ? APP_ROUTES.MARKETPLACE_SUBJECTS
-                  : APP_ROUTES.HOME
-              }
+              to={APP_ROUTES.MARKETPLACE_SUBJECTS}
               className="inline-flex items-center text-muted-foreground hover:text-foreground"
               aria-label="Home"
             >

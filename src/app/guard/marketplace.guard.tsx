@@ -59,12 +59,6 @@ export function MarketplaceGuard({ children }: { children: React.ReactNode }) {
     if (role === "student" || role === "admin") {
       return <Navigate to={APP_ROUTES.DASHBOARD} replace />;
     }
-    if (
-      (role === "parent" || role === "teacher") &&
-      location.pathname === APP_ROUTES.HOME
-    ) {
-      return <Navigate to={APP_ROUTES.MARKETPLACE_SUBJECTS} replace />;
-    }
   }
 
   return <>{children}</>;

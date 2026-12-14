@@ -18,11 +18,9 @@ import {
 import { useMemo, useRef, useState } from "react";
 import {
   Link,
-  useLocation,
   useNavigate,
-  useSearchParams,
 } from "react-router-dom";
-import { authRepository, AuthModal } from "@/features/authentication";
+import { authRepository } from "@/features/authentication";
 import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
 import { MarketplaceSearchBar } from "@/features/marketplace";
 import {
@@ -50,70 +48,15 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { Logo } from "@/shared/ui/logo";
-import { useHeroSearchVisibility } from "./use-hero-search";
 
 export function MarketplaceHeader() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = sessionStore((state) => state.currentUser);
   const isAuthenticated = authStore((state) => state.isAuthenticated());
-  const { isHeroSearchVisible, isPastCategoryHeader } =
-    useHeroSearchVisibility();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   const subBarRef = useRef<HTMLDivElement | null>(null);
-  const [authModalState, setAuthModalState] = useState<{
-    open: boolean;
-    tab: "login" | "signup";
-    returnTo?: string;
-    preferredRole?: "teacher" | "parent" | null;
-    flowMode?: "default" | "create_org";
-    title?: string;
-    description?: string;
-  }>({
-    open: false,
-    tab: "login",
-  });
-
-  const urlAuthModalState = useMemo(() => {
-    if (isAuthenticated) return null;
-    const authParam = searchParams.get("auth");
-    if (authParam !== "login" && authParam !== "signup") return null;
-
-    const modeParam = searchParams.get("mode");
-    const roleParam = searchParams.get("role");
-    const returnToParam = searchParams.get("returnTo") ?? undefined;
-    const isCreateOrg = modeParam === "create_org";
-    const isStudent = modeParam === "student";
-
-    return {
-      open: true,
-      tab: (authParam === "signup" ? "signup" : "login") as "login" | "signup",
-      returnTo: returnToParam,
-      preferredRole: (
-        roleParam === "teacher" || roleParam === "parent" ? roleParam : null
-      ) as "teacher" | "parent" | null,
-      flowMode: (isCreateOrg ? "create_org" : "default") as
-        | "default"
-        | "create_org",
-      title: isCreateOrg
-        ? "Create your tutoring academy"
-        : isStudent
-          ? "Student Sign In"
-          : undefined,
-      description: isCreateOrg
-        ? "Sign up to launch your academy workspace and publish to Eduvia."
-        : isStudent
-          ? "Sign in using the student credentials provided by your parent or academy."
-          : undefined,
-    };
-  }, [isAuthenticated, searchParams]);
-
-  const activeAuthModalState = authModalState.open
-    ? authModalState
-    : (urlAuthModalState ?? authModalState);
 
   const unreadQuery = useUnreadNotificationCountQuery(isAuthenticated);
   const unreadCount = isAuthenticated ? (unreadQuery.data ?? 0) : 0;
@@ -142,18 +85,15 @@ export function MarketplaceHeader() {
   const isParent = Boolean(isAuthenticated && userType === "parent");
   const isTeacher = Boolean(isAuthenticated && userType === "teacher");
   const hasActiveOrg = Boolean(currentUser?.activeOrganization);
-  const isLandingRoute = location.pathname === APP_ROUTES.HOME;
 
-  // Fiverr pattern: hide header search while hero search is in viewport on landing page; show everywhere else / after scroll
-  const showHeaderSearch = !(isLandingRoute && isHeroSearchVisible);
-  // Persistent Category sub-header across all pages (appears on / once scrolled past Category header pills)
-  const showCategorySubHeader = !isLandingRoute || isPastCategoryHeader;
+  const showHeaderSearch = true;
+  const showCategorySubHeader = true;
 
   const logoDestination = isAuthenticated
     ? isParent || isTeacher
       ? APP_ROUTES.MARKETPLACE_SUBJECTS
       : APP_ROUTES.DASHBOARD
-    : APP_ROUTES.HOME;
+    : APP_ROUTES.MARKETPLACE_SUBJECTS;
 
   const displayName =
     [currentUser?.user.firstName, currentUser?.user.lastName]
@@ -180,7 +120,7 @@ export function MarketplaceHeader() {
     } finally {
       authStore.getState().clear();
       sessionStore.getState().clearCurrentUser();
-      navigate(APP_ROUTES.HOME, { replace: true });
+      navigate(APP_ROUTES.LOGIN, { replace: true });
     }
   };
 
@@ -222,15 +162,9 @@ export function MarketplaceHeader() {
                   size="sm"
                   className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-foreground/90 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-800 dark:hover:text-emerald-300"
                   onClick={() =>
-                    setAuthModalState({
-                      open: true,
-                      tab: "signup",
-                      flowMode: "create_org",
-                      returnTo: APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION,
-                      title: "Create your tutoring academy",
-                      description:
-                        "Sign up to launch your academy workspace and publish to Eduvia.",
-                    })
+                    navigate(
+                      `${APP_ROUTES.SIGNUP}?mode=create_org&role=teacher&returnTo=${encodeURIComponent(APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION)}`,
+                    )
                   }
                 >
                   Create an Academy
@@ -242,15 +176,9 @@ export function MarketplaceHeader() {
                   size="sm"
                   className="hidden lg:inline-flex h-9 rounded-md px-3 text-sm font-medium text-foreground/90 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 hover:text-emerald-800 dark:hover:text-emerald-300"
                   onClick={() =>
-                    setAuthModalState({
-                      open: true,
-                      tab: "signup",
-                      preferredRole: "teacher",
-                      returnTo: APP_ROUTES.MARKETPLACE_SUBJECTS,
-                      title: "Teach on Eduvia",
-                      description:
-                        "Create your educator profile to apply to academies or run live classes.",
-                    })
+                    navigate(
+                      `${APP_ROUTES.SIGNUP}?role=teacher&returnTo=${encodeURIComponent(APP_ROUTES.MARKETPLACE_SUBJECTS)}`,
+                    )
                   }
                 >
                   Teach on Eduvia
@@ -261,12 +189,7 @@ export function MarketplaceHeader() {
                   variant="outline"
                   size="sm"
                   className="hidden sm:inline-flex h-9 rounded-md border-emerald-700 dark:border-emerald-500 px-4 text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300"
-                  onClick={() =>
-                    setAuthModalState({
-                      open: true,
-                      tab: "login",
-                    })
-                  }
+                  onClick={() => navigate(APP_ROUTES.LOGIN)}
                 >
                   Sign in
                 </Button>
@@ -276,12 +199,7 @@ export function MarketplaceHeader() {
                   variant="default"
                   size="sm"
                   className="hidden sm:inline-flex h-9 rounded-md bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
-                  onClick={() =>
-                    setAuthModalState({
-                      open: true,
-                      tab: "signup",
-                    })
-                  }
+                  onClick={() => navigate(APP_ROUTES.SIGNUP)}
                 >
                   Join
                 </Button>
@@ -589,15 +507,9 @@ export function MarketplaceHeader() {
                   className="justify-start px-3 text-sm font-medium text-foreground/90"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    setAuthModalState({
-                      open: true,
-                      tab: "signup",
-                      flowMode: "create_org",
-                      returnTo: APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION,
-                      title: "Create your tutoring academy",
-                      description:
-                        "Sign up to launch your academy workspace and publish to Eduvia.",
-                    });
+                    navigate(
+                      `${APP_ROUTES.SIGNUP}?mode=create_org&role=teacher&returnTo=${encodeURIComponent(APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION)}`,
+                    );
                   }}
                 >
                   Create an Academy
@@ -608,15 +520,9 @@ export function MarketplaceHeader() {
                   className="justify-start px-3 text-sm font-medium text-foreground/90"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    setAuthModalState({
-                      open: true,
-                      tab: "signup",
-                      preferredRole: "teacher",
-                      returnTo: APP_ROUTES.MARKETPLACE_SUBJECTS,
-                      title: "Teach on Eduvia",
-                      description:
-                        "Create your educator profile to apply to academies or run live classes.",
-                    });
+                    navigate(
+                      `${APP_ROUTES.SIGNUP}?role=teacher&returnTo=${encodeURIComponent(APP_ROUTES.MARKETPLACE_SUBJECTS)}`,
+                    );
                   }}
                 >
                   Teach on Eduvia
@@ -628,7 +534,7 @@ export function MarketplaceHeader() {
                     className="border-emerald-700 text-emerald-700 dark:text-emerald-400"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      setAuthModalState({ open: true, tab: "login" });
+                      navigate(APP_ROUTES.LOGIN);
                     }}
                   >
                     Sign in
@@ -638,7 +544,7 @@ export function MarketplaceHeader() {
                     className="bg-emerald-700 text-white hover:bg-emerald-800"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      setAuthModalState({ open: true, tab: "signup" });
+                      navigate(APP_ROUTES.SIGNUP);
                     }}
                   >
                     Join
@@ -648,27 +554,6 @@ export function MarketplaceHeader() {
           </div>
         )}
       </header>
-
-      <AuthModal
-        open={activeAuthModalState.open}
-        onOpenChange={(open) => {
-          setAuthModalState((prev) => ({ ...prev, open }));
-          if (!open && searchParams.has("auth")) {
-            const next = new URLSearchParams(searchParams);
-            next.delete("auth");
-            next.delete("mode");
-            next.delete("role");
-            next.delete("returnTo");
-            setSearchParams(next, { replace: true });
-          }
-        }}
-        defaultTab={activeAuthModalState.tab}
-        returnTo={activeAuthModalState.returnTo}
-        preferredRole={activeAuthModalState.preferredRole}
-        flowMode={activeAuthModalState.flowMode}
-        title={activeAuthModalState.title}
-        description={activeAuthModalState.description}
-      />
     </>
   );
 }

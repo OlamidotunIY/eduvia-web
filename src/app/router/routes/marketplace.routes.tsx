@@ -3,14 +3,9 @@ import { AuthGuard, MarketplaceGuard } from "@/app/guard";
 import { MarketplaceLayout } from "@/app/shell/marketplace";
 import {
   AcademyDetailPage,
-  AiAssistantShowcasePage,
-  LandingHomePage,
   MarketplaceBrowsePage,
   MyApplicationsPage,
-  PlatformShowcasePage,
-  PricingShowcasePage,
   TeacherProfilePage,
-  WhoItsForPage,
 } from "@/features/marketplace";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 
@@ -22,7 +17,6 @@ export const marketplaceRoutes: RouteObject[] = [
       </MarketplaceGuard>
     ),
     children: [
-      { path: APP_ROUTES.HOME, element: <LandingHomePage /> },
       { path: APP_ROUTES.MARKETPLACE_SUBJECTS, element: <MarketplaceBrowsePage /> },
       {
         path: `${APP_ROUTES.MARKETPLACE_SUBJECTS}/:categorySlug`,
@@ -40,10 +34,6 @@ export const marketplaceRoutes: RouteObject[] = [
         path: `${APP_ROUTES.TEACHER_PROFILE}/:userId`,
         element: <TeacherProfilePage />,
       },
-      { path: APP_ROUTES.PLATFORM, element: <PlatformShowcasePage /> },
-      { path: APP_ROUTES.AI, element: <AiAssistantShowcasePage /> },
-      { path: APP_ROUTES.WHO_ITS_FOR, element: <WhoItsForPage /> },
-      { path: APP_ROUTES.PRICING, element: <PricingShowcasePage /> },
       {
         path: APP_ROUTES.MY_APPLICATIONS,
         element: (

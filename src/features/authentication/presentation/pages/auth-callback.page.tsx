@@ -134,7 +134,7 @@ export function AuthCallbackPage() {
   }, [navigate, registration.data?.session]);
 
   return (
-    <section className="flex min-h-full w-full items-center justify-center py-12 text-center">
+    <section className="flex min-h-svh w-full flex-col items-center justify-center px-4 py-12 text-center">
       <div className="w-full max-w-md space-y-3 bg-transparent">
         <div className="space-y-1.5">
           <h1 className="font-serif text-2xl font-semibold tracking-tight">

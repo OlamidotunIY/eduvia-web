@@ -10,12 +10,12 @@ export function MarketplaceFooter() {
   const isAuthenticated = authStore((state) => state.isAuthenticated());
   const logoTo = isAuthenticated
     ? APP_ROUTES.MARKETPLACE_SUBJECTS
-    : APP_ROUTES.HOME;
+    : APP_ROUTES.LOGIN;
 
   return (
     <footer className="border-t border-border bg-muted/40 text-muted-foreground">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-3">
           <div className="col-span-2 md:col-span-1 space-y-3">
             <Link to={logoTo} className="inline-block">
               <Logo size="md" />
@@ -68,52 +68,12 @@ export function MarketplaceFooter() {
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-              Platform
-            </h3>
-            <ul className="mt-3 space-y-2 text-xs">
-              <li>
-                <Link
-                  to={APP_ROUTES.PLATFORM}
-                  className="hover:text-foreground transition-colors"
-                >
-                  Product &amp; Features
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to={APP_ROUTES.AI}
-                  className="hover:text-foreground transition-colors"
-                >
-                  Teaching Assistant
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to={APP_ROUTES.WHO_ITS_FOR}
-                  className="hover:text-foreground transition-colors"
-                >
-                  Who It&apos;s For
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to={APP_ROUTES.PRICING}
-                  className="hover:text-foreground transition-colors"
-                >
-                  Pricing
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
               Portals
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
                 <Link
-                  to={`${APP_ROUTES.HOME}?auth=signup&mode=create_org&returnTo=${encodeURIComponent(APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION)}`}
+                  to={`${APP_ROUTES.SIGNUP}?mode=create_org&role=teacher&returnTo=${encodeURIComponent(APP_ROUTES.ONBOARDING_CREATE_ORGANIZATION)}`}
                   className="hover:text-foreground transition-colors"
                 >
                   Launch an Academy
@@ -121,7 +81,7 @@ export function MarketplaceFooter() {
               </li>
               <li>
                 <Link
-                  to={`${APP_ROUTES.HOME}?auth=login&mode=student`}
+                  to={`${APP_ROUTES.LOGIN}?mode=student`}
                   className="hover:text-foreground transition-colors"
                 >
                   Student Sign In
@@ -129,7 +89,7 @@ export function MarketplaceFooter() {
               </li>
               <li>
                 <Link
-                  to={`${APP_ROUTES.HOME}?auth=login`}
+                  to={APP_ROUTES.LOGIN}
                   className="hover:text-foreground transition-colors"
                 >
                   Teacher &amp; Parent Sign In

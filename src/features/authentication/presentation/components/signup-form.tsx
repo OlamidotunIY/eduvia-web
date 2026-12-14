@@ -96,16 +96,9 @@ export function SignupForm() {
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         });
 
-        navigate(APP_ROUTES.VERIFY_EMAIL, {
-          state: {
-            email: value.email.trim(),
-            registrationRequestId: result.registrationRequestId,
-            registrationContinuation: result.registrationContinuation,
-            firstName: value.firstName.trim(),
-            lastName: value.lastName.trim(),
-            preferredRole: value.role,
-          },
-        });
+        navigate(
+          `${APP_ROUTES.VERIFY_EMAIL}?request=${encodeURIComponent(result.registrationRequestId)}&continuation=${encodeURIComponent(result.registrationContinuation)}&email=${encodeURIComponent(value.email.trim())}`,
+        );
       } catch (error) {
         setErrorMessage(
           extractErrorMessage(
@@ -127,7 +120,7 @@ export function SignupForm() {
       noValidate
     >
       <FieldGroup className="gap-4">
-        <AuthErrorBanner message={errorMessage} />
+        <AuthErrorBanner error={errorMessage ? new Error(errorMessage) : null} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <form.Field name="firstName">

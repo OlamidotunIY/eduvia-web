@@ -114,7 +114,7 @@ export function ForgotPasswordPage() {
                   Enter the email address associated with your Eduvia account and
                   we will send a 6-digit password reset code.
                 </p>
-                <AuthErrorBanner message={errorMessage} />
+                <AuthErrorBanner error={errorMessage ? new Error(errorMessage) : null} />
                 <requestForm.Field name="email">
                   {(field) => {
                     const isInvalid =
@@ -177,7 +177,7 @@ export function ForgotPasswordPage() {
                   </span>{" "}
                   and choose a new password.
                 </p>
-                <AuthErrorBanner message={errorMessage} />
+                <AuthErrorBanner error={errorMessage ? new Error(errorMessage) : null} />
                 <confirmForm.Field name="code">
                   {(field) => {
                     const isInvalid =

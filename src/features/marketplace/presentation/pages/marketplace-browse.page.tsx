@@ -1,4 +1,4 @@
-import { Home, Play } from "lucide-react";
+import { Home } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { usePlatformSubjectsTaxonomyQuery } from "@/features/curriculum";
@@ -214,7 +214,7 @@ export function MarketplaceBrowsePage() {
           <BreadcrumbList>
             <BreadcrumbItem>
               <Link
-                to={APP_ROUTES.HOME}
+                to={APP_ROUTES.MARKETPLACE_SUBJECTS}
                 className="inline-flex items-center text-muted-foreground hover:text-foreground"
                 aria-label="Home"
               >
@@ -276,15 +276,6 @@ export function MarketplaceBrowsePage() {
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <p className="max-w-3xl">{pageDescription}</p>
-            <Link
-              to={APP_ROUTES.PLATFORM}
-              className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-emerald-700 dark:hover:text-emerald-400 shrink-0"
-            >
-              <span className="grid size-4 place-items-center rounded-full bg-foreground text-background">
-                <Play className="size-2.5 fill-current ml-0.5" />
-              </span>
-              <span>How Eduvia Works</span>
-            </Link>
           </div>
         </div>
 

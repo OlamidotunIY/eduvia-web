@@ -151,7 +151,7 @@ export function RoleSelectionPage() {
         onClick={() => {
           authStore.getState().clear();
           sessionStore.getState().clearCurrentUser();
-          navigate(APP_ROUTES.HOME, { replace: true });
+          navigate(APP_ROUTES.LOGIN, { replace: true });
         }}
       >
         Sign out instead

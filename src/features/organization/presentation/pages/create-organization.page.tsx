@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { APP_ROUTES } from '@/shared/constant/routes.constants';
+import { getSignupCountry } from '@/features/authentication';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { sessionStore } from '@/shared/store';
 import { Button } from '@/shared/ui/button';
@@ -38,7 +39,7 @@ export function CreateOrganizationPage() {
       slug: '',
       description: '',
       contactEmail: currentUser?.user.email ?? '',
-      country: 'NG',
+      country: getSignupCountry() ?? 'NG',
     },
     validators: {
       onSubmit: createOrgSchema,
@@ -88,7 +89,7 @@ export function CreateOrganizationPage() {
     <section className="mx-auto max-w-xl py-10 px-4">
       <Link
         className="text-sm text-primary hover:underline"
-        to={APP_ROUTES.HOME}
+        to={APP_ROUTES.MARKETPLACE_SUBJECTS}
       >
         ← Back to marketplace
       </Link>

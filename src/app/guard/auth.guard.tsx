@@ -44,7 +44,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // 2. If definitely unauthenticated with no refresh session to restore
   if (!isAuthenticated && !hasRefreshSession) {
     return (
-      <Navigate to={`${APP_ROUTES.HOME}?auth=login&returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace state={{ from: location }} />
+      <Navigate to={`${APP_ROUTES.LOGIN}?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace state={{ from: location }} />
     );
   }
 
@@ -79,7 +79,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     authStore.getState().clear();
     sessionStore.getState().clearCurrentUser();
     return (
-      <Navigate to={`${APP_ROUTES.HOME}?auth=login&returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace state={{ from: location }} />
+      <Navigate to={`${APP_ROUTES.LOGIN}?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace state={{ from: location }} />
     );
   }
 
