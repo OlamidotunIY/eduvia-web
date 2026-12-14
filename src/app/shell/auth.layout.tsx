@@ -1,19 +1,9 @@
-import { Link, Outlet } from "react-router-dom";
-import { Logo } from "@/shared/ui/logo.tsx";
+import { Outlet } from "react-router-dom";
 
 export function AuthLayout() {
   return (
-    <div className="flex min-h-svh w-full flex-col bg-background text-foreground">
-      <div className="flex shrink-0 items-center justify-start gap-2 px-6 py-5 md:px-10">
-        <Link to="/">
-          <Logo size="lg" />
-        </Link>
-      </div>
-      <div className="flex flex-1 items-center justify-center px-4 pb-12 pt-4 md:px-8">
-        <div className="mx-auto w-full max-w-xl">
-          <Outlet />
-        </div>
-      </div>
+    <div className="min-h-svh w-full bg-background text-foreground">
+      <Outlet />
     </div>
   );
 }
