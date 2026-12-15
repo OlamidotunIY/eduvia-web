@@ -616,7 +616,7 @@ export function LessonBoardPage() {
       code: "",
       workspaceKey: activeWorkspaceKey,
       position: { x: 140 + objectsRef.current.length * 20, y: 100 },
-      dimensions: { width: 540, height: 360 },
+      dimensions: { width: 540, height: 210 },
       createdAt: new Date().toISOString(),
     };
     handleUpsertBoardObject(codeObj);
@@ -714,6 +714,7 @@ export function LessonBoardPage() {
                 <BoardObjectsLayer
                   objects={visibleObjects}
                   canEdit={canEditCanvas}
+                  surfaceStyle={surfaceStyle}
                   onUpdateObject={handleUpsertBoardObject}
                   onDeleteObject={handleDeleteObject}
                 />

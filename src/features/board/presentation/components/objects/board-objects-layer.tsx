@@ -1,6 +1,6 @@
 import { ExternalLink, FileText, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { useState } from "react";
-import type { WhiteboardObject } from "@/shared/domain";
+import type { BoardSurfaceStyle, WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import { BoardCodeBlockCard } from "./board-code-block-card";
 import { BoardGraphCard } from "./board-graph-card";
@@ -8,6 +8,7 @@ import { BoardGraphCard } from "./board-graph-card";
 interface BoardObjectsLayerProps {
   objects: WhiteboardObject[];
   canEdit: boolean;
+  surfaceStyle?: BoardSurfaceStyle;
   onUpdateObject?: (object: WhiteboardObject) => void;
   onDeleteObject?: (objectId: string) => void;
 }
@@ -27,6 +28,7 @@ interface ObjectBoxOverride {
 export function BoardObjectsLayer({
   objects,
   canEdit,
+  surfaceStyle = "whiteboard",
   onUpdateObject,
   onDeleteObject,
 }: BoardObjectsLayerProps) {
@@ -135,7 +137,8 @@ export function BoardObjectsLayer({
       const dx = (ev.clientX - startX) / scale;
       const dy = (ev.clientY - startY) / scale;
       const minW = obj.type === "graph" ? 460 : 260;
-      const minH = obj.type === "graph" ? 340 : 180;
+      const minH =
+        obj.type === "graph" ? 340 : obj.type === "code_runner" ? 140 : 180;
       latestBox = {
         ...initBox,
         width: Math.round(Math.max(minW, Math.min(980, initBox.width + dx))),
@@ -202,7 +205,7 @@ export function BoardObjectsLayer({
           obj.type === "graph"
             ? Math.max(460, obj.dimensions.height)
             : obj.type === "code_runner"
-              ? Math.max(320, obj.dimensions.height)
+              ? Math.max(180, obj.dimensions.height)
               : obj.type === "media"
                 ? Math.max(240, obj.dimensions.height)
                 : 0;
@@ -213,6 +216,7 @@ export function BoardObjectsLayer({
           width: baseWidth,
           height: baseHeight,
         };
+        const isCodeCell = obj.type === "code_runner";
 
         return (
           <div
@@ -220,9 +224,11 @@ export function BoardObjectsLayer({
             style={{ left: box.x, top: box.y, width: box.width }}
             onPointerDown={(e) => e.stopPropagation()}
             className={
-              isPinned
-                ? "pointer-events-auto group absolute rounded-xl border border-primary/50 bg-background/96 p-3 shadow-xl ring-1 ring-primary/20 backdrop-blur-md"
-                : "pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
+              isCodeCell
+                ? "pointer-events-auto group absolute"
+                : isPinned
+                  ? "pointer-events-auto group absolute rounded-xl border border-primary/50 bg-background/96 p-3 shadow-xl ring-1 ring-primary/20 backdrop-blur-md"
+                  : "pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
             }
           >
             {/* Pinned badge OR drag handle to reposition card anywhere on the board */}
@@ -320,30 +326,31 @@ export function BoardObjectsLayer({
                 ) : null}
               </div>
             ) : obj.type === "code_runner" ? (
-              <>
-                <BoardCodeBlockCard
-                  block={obj}
-                  height={box.height}
-                  canEdit={canEdit}
-                  onUpdate={(patch) => onUpdateObject?.({ ...obj, ...patch })}
-                />
-                {canEdit && !isPinned ? (
-                  <div
-                    onPointerDown={(e) => startResize(e, obj, box)}
-                    title="Drag to resize code block"
-                    className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
-                  >
-                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                      <path
-                        d="M9 1L1 9M9 5L5 9"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
-                ) : null}
-              </>
+              <BoardCodeBlockCard
+                block={obj}
+                height={box.height}
+                canEdit={canEdit}
+                isDarkSurface={surfaceStyle === "blackboard"}
+                onUpdate={(patch) => onUpdateObject?.({ ...obj, ...patch })}
+                resizeHandle={
+                  canEdit && !isPinned ? (
+                    <div
+                      onPointerDown={(e) => startResize(e, obj, box)}
+                      title="Drag to resize code cell"
+                      className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-zinc-500 hover:text-zinc-200"
+                    >
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path
+                          d="M9 1L1 9M9 5L5 9"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  ) : null
+                }
+              />
             ) : obj.type === "media" ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
