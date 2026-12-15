@@ -91,6 +91,7 @@ import { StudentBoardsGrid } from "../components/classwork/student-boards-grid";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
+import { BoardParticipantsOverlay } from "../components/livekit/board-participants-panel";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
 const SAVE_DEBOUNCE_MS = 450;
@@ -648,6 +649,7 @@ export function LessonBoardPage() {
       boardId,
       handleStrokesReplaced,
       recordWrittenQuestion,
+      setIsAttachQuestionOpen,
       surfaceStyle,
       visibleObjects,
       visibleStrokes,
@@ -707,6 +709,7 @@ export function LessonBoardPage() {
       boardId,
       handleStrokesReplaced,
       handleUpsertBoardObject,
+      setIsAttachQuestionOpen,
       surfaceStyle,
       visibleObjects,
       visibleStrokes,
@@ -1092,7 +1095,13 @@ export function LessonBoardPage() {
             </>
           )}
 
-          {/* Bottom Dock: Left = 3-Mode Tabs, Center = Primary Classroom Action Bar */}
+          {/* Participants overlay (opened from the avatar group in the bottom toolbar) */}
+          <BoardParticipantsOverlay
+            surfaceStyle={surfaceStyle}
+            canManageBoard={canManageBoard}
+          />
+
+          {/* Bottom Dock: Left = 3-Mode Tabs, Right = Primary Classroom Action Bar */}
           <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
             <BoardModeSwitcher
               mode={activeUiMode}
@@ -1100,7 +1109,7 @@ export function LessonBoardPage() {
               onModeChange={handleModeChange}
             />
 
-            <div className="flex flex-1 justify-center">
+            <div className="flex flex-1 justify-end">
               <BoardBottomActionBar
                 canManageBoard={canManageBoard}
                 canEdit={canEditCanvas && !isShowingStudentGrid}
@@ -1126,12 +1135,10 @@ export function LessonBoardPage() {
                 onLeaveSession={handleLeaveSession}
               />
             </div>
-
-            <div className="hidden w-24 shrink-0 md:block" />
           </div>
         </div>
 
-        {/* Right-Edge Collapsible LiveKit Audio/Video Participant Sidebar */}
+        {/* Headless LiveKit connection (state is surfaced in the bottom toolbar + overlay) */}
         {boardId ? (
           <BoardVideoSidebar
             boardId={boardId}

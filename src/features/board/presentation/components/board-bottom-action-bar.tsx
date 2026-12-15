@@ -12,9 +12,10 @@ import {
   Lock,
   Maximize2,
   MessageSquare,
+  Mic,
+  MicOff,
   Minimize2,
   Minus,
-  Paperclip,
   PenLine,
   PhoneOff,
   Plus,
@@ -22,6 +23,8 @@ import {
   Settings,
   TerminalSquare,
   Unlock,
+  Video,
+  VideoOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BoardSurfaceStyle } from "@/shared/domain";
@@ -33,6 +36,8 @@ import {
   type BoardSaveStatus,
   type BoardSurfaceView,
 } from "../../application/store/board-session.store";
+import { boardLiveStore } from "../../application/store/board-live.store";
+import { BoardParticipantsAvatarGroup } from "./livekit/board-participants-panel";
 
 const SURFACE_OPTIONS: Array<{ value: BoardSurfaceStyle; label: string }> = [
   { value: "whiteboard", label: "Whiteboard" },
@@ -73,7 +78,7 @@ interface BoardBottomActionBarProps {
   onLeaveSession: () => void;
 }
 
-type BottomPopover = "media" | "surface" | "settings" | null;
+type BottomPopover = "insert" | "surface" | "settings" | null;
 
 export function BoardBottomActionBar({
   canManageBoard,
@@ -106,6 +111,10 @@ export function BoardBottomActionBar({
   const resetViewport = boardSessionStore((s) => s.resetViewport);
   const isViewportLocked = boardSessionStore((s) => s.isViewportLocked);
   const toggleViewportLocked = boardSessionStore((s) => s.toggleViewportLocked);
+  const localMicOn = boardLiveStore((s) => s.localMicOn);
+  const localCamOn = boardLiveStore((s) => s.localCamOn);
+  const liveConnState = boardLiveStore((s) => s.connState);
+  const liveActions = boardLiveStore((s) => s.actions);
 
   useEffect(() => {
     if (!openPopover) return;
@@ -166,31 +175,85 @@ export function BoardBottomActionBar({
         onChange={(e) => void handleFilePicked(e, "pdf")}
       />
 
-      {/* Attach Media Popover */}
-      {openPopover === "media" ? (
-        <div className="absolute bottom-full mb-2.5 z-30 flex items-center gap-1.5 rounded-xl border border-border/80 bg-popover/98 p-1.5 shadow-xl backdrop-blur-md">
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={isUploadingMedia}
-            onClick={() => imageInputRef.current?.click()}
-            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
-          >
-            <ImagePlus className="size-3.5 text-primary" />
-            <span>Image</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={isUploadingMedia}
-            onClick={() => pdfInputRef.current?.click()}
-            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
-          >
-            <FileText className="size-3.5 text-amber-500" />
-            <span>PDF</span>
-          </Button>
+      {/* Insert Popover: Question Bank, Image, PDF, Code Block, Interactive Graph */}
+      {openPopover === "insert" ? (
+        <div className="absolute right-0 bottom-full z-30 mb-2.5 w-60 space-y-0.5 rounded-xl border border-border/80 bg-popover/98 p-1.5 shadow-xl backdrop-blur-md">
+          {canManageBoard ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                setOpenPopover(null);
+                onOpenAttachQuestion();
+              }}
+              className="h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium"
+            >
+              <FileQuestion className="size-4 text-primary" />
+              <span className="flex-1 text-left">Question bank</span>
+              {questionCount > 0 ? (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">
+                  {questionCount}
+                </span>
+              ) : null}
+            </Button>
+          ) : null}
+          {canEdit ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={isUploadingMedia}
+                onClick={() => imageInputRef.current?.click()}
+                className="h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium"
+              >
+                {isUploadingMedia ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <ImagePlus className="size-4 text-sky-500" />
+                )}
+                <span>Image</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={isUploadingMedia}
+                onClick={() => pdfInputRef.current?.click()}
+                className="h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium"
+              >
+                <FileText className="size-4 text-amber-500" />
+                <span>PDF document</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onInsertCodeBlock();
+                }}
+                className="h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium"
+              >
+                <Code2 className="size-4 text-violet-500" />
+                <span>Code block</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onInsertGraph();
+                }}
+                className="h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium"
+              >
+                <LineChart className="size-4 text-emerald-500" />
+                <span>Interactive graph</span>
+              </Button>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -394,22 +457,25 @@ export function BoardBottomActionBar({
 
       {/* Main Compact Bottom-Center Action Dock */}
       <div className="flex items-center gap-1 rounded-2xl border border-border/75 bg-background/94 px-2 py-1.5 shadow-xl backdrop-blur-md">
-        {/* Attach Question (Modal — no drawer) */}
-        {canManageBoard ? (
+        {/* Single Insert (+) menu: Question bank, Image, PDF, Code block, Graph */}
+        {canManageBoard || canEdit ? (
           <Button
             type="button"
-            variant="ghost"
+            variant={openPopover === "insert" ? "secondary" : "ghost"}
             size="icon-xs"
-            onClick={() => {
-              setOpenPopover(null);
-              onOpenAttachQuestion();
-            }}
-            title={`Attach question to board (${questionCount} attached)`}
-            aria-label="Attach question"
-            className="relative size-8.5 rounded-xl"
+            onClick={() =>
+              setOpenPopover((p) => (p === "insert" ? null : "insert"))
+            }
+            title="Add to board"
+            aria-label="Add to board"
+            className={cn(
+              "relative size-8.5 rounded-xl",
+              openPopover === "insert" &&
+                "bg-primary/15 text-primary hover:bg-primary/20",
+            )}
           >
-            <FileQuestion className="size-4" />
-            {questionCount > 0 ? (
+            <Plus className="size-4.5" />
+            {questionCount > 0 && canManageBoard ? (
               <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">
                 {questionCount}
               </span>
@@ -433,68 +499,6 @@ export function BoardBottomActionBar({
             )}
           >
             <BookOpenText className="size-4" />
-          </Button>
-        ) : null}
-
-        {/* Attach Image / PDF */}
-        {canEdit ? (
-          <Button
-            type="button"
-            variant={openPopover === "media" ? "secondary" : "ghost"}
-            size="icon-xs"
-            disabled={isUploadingMedia}
-            onClick={() =>
-              setOpenPopover((p) => (p === "media" ? null : "media"))
-            }
-            title="Attach Image or PDF to board"
-            aria-label="Attach media"
-            className={cn(
-              "size-8.5 rounded-xl",
-              openPopover === "media" &&
-                "bg-primary/15 text-primary hover:bg-primary/20",
-            )}
-          >
-            {isUploadingMedia ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Paperclip className="size-4" />
-            )}
-          </Button>
-        ) : null}
-
-        {/* Insert Runnable Code Block on Board */}
-        {canEdit ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => {
-              setOpenPopover(null);
-              onInsertCodeBlock();
-            }}
-            title="Insert runnable Python / JS / TS Code Block"
-            aria-label="Insert code block"
-            className="size-8.5 rounded-xl"
-          >
-            <Code2 className="size-4" />
-          </Button>
-        ) : null}
-
-        {/* Insert Interactive Graph on Board */}
-        {canEdit ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => {
-              setOpenPopover(null);
-              onInsertGraph();
-            }}
-            title="Insert interactive Graph"
-            aria-label="Insert graph"
-            className="size-8.5 rounded-xl"
-          >
-            <LineChart className="size-4" />
           </Button>
         ) : null}
 
@@ -585,6 +589,43 @@ export function BoardBottomActionBar({
         >
           <Settings className="size-4" />
         </Button>
+
+        <div className="mx-0.5 h-5 w-px bg-border/70" />
+
+        {/* Live Audio / Video controls + participants avatar group */}
+        <Button
+          type="button"
+          variant={localMicOn ? "secondary" : "destructive"}
+          size="icon-xs"
+          disabled={liveConnState !== "connected"}
+          onClick={() => liveActions?.toggleMic()}
+          title={localMicOn ? "Mute microphone" : "Unmute microphone"}
+          aria-label={localMicOn ? "Mute microphone" : "Unmute microphone"}
+          className="size-8.5 rounded-xl"
+        >
+          {localMicOn ? (
+            <Mic className="size-4" />
+          ) : (
+            <MicOff className="size-4" />
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant={localCamOn ? "secondary" : "ghost"}
+          size="icon-xs"
+          disabled={liveConnState !== "connected"}
+          onClick={() => liveActions?.toggleCam()}
+          title={localCamOn ? "Turn off camera" : "Turn on camera"}
+          aria-label={localCamOn ? "Turn off camera" : "Turn on camera"}
+          className="size-8.5 rounded-xl"
+        >
+          {localCamOn ? (
+            <Video className="size-4" />
+          ) : (
+            <VideoOff className="size-4" />
+          )}
+        </Button>
+        <BoardParticipantsAvatarGroup />
 
         <div className="mx-0.5 h-5 w-px bg-border/70" />
 
