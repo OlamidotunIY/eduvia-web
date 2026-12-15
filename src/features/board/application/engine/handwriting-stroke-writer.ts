@@ -500,7 +500,6 @@ export function writeTextToBoardStrokes(
             return {
               x: Math.round((cursorX + nx * fontSize + slantOffset + jx) * 10) / 10,
               y: Math.round((cursorY + ny * fontSize + jy) * 10) / 10,
-              pressure: 0.55,
             };
           });
 
@@ -581,8 +580,8 @@ export function buildRightTriangleBoardStroke(
   const stroke: BoardCanvasStroke = {
     id: crypto.randomUUID(),
     points: [
-      { x: minX, y: minY, pressure: 0.5 },
-      { x: maxX, y: maxY, pressure: 0.5 },
+      { x: minX, y: minY },
+      { x: maxX, y: maxY },
     ],
     colorIndex: options.colorIndex ?? 0,
     color: options.color,

@@ -612,11 +612,12 @@ export function LessonBoardPage() {
       if (strokes.length === 0) return;
       handleStrokesReplaced([...visibleStrokes, ...strokes]);
       setIsAttachQuestionOpen(false);
-      toast.success(
-        question.boardPayload?.diagram
+      toast.add({
+        title: question.boardPayload?.diagram
           ? "Question & right-angled triangle written to board"
           : "Question written to board",
-      );
+        type: "success",
+      });
     },
     [boardId, handleStrokesReplaced, surfaceStyle, visibleStrokes],
   );
@@ -630,7 +631,10 @@ export function LessonBoardPage() {
         surfaceStyle,
       });
       if (strokes.length === 0 && !graphObject) {
-        toast.error("This question does not have a worked solution yet.");
+        toast.add({
+          title: "This question does not have a worked solution yet.",
+          type: "error",
+        });
         return;
       }
       if (strokes.length > 0) {
@@ -640,11 +644,12 @@ export function LessonBoardPage() {
         handleUpsertBoardObject(graphObject);
       }
       setIsAttachQuestionOpen(false);
-      toast.success(
-        graphObject
+      toast.add({
+        title: graphObject
           ? "Step-by-step solution & graph written to board"
           : "Step-by-step solution written to board",
-      );
+        type: "success",
+      });
     },
     [
       boardId,
