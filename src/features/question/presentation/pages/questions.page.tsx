@@ -193,24 +193,24 @@ export function QuestionsPage() {
         <TabsList
           variant="line"
           aria-label="Question Bank Libraries"
-          className="h-auto w-full justify-start gap-2 rounded-none border-b border-border bg-transparent p-0 pb-2 overflow-x-auto no-scrollbar flex-nowrap"
+          className="h-auto w-full justify-start gap-2 rounded-none border-b border-border bg-transparent p-0 pb-2.5 overflow-x-auto overflow-y-hidden no-scrollbar flex-nowrap group-data-horizontal/tabs:h-auto!"
         >
           <TabsTrigger
-            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap after:inset-x-2 after:-bottom-[9px] after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
+            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap group-data-horizontal/tabs:after:bottom-[-10px] after:inset-x-2 after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
             value="all"
           >
             <LayoutGrid className="size-3.5" /> All accessible (
             {summary.totalAccessible})
           </TabsTrigger>
           <TabsTrigger
-            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap after:inset-x-2 after:-bottom-[9px] after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
+            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap group-data-horizontal/tabs:after:bottom-[-10px] after:inset-x-2 after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
             value="platform"
           >
             <Globe className="size-3.5" /> Platform library (
             {summary.platformQuestions})
           </TabsTrigger>
           <TabsTrigger
-            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap after:inset-x-2 after:-bottom-[9px] after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
+            className="h-8 shrink-0 flex-none rounded-lg px-3.5 text-xs font-medium whitespace-nowrap group-data-horizontal/tabs:after:bottom-[-10px] after:inset-x-2 after:bg-primary data-active:bg-primary/15! data-active:text-primary! dark:data-active:bg-primary/20! dark:data-active:text-primary!"
             value="org"
           >
             <Landmark className="size-3.5" /> Organization library (
