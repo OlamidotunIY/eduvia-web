@@ -7,6 +7,7 @@ import { LayoutProvider, useLayout } from "@/app/providers/layout-provider";
 import { boardUiStore, sessionStore } from "@/shared/store";
 import { GlobalAiDrawer } from "@/shared/composites";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
+import { CreateOrganizationModal } from "@/features/organization";
 import { SettingsDialog, useSettingsDialog } from "@/features/settings";
 
 function MainLayoutContent() {
@@ -76,6 +77,8 @@ function MainLayoutContent() {
         <SettingsDialog />
         {/* Global Teacher Organization Plans Modal */}
         <TeacherPlansDialog />
+        {/* Global Full-Screen Create Organization Modal */}
+        <CreateOrganizationModal />
         {/* Global Teacher AI Assistant Drawer */}
         {userType !== "parent" ? <GlobalAiDrawer /> : null}
       </MainHeaderSlotProvider>
