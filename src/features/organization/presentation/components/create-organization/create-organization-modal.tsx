@@ -9,10 +9,8 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { CreateOrganizationNameStep } from "./create-organization-name-step";
-import {
-  CreateOrganizationStepHeader,
-  INITIAL_ORG_WIZARD_STEPS,
-} from "./create-organization-step-header";
+import { CreateOrganizationStepHeader } from "./create-organization-step-header";
+import { INITIAL_ORG_WIZARD_STEPS } from "./create-organization-steps";
 
 export function CreateOrganizationModal() {
   const { isOpen, close } = useCreateOrganizationDialog();

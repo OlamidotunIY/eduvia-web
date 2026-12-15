@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Building2,
   Check,
@@ -52,12 +52,6 @@ export function OrganizationSwitcher() {
     string | null
   >(null);
 
-  useEffect(() => {
-    if (requestedOrganizationId === currentUser?.activeOrganization?.id) {
-      setRequestedOrganizationId(null);
-    }
-  }, [currentUser?.activeOrganization?.id, requestedOrganizationId]);
-
   const organizations = useMemo(
     () => currentUser?.organizations ?? [],
     [currentUser?.organizations],
@@ -86,12 +80,15 @@ export function OrganizationSwitcher() {
   if (!activeOrganization) return null;
 
   const isSwitching =
-    switchOrganization.isPending || Boolean(requestedOrganizationId);
+    switchOrganization.isPending ||
+    (Boolean(requestedOrganizationId) &&
+      requestedOrganizationId !== activeOrganization.id);
 
   const selectOrganization = (organizationId: string) => {
     if (organizationId === activeOrganization.id) return;
     switchOrganization.mutate(organizationId, {
       onSuccess: () => setRequestedOrganizationId(organizationId),
+      onError: () => setRequestedOrganizationId(null),
     });
   };
 
