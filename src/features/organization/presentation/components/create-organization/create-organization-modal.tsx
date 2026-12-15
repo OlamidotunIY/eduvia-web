@@ -27,7 +27,7 @@ export function CreateOrganizationModal() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent
         showCloseButton={false}
-        className="fixed inset-0 top-0 left-0 translate-x-0 translate-y-0 w-screen h-dvh max-w-none max-h-none sm:max-w-none rounded-none border-0 p-0 gap-0 overflow-hidden flex flex-col bg-background shadow-none"
+        className="fixed inset-0 top-0 left-0 translate-x-0 translate-y-0 w-screen h-dvh sm:h-dvh max-w-none sm:max-w-none max-h-none sm:max-h-none rounded-none border-0 ring-0 p-0 gap-0 overflow-hidden flex flex-col bg-background shadow-none"
       >
         <div className="sr-only">
           <DialogTitle>Create a new organization</DialogTitle>
