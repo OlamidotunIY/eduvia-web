@@ -1,6 +1,5 @@
 import { AlertTriangle } from "lucide-react";
 import { CommandCenterComposer } from "@/features/command-center/presentation/components/composer";
-import { DrawerConversationSelector } from "./drawer-conversation-selector";
 import { DrawerDelegationPolicies } from "./drawer-delegation-policies";
 import { DrawerHeader } from "./drawer-header";
 import { DrawerMessageList } from "./drawer-message-list";
@@ -24,15 +23,12 @@ export function GlobalAiDrawer() {
     >
       <DrawerHeader
         currentViewId={drawer.uiContext.currentViewId}
-        onNewConversation={() => void drawer.handleNewConversation()}
-        onTogglePolicies={() => drawer.setShowPolicies((prev) => !prev)}
-        onClose={drawer.close}
-      />
-
-      <DrawerConversationSelector
         conversations={drawer.conversations}
         activeConversationId={drawer.activeConversationId}
         onSelectConversation={drawer.setActiveConversationId}
+        onNewConversation={() => void drawer.handleNewConversation()}
+        onTogglePolicies={() => drawer.setShowPolicies((prev) => !prev)}
+        onClose={drawer.close}
       />
 
       {drawer.showPolicies && (
