@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { ArrowLeft } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   useClassroomDetailQuery,
@@ -31,6 +32,8 @@ import type {
 } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { sessionStore } from "@/shared/store";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -77,6 +80,7 @@ import { BoardModeSwitcher } from "../components/board-mode-switcher";
 import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
+import { StudentBoardsGrid } from "../components/classwork/student-boards-grid";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
@@ -228,8 +232,8 @@ export function LessonBoardPage() {
   const setSaveStatus = boardSessionStore((s) => s.setSaveStatus);
   const setActiveDrawerTab = boardSessionStore((s) => s.setActiveDrawerTab);
 
-  // Multi-student switcher for Classwork & Assignment modes ("shared" or studentId)
-  const [selectedStudentId, setSelectedStudentId] = useState<string>("shared");
+  // Selected student board when expanded from the Classwork / Assignment student grid
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const [isAttachQuestionOpen, setIsAttachQuestionOpen] = useState(false);
   const [isInsertGraphOpen, setIsInsertGraphOpen] = useState(false);
   const [graphEquationDraft, setGraphEquationDraft] = useState("y = x");
@@ -414,10 +418,22 @@ export function LessonBoardPage() {
   );
 
   const activeUiMode: BoardUiMode = normalizeUiMode(board?.mode);
+  const isShowingStudentGrid =
+    canManageBoard &&
+    (activeUiMode === "classwork" || activeUiMode === "assignment") &&
+    expandedStudentId === null;
+
+  const expandedStudent = useMemo(
+    () =>
+      expandedStudentId
+        ? activeStudents.find((s) => s.studentId === expandedStudentId) ?? null
+        : null,
+    [activeStudents, expandedStudentId],
+  );
 
   // Determine active stroke bucket:
   // - Teach mode: always "shared"
-  // - Classwork / Assignment: students write on their own isolated board; teachers can view Shared or any Student's board
+  // - Classwork / Assignment: students write on their own isolated board; teachers open any student's board from the grid
   const activeWorkspaceKey = useMemo(() => {
     if (activeUiMode === "teach") {
       return "shared";
@@ -425,11 +441,10 @@ export function LessonBoardPage() {
     if (!canManageBoard) {
       return `${activeUiMode}:${currentUserId || "student"}`;
     }
-    if (selectedStudentId === "shared") {
-      return "shared";
-    }
-    return `${activeUiMode}:${selectedStudentId}`;
-  }, [activeUiMode, canManageBoard, currentUserId, selectedStudentId]);
+    return expandedStudentId
+      ? `${activeUiMode}:${expandedStudentId}`
+      : "shared";
+  }, [activeUiMode, canManageBoard, currentUserId, expandedStudentId]);
 
   const visibleStrokes = useMemo(
     () =>
@@ -463,6 +478,7 @@ export function LessonBoardPage() {
   );
 
   const handleModeChange = (nextMode: BoardUiMode) => {
+    setExpandedStudentId(null);
     switchModeMutation.mutate({ mode: nextMode as BoardMode });
   };
 
@@ -753,65 +769,112 @@ export function LessonBoardPage() {
       {/* Full-Bleed Live Classroom Stage (No Top Header) + Right-Side LiveKit Video Sidebar */}
       <main className="relative flex flex-1 min-h-0 min-w-0 w-full overflow-hidden">
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          {surfaceView === "board" || surfaceView === "split" ? (
-            <div
-              className={cn(
-                "relative flex min-h-0 min-w-0 flex-1 overflow-hidden",
-                surfaceView === "split" && "border-r border-border/70",
-              )}
-            >
-              <BoardCanvasStage
-                strokes={visibleStrokes}
-                surfaceStyle={surfaceStyle}
-                canEdit={canEditCanvas}
-                canUndo={canUndo(history)}
-                canRedo={canRedo(history)}
-                onStrokeCommitted={handleStrokeCommitted}
-                onStrokesReplaced={handleStrokesReplaced}
-                onClearCanvas={handleClearCanvas}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                onSurfaceStyleChange={handleSurfaceStyleChange}
-                onUpsertBoardObject={handleUpsertBoardObject}
-              >
-                <BoardObjectsLayer
-                  objects={visibleObjects}
-                  canEdit={canEditCanvas}
-                  surfaceStyle={surfaceStyle}
-                  onUpdateObject={handleUpsertBoardObject}
-                  onDeleteObject={handleDeleteObject}
-                />
-              </BoardCanvasStage>
-            </div>
-          ) : null}
-
-          {surfaceView === "code" || surfaceView === "split" ? (
-            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              {boardId ? (
-                <CodeStudioWorkspace
-                  boardId={boardId}
-                  workspaceKey={activeWorkspaceKey}
-                  canEdit={canEditCanvas}
-                />
+          {isShowingStudentGrid ? (
+            <StudentBoardsGrid
+              mode={activeUiMode as "classwork" | "assignment"}
+              students={activeStudents}
+              allStrokes={allStrokes}
+              allObjects={objects}
+              surfaceStyle={surfaceStyle}
+              onSelectStudent={(studentId) => setExpandedStudentId(studentId)}
+            />
+          ) : (
+            <>
+              {canManageBoard &&
+              (activeUiMode === "classwork" || activeUiMode === "assignment") &&
+              expandedStudentId ? (
+                <div className="pointer-events-auto absolute top-4 left-4 z-20 flex items-center gap-2 rounded-full border border-border/80 bg-background/94 px-2 py-1 shadow-lg backdrop-blur-md">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setExpandedStudentId(null)}
+                    className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
+                  >
+                    <ArrowLeft className="size-3.5" />
+                    <span>All boards</span>
+                  </Button>
+                  <div className="h-4 w-px bg-border/70" />
+                  <div className="flex items-center gap-2 pr-1.5">
+                    <Avatar size="sm">
+                      <AvatarImage
+                        src={expandedStudent?.learner?.image ?? undefined}
+                        alt={expandedStudent?.getDisplayName() ?? "Student"}
+                      />
+                      <AvatarFallback>
+                        {(expandedStudent?.getDisplayName() ?? "S")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="max-w-36 truncate text-xs font-medium text-foreground">
+                      {expandedStudent?.getDisplayName() ?? "Student Board"}
+                    </span>
+                    <Badge variant="secondary" className="text-[10px] capitalize">
+                      {activeUiMode}
+                    </Badge>
+                  </div>
+                </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {/* Bottom Dock: Left = 3-Mode Tabs (+ Student Switcher), Center = Primary Classroom Action Bar */}
+              {surfaceView === "board" || surfaceView === "split" ? (
+                <div
+                  className={cn(
+                    "relative flex min-h-0 min-w-0 flex-1 overflow-hidden",
+                    surfaceView === "split" && "border-r border-border/70",
+                  )}
+                >
+                  <BoardCanvasStage
+                    strokes={visibleStrokes}
+                    surfaceStyle={surfaceStyle}
+                    canEdit={canEditCanvas}
+                    canUndo={canUndo(history)}
+                    canRedo={canRedo(history)}
+                    onStrokeCommitted={handleStrokeCommitted}
+                    onStrokesReplaced={handleStrokesReplaced}
+                    onClearCanvas={handleClearCanvas}
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    onSurfaceStyleChange={handleSurfaceStyleChange}
+                    onUpsertBoardObject={handleUpsertBoardObject}
+                  >
+                    <BoardObjectsLayer
+                      objects={visibleObjects}
+                      canEdit={canEditCanvas}
+                      surfaceStyle={surfaceStyle}
+                      onUpdateObject={handleUpsertBoardObject}
+                      onDeleteObject={handleDeleteObject}
+                    />
+                  </BoardCanvasStage>
+                </div>
+              ) : null}
+
+              {surfaceView === "code" || surfaceView === "split" ? (
+                <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                  {boardId ? (
+                    <CodeStudioWorkspace
+                      boardId={boardId}
+                      workspaceKey={activeWorkspaceKey}
+                      canEdit={canEditCanvas}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          )}
+
+          {/* Bottom Dock: Left = 3-Mode Tabs, Center = Primary Classroom Action Bar */}
           <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
             <BoardModeSwitcher
               mode={activeUiMode}
               canManageBoard={canManageBoard}
-              students={activeStudents}
-              selectedStudentId={selectedStudentId}
               onModeChange={handleModeChange}
-              onSelectStudent={setSelectedStudentId}
             />
 
             <div className="flex flex-1 justify-center">
               <BoardBottomActionBar
                 canManageBoard={canManageBoard}
-                canEdit={canEditCanvas}
+                canEdit={canEditCanvas && !isShowingStudentGrid}
                 isConnected={isBoardWsConnected}
                 saveStatus={saveStatus}
                 surfaceStyle={surfaceStyle}
