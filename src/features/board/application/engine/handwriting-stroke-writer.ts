@@ -614,11 +614,17 @@ export function findOpenPlacementInViewport(
   }
 
   for (const obj of existingObjects) {
-    const ox = obj.position?.x ?? 0;
-    const oy = obj.position?.y ?? 0;
-    const ow = obj.dimensions?.width ?? 240;
-    const oh = obj.dimensions?.height ?? 160;
-    inspectBox(ox, oy, ox + ow, oy + oh);
+    const record = obj as unknown as {
+      position?: { x?: number; y?: number };
+      dimensions?: { width?: number; height?: number };
+    };
+    if (record.position) {
+      const ox = record.position.x ?? 0;
+      const oy = record.position.y ?? 0;
+      const ow = record.dimensions?.width ?? 240;
+      const oh = record.dimensions?.height ?? 160;
+      inspectBox(ox, oy, ox + ow, oy + oh);
+    }
   }
 
   const gapY = 48;

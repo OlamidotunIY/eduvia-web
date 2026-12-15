@@ -339,10 +339,14 @@ export function BoardVideoSidebar({
     });
   }, [connState, participants, localMicOn, localCamOn]);
 
-  const actionsRef = useRef({
+  const actionsRef = useRef<{
+    toggleMic: () => void;
+    toggleCam: () => void;
+    moderate: (participant: BoardLiveParticipant) => void;
+  }>({
     toggleMic: () => {},
     toggleCam: () => {},
-    moderate: (_p: BoardLiveParticipant) => {},
+    moderate: () => {},
   });
   useEffect(() => {
     actionsRef.current = {
