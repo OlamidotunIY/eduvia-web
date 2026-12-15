@@ -91,7 +91,7 @@ import { StudentBoardsGrid } from "../components/classwork/student-boards-grid";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
-import { BoardParticipantsOverlay } from "../components/livekit/board-participants-panel";
+import { BoardParticipantsFloatingDock } from "../components/livekit/board-participants-panel";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
 const SAVE_DEBOUNCE_MS = 450;
@@ -1095,8 +1095,8 @@ export function LessonBoardPage() {
             </>
           )}
 
-          {/* Participants overlay (opened from the avatar group in the bottom toolbar) */}
-          <BoardParticipantsOverlay
+          {/* Floating Top-Right Participants Pill + Borderless Animated Dropdown */}
+          <BoardParticipantsFloatingDock
             surfaceStyle={surfaceStyle}
             canManageBoard={canManageBoard}
           />

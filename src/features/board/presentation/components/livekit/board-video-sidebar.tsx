@@ -374,7 +374,7 @@ export function BoardVideoSidebar({
 
       {/* Student prompt when teacher requests unmute */}
       {unmutePrompt ? (
-        <div className="fixed top-4 right-4 z-40 flex items-center gap-2 rounded-xl border border-primary/40 bg-popover/96 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+        <div className="fixed top-16 right-4 z-40 flex items-center gap-2 rounded-xl border border-primary/40 bg-popover/96 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
           <Mic className="size-3.5 text-primary" />
           <span>Teacher requested you to unmute</span>
           <Button
