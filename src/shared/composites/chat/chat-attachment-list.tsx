@@ -1,4 +1,4 @@
-import { DownloadIcon, FileTextIcon, PlayIcon } from "lucide-react";
+import { DownloadIcon, FileTextIcon, MusicIcon, PlayIcon } from "lucide-react";
 import { cn } from "cn";
 import type { MessageAttachment } from "@/shared/domain";
 import {
@@ -21,6 +21,11 @@ function isImageAttachment(att: MessageAttachment): boolean {
 function isVideoAttachment(att: MessageAttachment): boolean {
   if (att.mimeType.toLowerCase().startsWith("video/")) return true;
   return /\.(mp4|webm|mov|m4v|ogg)$/i.test(att.url ?? att.name);
+}
+
+function isAudioAttachment(att: MessageAttachment): boolean {
+  if (att.mimeType.toLowerCase().startsWith("audio/")) return true;
+  return /\.(mp3|wav|m4a|aac|flac)$/i.test(att.url ?? att.name);
 }
 
 function isMediaAttachment(att: MessageAttachment): boolean {
@@ -48,7 +53,12 @@ export function ChatAttachmentList({
   if (!attachments.length) return null;
 
   const mediaItems = attachments.filter(isMediaAttachment);
-  const documentItems = attachments.filter((att) => !isMediaAttachment(att));
+  const audioItems = attachments.filter(
+    (att) => !isMediaAttachment(att) && isAudioAttachment(att),
+  );
+  const documentItems = attachments.filter(
+    (att) => !isMediaAttachment(att) && !isAudioAttachment(att),
+  );
   const visibleMedia = mediaItems.slice(0, 4);
   const extraMediaCount = Math.max(0, mediaItems.length - 4);
 
@@ -155,6 +165,37 @@ export function ChatAttachmentList({
           })}
         </AttachmentGroup>
       )}
+
+      {audioItems.map((att) => (
+        <Attachment key={att.id} className="w-72 max-w-full flex-col items-stretch gap-2 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <AttachmentMedia className="size-8">
+                <MusicIcon className="size-4" />
+              </AttachmentMedia>
+              <AttachmentContent>
+                <AttachmentTitle>{att.name}</AttachmentTitle>
+                <AttachmentDescription>
+                  {formatDocumentDescription(att)}
+                </AttachmentDescription>
+              </AttachmentContent>
+            </div>
+            <AttachmentAction
+              type="button"
+              title="Download"
+              aria-label={`Download ${att.name}`}
+              size="icon-sm"
+              variant="secondary"
+              onClick={() => handleDownload(att)}
+            >
+              <DownloadIcon />
+            </AttachmentAction>
+          </div>
+          {att.url ? (
+            <audio controls preload="metadata" src={att.url} className="h-8 w-full" />
+          ) : null}
+        </Attachment>
+      ))}
 
       {documentItems.map((att, idx) => (
         <Attachment key={att.id} className="max-w-sm">
