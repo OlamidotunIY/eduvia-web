@@ -48,9 +48,12 @@ interface CommandCenterComposerProps {
   onStop?: () => void;
   onNoticeError: (message: string | null) => void;
   onHeightChange?: (height: number) => void;
+  /** "page" renders the floating Command Center bar; "drawer" renders a compact inline footer for side drawers. */
+  variant?: "page" | "drawer";
 }
 
 const COMPOSER_MAX_HEIGHT_PX = 420;
+const DRAWER_COMPOSER_MAX_HEIGHT_PX = 180;
 
 /** Command Center prompt composer built on shadcn InputGroup primitives. */
 export function CommandCenterComposer({
@@ -66,7 +69,12 @@ export function CommandCenterComposer({
   onStop,
   onNoticeError,
   onHeightChange,
+  variant = "page",
 }: CommandCenterComposerProps) {
+  const isDrawer = variant === "drawer";
+  const maxHeightPx = isDrawer
+    ? DRAWER_COMPOSER_MAX_HEIGHT_PX
+    : COMPOSER_MAX_HEIGHT_PX;
   const [files, setFiles] = useState<ComposerFileAttachment[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -124,7 +132,7 @@ export function CommandCenterComposer({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const nextHeight = Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT_PX);
+    const nextHeight = Math.min(el.scrollHeight, maxHeightPx);
     el.style.height = `${nextHeight}px`;
   };
 
@@ -193,9 +201,19 @@ export function CommandCenterComposer({
     <TooltipProvider delay={250}>
       <div
         ref={containerRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/85 to-transparent px-4 sm:px-6 md:px-8 pt-6 pb-3"
+        className={cn(
+          isDrawer
+            ? "shrink-0 border-t border-border/60 bg-background px-3 py-2.5"
+            : "pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/85 to-transparent px-4 sm:px-6 md:px-8 pt-6 pb-3",
+        )}
       >
-        <div className="pointer-events-auto mx-auto max-w-3xl lg:max-w-4xl xl:max-w-5xl">
+        <div
+          className={cn(
+            isDrawer
+              ? "w-full"
+              : "pointer-events-auto mx-auto max-w-3xl lg:max-w-4xl xl:max-w-5xl",
+          )}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -210,7 +228,12 @@ export function CommandCenterComposer({
               onChange={(e) => void handleAttachFiles(e)}
             />
 
-            <InputGroup className="h-auto rounded-2xl bg-card/85 dark:bg-[#18181b]/95 shadow-sm backdrop-blur-md">
+            <InputGroup
+              className={cn(
+                "h-auto bg-card/85 dark:bg-[#18181b]/95 shadow-sm backdrop-blur-md",
+                isDrawer ? "rounded-xl" : "rounded-2xl",
+              )}
+            >
               <ComposerAttachmentsBar
                 files={files}
                 selectedContexts={selectedContexts}
@@ -243,8 +266,11 @@ export function CommandCenterComposer({
                       onKeyDown={handleKeyDown}
                       aria-label="Prompt or instruction for Eduvia AI"
                       placeholder="Ask or instruct Eduvia AI..."
-                      style={{ maxHeight: COMPOSER_MAX_HEIGHT_PX }}
-                      className="flex-none w-full resize-none overflow-y-auto border-0 bg-transparent px-4 pt-3 pb-1.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground outline-none shadow-none"
+                      style={{ maxHeight: maxHeightPx }}
+                      className={cn(
+                        "flex-none w-full resize-none overflow-y-auto border-0 bg-transparent text-sm leading-6 text-foreground placeholder:text-muted-foreground outline-none shadow-none",
+                        isDrawer ? "px-3 pt-2.5 pb-1" : "px-4 pt-3 pb-1.5",
+                      )}
                     />
                   )
                 }
@@ -252,7 +278,12 @@ export function CommandCenterComposer({
 
               <InputGroupAddon
                 align="block-end"
-                className="w-full gap-1.5 px-3 pb-2.5 pt-1.5"
+                className={cn(
+                  "w-full flex-wrap",
+                  isDrawer
+                    ? "gap-1 px-2 pb-2 pt-1"
+                    : "gap-1.5 px-3 pb-2.5 pt-1.5",
+                )}
               >
                 <ComposerAttachMenu
                   orgId={orgId}
@@ -266,7 +297,7 @@ export function CommandCenterComposer({
                   onEffortChange={onEffortChange}
                 />
 
-                <div className="ml-auto flex items-center gap-1.5">
+                <div className="ml-auto flex items-center gap-1">
                   <ComposerContextMeter orgId={orgId} />
 
                   <Tooltip>
@@ -287,7 +318,7 @@ export function CommandCenterComposer({
                                 : "Start voice dictation"
                           }
                           className={cn(
-                            "size-9 rounded-full",
+                            isDrawer ? "size-8 rounded-full" : "size-9 rounded-full",
                             isVoiceActive &&
                               "bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive",
                           )}
@@ -295,11 +326,11 @@ export function CommandCenterComposer({
                       }
                     >
                       {isTranscribing ? (
-                        <Loader2Icon className="size-4.5 animate-spin text-muted-foreground" />
+                        <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
                       ) : isVoiceActive ? (
                         <SquareIcon className="size-3.5 fill-current" />
                       ) : (
-                        <MicIcon className="size-4.5" />
+                        <MicIcon className="size-4" />
                       )}
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
@@ -321,11 +352,14 @@ export function CommandCenterComposer({
                             size="icon-sm"
                             onClick={onStop}
                             aria-label="Stop response"
-                            className="size-9 rounded-full bg-foreground text-background hover:bg-foreground/90"
+                            className={cn(
+                              "rounded-full bg-foreground text-background hover:bg-foreground/90",
+                              isDrawer ? "size-8" : "size-9",
+                            )}
                           />
                         }
                       >
-                        <SquareIcon className="size-4 fill-current" />
+                        <SquareIcon className="size-3.5 fill-current" />
                       </TooltipTrigger>
                       <TooltipContent side="top" className="text-xs">
                         Stop response
@@ -340,9 +374,12 @@ export function CommandCenterComposer({
                           size="icon-sm"
                           disabled={isVoiceLocked || prompt.trim().length === 0}
                           aria-label="Send message"
-                          className="size-9 rounded-full"
+                          className={cn(
+                            "rounded-full",
+                            isDrawer ? "size-8" : "size-9",
+                          )}
                         >
-                          <ArrowUpIcon className="size-4.5" />
+                          <ArrowUpIcon className="size-4" />
                         </InputGroupButton>
                       )}
                     </form.Subscribe>

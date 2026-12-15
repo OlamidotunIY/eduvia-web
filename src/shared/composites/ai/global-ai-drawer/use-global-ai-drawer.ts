@@ -12,12 +12,15 @@ import {
   AiQuotaError,
   commandCenterRepository,
 } from "@/features/command-center/infrastructure";
+import type { AiAttachmentDto } from "@/shared/api/generated";
 import {
   AiActionProposal,
   AiConversation,
   AiMessage,
   type AiDeepLinkAction,
   type AiDelegationMode,
+  type AiEffortLevel,
+  type ContextAttachment,
 } from "@/shared/domain";
 import { useSmoothedStream, useUiContext } from "@/shared/hooks";
 import { aiDrawerStore, sessionStore } from "@/shared/store";
@@ -48,6 +51,10 @@ export function useGlobalAiDrawer() {
   const [isSending, setIsSending] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [effort, setEffort] = useState<AiEffortLevel>("medium");
+  const [selectedContexts, setSelectedContexts] = useState<ContextAttachment[]>(
+    [],
+  );
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -146,11 +153,28 @@ export function useGlobalAiDrawer() {
     setErrorMessage(null);
   }, [orgId, setActiveConversationId]);
 
+  const handleToggleContext = useCallback((ctx: ContextAttachment) => {
+    setSelectedContexts((prev) =>
+      prev.some((c) => c.type === ctx.type && c.id === ctx.id)
+        ? prev.filter((c) => !(c.type === ctx.type && c.id === ctx.id))
+        : [...prev, ctx],
+    );
+  }, []);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsSending(false);
+    setStatusLabel(null);
+  }, []);
+
   const handleSendText = useCallback(
-    async (text: string) => {
+    async (text: string, attachments?: AiAttachmentDto[]) => {
       const trimmed = text.trim();
       if (!trimmed || !orgId || isSending) return;
 
+      const contextsToSend = [...selectedContexts];
+      setSelectedContexts([]);
       setIsSending(true);
       setQuotaError(null);
       setErrorMessage(null);
@@ -176,13 +200,32 @@ export function useGlobalAiDrawer() {
         let accumulated = "";
         const collectedActions: AiDeepLinkAction[] = [];
 
+        const mergedUiContext =
+          contextsToSend.length > 0
+            ? {
+                ...uiContext,
+                attachedContexts: contextsToSend.map((c) => ({
+                  type: c.type,
+                  id: c.id,
+                  label: c.label,
+                })),
+              }
+            : uiContext;
+
         await commandCenterRepository.streamMessage(
           orgId,
           convId,
           {
             message: trimmed,
-            uiContext,
-            metadata: { surface: "global_drawer" },
+            uiContext: mergedUiContext,
+            ...(attachments && attachments.length > 0 ? { attachments } : {}),
+            metadata: {
+              surface: "global_drawer",
+              effort,
+              ...(contextsToSend.length > 0
+                ? { attachedContexts: contextsToSend }
+                : {}),
+            },
           },
           (evt) => {
             if (evt.event === "status") {
@@ -270,7 +313,15 @@ export function useGlobalAiDrawer() {
         abortRef.current = null;
       }
     },
-    [ensureConversation, isSending, loadConversationDetail, orgId, uiContext],
+    [
+      effort,
+      ensureConversation,
+      isSending,
+      loadConversationDetail,
+      orgId,
+      selectedContexts,
+      uiContext,
+    ],
   );
 
   const handleApproveProposal = useCallback(
@@ -325,6 +376,11 @@ export function useGlobalAiDrawer() {
     quotaError,
     errorMessage,
     setErrorMessage,
+    effort,
+    setEffort,
+    selectedContexts,
+    handleToggleContext,
+    handleStop,
     canUseOrchestration,
     handleNewConversation,
     handleSendText,

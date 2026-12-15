@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import { DrawerComposer } from "./drawer-composer";
+import { CommandCenterComposer } from "@/features/command-center/presentation/components/composer";
 import { DrawerConversationSelector } from "./drawer-conversation-selector";
 import { DrawerDelegationPolicies } from "./drawer-delegation-policies";
 import { DrawerHeader } from "./drawer-header";
@@ -15,7 +15,12 @@ export function GlobalAiDrawer() {
   return (
     <aside
       aria-label="Eduvia AI Assistant"
-      className="fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col border-l bg-background shadow-2xl"
+      style={{
+        width: "min(100vw, clamp(580px, 44vw, 760px))",
+        minWidth: "min(100vw, 580px)",
+        maxWidth: "100vw",
+      }}
+      className="fixed inset-y-0 right-0 z-[70] flex flex-col border-l bg-background shadow-2xl"
     >
       <DrawerHeader
         currentViewId={drawer.uiContext.currentViewId}
@@ -67,12 +72,20 @@ export function GlobalAiDrawer() {
         )}
       </div>
 
-      <DrawerComposer
+      <CommandCenterComposer
+        variant="drawer"
         orgId={drawer.orgId}
         uiContext={drawer.uiContext}
-        isSending={drawer.isSending}
-        onSend={drawer.handleSendText}
-        onError={drawer.setErrorMessage}
+        effort={drawer.effort}
+        selectedContexts={drawer.selectedContexts}
+        isGenerating={drawer.isSending}
+        onEffortChange={drawer.setEffort}
+        onToggleContext={drawer.handleToggleContext}
+        onSend={(text, attachments) =>
+          void drawer.handleSendText(text, attachments)
+        }
+        onStop={drawer.handleStop}
+        onNoticeError={drawer.setErrorMessage}
       />
     </aside>
   );
