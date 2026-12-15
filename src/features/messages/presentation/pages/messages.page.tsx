@@ -7,6 +7,7 @@ import {
   Conversation,
   Message,
   type ConversationFilter,
+  type MessageAttachment,
 } from "@/shared/domain";
 import { ChatRoom } from "../components/chat-room";
 import { ConversationList } from "../components/conversation-list";
@@ -246,12 +247,20 @@ export function MessagesPage() {
     setIsChatListOpen(false);
   };
 
-  const handleSendMessage = (content: string) => {
+  const handleSendMessage = (
+    content: string,
+    attachments?: MessageAttachment[],
+  ) => {
     const trimmed = content.trim();
-    if (!selectedId || !trimmed) return;
+    const hasAttachments = Boolean(attachments && attachments.length > 0);
+    if (!selectedId || (!trimmed && !hasAttachments)) return;
     const targetConversationId = selectedId;
     sendMessageMutation.mutate(
-      { content: trimmed },
+      {
+        content: trimmed,
+        attachmentUrl: attachments?.[0]?.url ?? null,
+        attachments,
+      },
       {
         onError: () => {
           const ownName = currentUser?.user
@@ -265,6 +274,7 @@ export function MessagesPage() {
             senderName: ownName,
             senderAvatar: currentUser?.user?.image ?? undefined,
             content: trimmed,
+            attachments,
             createdAt: new Date().toLocaleTimeString([], {
               hour: "numeric",
               minute: "2-digit",
@@ -293,7 +303,7 @@ export function MessagesPage() {
         (m) => m.id !== failedMsg.id,
       ),
     }));
-    handleSendMessage(failedMsg.content);
+    handleSendMessage(failedMsg.content, failedMsg.attachments);
   };
 
   const handleReact = (messageId: string, emoji: string) => {

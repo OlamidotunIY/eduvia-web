@@ -19,6 +19,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/shared/ui/popover";
+import {
+  RichTextContent,
+  stripRichTextToPlainText,
+} from "@/shared/ui/rich-text-editor";
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "🎉"] as const;
 
@@ -51,6 +55,8 @@ function renderSingleMessageItem(
   const hasReactions = Boolean(msg.reactions && msg.reactions.length > 0);
   const canReact = !msg.sendFailed && !msg.id.startsWith("failed-");
 
+  const hasTextContent = stripRichTextToPlainText(msg.content).length > 0;
+
   return (
     <div
       key={msg.id}
@@ -66,7 +72,7 @@ function renderSingleMessageItem(
         />
       )}
 
-      {msg.content.trim().length > 0 && (
+      {hasTextContent && (
         <div
           className={cn(
             "flex items-center gap-1.5 min-w-0 max-w-full",
@@ -81,7 +87,16 @@ function renderSingleMessageItem(
               hasReactions && !isLastInTurn && "mb-3.5",
             )}
           >
-            <BubbleContent className="min-w-28">{msg.content}</BubbleContent>
+            <BubbleContent className="min-w-28">
+              <RichTextContent
+                content={msg.content}
+                className={
+                  isMine
+                    ? "text-primary-foreground [&_*]:text-primary-foreground [&_a]:underline [&_code]:bg-white/20 [&_blockquote]:border-white/50"
+                    : "text-foreground [&_code]:bg-background/60"
+                }
+              />
+            </BubbleContent>
             {hasReactions && (
               <BubbleReactions align={isMine ? "end" : "start"}>
                 {msg.reactions!.map((reaction) => (

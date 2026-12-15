@@ -4,6 +4,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Code,
   Heading2,
   Heading3,
   Italic,
@@ -23,7 +24,7 @@ import { cn } from '@/shared/lib/utils';
 import { Button } from '../button';
 import { Input } from '../input';
 
-export type RichTextEditorVariant = 'full' | 'compact';
+export type RichTextEditorVariant = 'full' | 'compact' | 'chat';
 
 interface RichTextToolbarProps {
   editor: Editor;
@@ -159,15 +160,25 @@ export function RichTextToolbar({
         >
           <Underline className="size-3.5" />
         </ToolbarButton>
-        {variant === 'full' ? (
-          <ToolbarButton
-            title="Strikethrough"
-            active={editor.isActive('strike')}
-            disabled={disabled}
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-          >
-            <Strikethrough className="size-3.5" />
-          </ToolbarButton>
+        {variant === 'full' || variant === 'chat' ? (
+          <>
+            <ToolbarButton
+              title="Strikethrough"
+              active={editor.isActive('strike')}
+              disabled={disabled}
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+            >
+              <Strikethrough className="size-3.5" />
+            </ToolbarButton>
+            <ToolbarButton
+              title="Inline code"
+              active={editor.isActive('code')}
+              disabled={disabled}
+              onClick={() => editor.chain().focus().toggleCode().run()}
+            >
+              <Code className="size-3.5" />
+            </ToolbarButton>
+          </>
         ) : null}
 
         <ToolbarDivider />
@@ -188,7 +199,7 @@ export function RichTextToolbar({
         >
           <ListOrdered className="size-3.5" />
         </ToolbarButton>
-        {variant === 'full' ? (
+        {variant === 'full' || variant === 'chat' ? (
           <ToolbarButton
             title="Blockquote"
             active={editor.isActive('blockquote')}

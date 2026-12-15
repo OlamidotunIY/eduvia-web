@@ -20,6 +20,7 @@ const ALLOWED_TAGS = [
   'blockquote',
   'a',
   'code',
+  'pre',
   'hr',
 ];
 
