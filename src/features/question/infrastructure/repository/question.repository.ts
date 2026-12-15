@@ -78,6 +78,7 @@ export class QuestionRepository implements IQuestionRepository {
       options: Array.isArray(raw.options) ? raw.options : [],
       correctOptionKey: raw.correctOptionKey ?? null,
       markScheme: raw.markScheme ?? null,
+      boardPayload: raw.boardPayload ?? null,
       maxMarks: Number(raw.maxMarks ?? 1),
       difficultyLevel: Number(raw.difficultyLevel ?? 1),
       subject: String(raw.subject ?? ""),

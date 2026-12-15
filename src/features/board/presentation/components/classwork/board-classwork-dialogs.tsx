@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { ClipboardCheck, FileUp, Search } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  FileUp,
+  LineChart,
+  PenLine,
+  Search,
+  Triangle,
+} from "lucide-react";
 import { useQuestionsQuery } from "@/features/question";
 import type {
   BoardQuestion,
@@ -62,6 +70,8 @@ export function AttachQuestionBankDialog({
   attachedQuestionIds,
   isSubmitting,
   onAttach,
+  onWriteQuestionToBoard,
+  onWriteSolutionToBoard,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -74,6 +84,8 @@ export function AttachQuestionBankDialog({
     maxMarks: number;
     showOptions: boolean;
   }) => void;
+  onWriteQuestionToBoard?: (question: QuestionRecord) => void;
+  onWriteSolutionToBoard?: (question: QuestionRecord) => void;
 }) {
   const [search, setSearch] = useState("");
   const [attachMode, setAttachMode] = useState<"classwork" | "assignment">(
@@ -82,7 +94,7 @@ export function AttachQuestionBankDialog({
   const [showOptions, setShowOptions] = useState(true);
   const questionsQuery = useQuestionsQuery(organizationId, {
     search: search.trim() || undefined,
-    take: 25,
+    take: 100,
   });
 
   const items: QuestionRecord[] = questionsQuery.data ?? [];
@@ -149,7 +161,7 @@ export function AttachQuestionBankDialog({
                   key={q.id}
                   className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="outline" className="text-[10px]">
                         {q.subject}
@@ -160,25 +172,84 @@ export function AttachQuestionBankDialog({
                       <Badge variant="outline" className="text-[10px] uppercase">
                         {q.type.replaceAll("_", " ")}
                       </Badge>
+                      {q.boardPayload?.diagram ? (
+                        <Badge
+                          variant="secondary"
+                          className="gap-1 text-[10px] text-teal-700 dark:text-teal-300"
+                        >
+                          <Triangle className="size-2.5" />
+                          Triangle
+                        </Badge>
+                      ) : null}
+                      {q.boardPayload?.solutionGraph ? (
+                        <Badge
+                          variant="secondary"
+                          className="gap-1 text-[10px] text-blue-700 dark:text-blue-300"
+                        >
+                          <LineChart className="size-2.5" />
+                          Graph
+                        </Badge>
+                      ) : null}
+                      {(q.boardPayload?.solutionSteps?.length || q.markScheme) ? (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 text-[10px] text-emerald-700 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="size-2.5" />
+                          Solution
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="text-sm font-medium">{q.stem}</p>
+                    {q.boardPayload?.sourceRef ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {q.boardPayload.sourceRef}
+                      </p>
+                    ) : null}
                   </div>
-                  <Button
-                    type="button"
-                    size="xs"
-                    disabled={alreadyAttached || isSubmitting}
-                    variant={alreadyAttached ? "outline" : "default"}
-                    onClick={() =>
-                      onAttach({
-                        questionId: q.id,
-                        mode: attachMode,
-                        maxMarks: q.maxMarks,
-                        showOptions,
-                      })
-                    }
-                  >
-                    {alreadyAttached ? "Attached" : "Attach"}
-                  </Button>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    {onWriteQuestionToBoard ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="default"
+                        className="gap-1"
+                        onClick={() => onWriteQuestionToBoard(q)}
+                      >
+                        <PenLine className="size-3" />
+                        Write Question
+                      </Button>
+                    ) : null}
+                    {onWriteSolutionToBoard &&
+                    (q.boardPayload?.solutionSteps?.length || q.markScheme) ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="secondary"
+                        className="gap-1"
+                        onClick={() => onWriteSolutionToBoard(q)}
+                      >
+                        <CheckCircle2 className="size-3" />
+                        Write Solution
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="xs"
+                      disabled={alreadyAttached || isSubmitting}
+                      variant="outline"
+                      onClick={() =>
+                        onAttach({
+                          questionId: q.id,
+                          mode: attachMode,
+                          maxMarks: q.maxMarks,
+                          showOptions,
+                        })
+                      }
+                    >
+                      {alreadyAttached ? "Attached" : "Attach"}
+                    </Button>
+                  </div>
                 </div>
               );
             })

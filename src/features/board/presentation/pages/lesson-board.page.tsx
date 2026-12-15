@@ -35,6 +35,13 @@ import { sessionStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { toast } from "@/shared/ui/toast";
+import {
+  composeQuestionBoardStrokes,
+  composeSolutionBoardPayload,
+  computeNextBoardAnchorY,
+  type BoardQuestionInput,
+} from "../../application/engine/handwriting-stroke-writer";
 import {
   Dialog,
   DialogContent,
@@ -593,6 +600,61 @@ export function LessonBoardPage() {
     setActiveDrawerTab(null);
   };
 
+  const handleWriteQuestionToBoard = useCallback(
+    (question: BoardQuestionInput, questionNumber?: number) => {
+      if (!boardId) return;
+      const anchorY = computeNextBoardAnchorY(visibleStrokes);
+      const { strokes } = composeQuestionBoardStrokes(question, {
+        anchorY,
+        surfaceStyle,
+        questionNumber,
+      });
+      if (strokes.length === 0) return;
+      handleStrokesReplaced([...visibleStrokes, ...strokes]);
+      setIsAttachQuestionOpen(false);
+      toast.success(
+        question.boardPayload?.diagram
+          ? "Question & right-angled triangle written to board"
+          : "Question written to board",
+      );
+    },
+    [boardId, handleStrokesReplaced, surfaceStyle, visibleStrokes],
+  );
+
+  const handleWriteSolutionToBoard = useCallback(
+    (question: BoardQuestionInput) => {
+      if (!boardId) return;
+      const anchorY = computeNextBoardAnchorY(visibleStrokes);
+      const { strokes, graphObject } = composeSolutionBoardPayload(question, {
+        anchorY,
+        surfaceStyle,
+      });
+      if (strokes.length === 0 && !graphObject) {
+        toast.error("This question does not have a worked solution yet.");
+        return;
+      }
+      if (strokes.length > 0) {
+        handleStrokesReplaced([...visibleStrokes, ...strokes]);
+      }
+      if (graphObject) {
+        handleUpsertBoardObject(graphObject);
+      }
+      setIsAttachQuestionOpen(false);
+      toast.success(
+        graphObject
+          ? "Step-by-step solution & graph written to board"
+          : "Step-by-step solution written to board",
+      );
+    },
+    [
+      boardId,
+      handleStrokesReplaced,
+      handleUpsertBoardObject,
+      surfaceStyle,
+      visibleStrokes,
+    ],
+  );
+
   const handleAttachMediaFile = useCallback(
     async (file: File, kind: "image" | "pdf") => {
       if (!boardId) return;
@@ -937,6 +999,8 @@ export function LessonBoardPage() {
             onRemoveQuestion={(boardQuestionId) =>
               removeQuestionMutation.mutate(boardQuestionId)
             }
+            onWriteQuestionToBoard={handleWriteQuestionToBoard}
+            onWriteSolutionToBoard={handleWriteSolutionToBoard}
           />
         </DialogContent>
       </Dialog>

@@ -1,10 +1,11 @@
-import { ClipboardList, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ClipboardList, PenLine, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   AttachQuestionBankDialog,
   TeacherResponsesSheet,
 } from "./board-classwork-dialogs";
-import type { BoardQuestion } from "@/shared/domain";
+import type { BoardQuestion, QuestionRecord } from "@/shared/domain";
+import type { BoardQuestionInput } from "../../../application/engine/handwriting-stroke-writer";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
@@ -20,6 +21,11 @@ interface TeacherClassworkViewProps {
     showOptions?: boolean;
   }) => Promise<void> | void;
   onRemoveQuestion: (boardQuestionId: string) => void;
+  onWriteQuestionToBoard?: (
+    question: BoardQuestionInput,
+    questionNumber?: number,
+  ) => void;
+  onWriteSolutionToBoard?: (question: BoardQuestionInput) => void;
 }
 
 export function TeacherClassworkView({
@@ -29,6 +35,8 @@ export function TeacherClassworkView({
   isAttaching,
   onAttachQuestion,
   onRemoveQuestion,
+  onWriteQuestionToBoard,
+  onWriteSolutionToBoard,
 }: TeacherClassworkViewProps) {
   const [attachOpen, setAttachOpen] = useState(false);
   const [reviewQuestion, setReviewQuestion] = useState<BoardQuestion | null>(
@@ -105,7 +113,53 @@ export function TeacherClassworkView({
                 </Button>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {onWriteQuestionToBoard && q.question ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="default"
+                    className="gap-1"
+                    onClick={() =>
+                      onWriteQuestionToBoard(
+                        {
+                          id: q.question!.id,
+                          stem: q.question!.stem,
+                          subject: q.question!.subject,
+                          maxMarks: q.maxMarks ?? q.question!.maxMarks,
+                          options: q.question!.options,
+                          boardPayload: q.question!.boardPayload ?? null,
+                        },
+                        idx + 1,
+                      )
+                    }
+                  >
+                    <PenLine className="size-3" />
+                    Write on Board
+                  </Button>
+                ) : null}
+                {onWriteSolutionToBoard &&
+                q.question?.boardPayload?.solutionSteps?.length ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="secondary"
+                    className="gap-1"
+                    onClick={() =>
+                      onWriteSolutionToBoard({
+                        id: q.question!.id,
+                        stem: q.question!.stem,
+                        subject: q.question!.subject,
+                        maxMarks: q.maxMarks ?? q.question!.maxMarks,
+                        options: q.question!.options,
+                        boardPayload: q.question!.boardPayload ?? null,
+                      })
+                    }
+                  >
+                    <CheckCircle2 className="size-3" />
+                    Write Solution
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   size="xs"
@@ -130,6 +184,38 @@ export function TeacherClassworkView({
           await onAttachQuestion(payload);
           setAttachOpen(false);
         }}
+        onWriteQuestionToBoard={
+          onWriteQuestionToBoard
+            ? (record: QuestionRecord) => {
+                onWriteQuestionToBoard({
+                  id: record.id,
+                  stem: record.stem,
+                  subject: record.subject,
+                  maxMarks: record.maxMarks,
+                  markScheme: record.markScheme,
+                  options: record.options,
+                  boardPayload: record.boardPayload ?? null,
+                });
+                setAttachOpen(false);
+              }
+            : undefined
+        }
+        onWriteSolutionToBoard={
+          onWriteSolutionToBoard
+            ? (record: QuestionRecord) => {
+                onWriteSolutionToBoard({
+                  id: record.id,
+                  stem: record.stem,
+                  subject: record.subject,
+                  maxMarks: record.maxMarks,
+                  markScheme: record.markScheme,
+                  options: record.options,
+                  boardPayload: record.boardPayload ?? null,
+                });
+                setAttachOpen(false);
+              }
+            : undefined
+        }
       />
 
       {reviewQuestion ? (

@@ -17,6 +17,33 @@ export interface QuestionProvenance {
   paperRef?: string | null;
 }
 
+export interface QuestionBoardDiagramSpec {
+  diagramType: "right_triangle" | "rightTriangle";
+  defaultUnit?: string;
+  rightAngleVertexIndex?: number;
+  showLabels?: boolean;
+  showTrigRoles?: boolean;
+  variables: Record<string, string>;
+  angleSymbols?: [string, string];
+  aspectRatio?: number;
+}
+
+export interface QuestionBoardSolutionGraphSpec {
+  equations: string[];
+  xMin?: number;
+  xMax?: number;
+  yMin?: number;
+  yMax?: number;
+}
+
+export interface QuestionBoardPayload {
+  sourceRef?: string;
+  solutionSteps?: string[];
+  finalAnswer?: string;
+  diagram?: QuestionBoardDiagramSpec | null;
+  solutionGraph?: QuestionBoardSolutionGraphSpec | null;
+}
+
 export interface QuestionRecordProps {
   id: string;
   ownerType: QuestionOwnerType;
@@ -27,6 +54,7 @@ export interface QuestionRecordProps {
   options: QuestionOption[];
   correctOptionKey: string | null;
   markScheme: string | null;
+  boardPayload?: QuestionBoardPayload | null;
   maxMarks: number;
   difficultyLevel: number;
   subject: string;
@@ -53,6 +81,7 @@ export class QuestionRecord {
   readonly options: QuestionOption[];
   readonly correctOptionKey: string | null;
   readonly markScheme: string | null;
+  readonly boardPayload?: QuestionBoardPayload | null;
   readonly maxMarks: number;
   readonly difficultyLevel: number;
   readonly subject: string;
@@ -78,6 +107,7 @@ export class QuestionRecord {
     this.options = props.options ?? [];
     this.correctOptionKey = props.correctOptionKey;
     this.markScheme = props.markScheme;
+    this.boardPayload = props.boardPayload ?? null;
     this.maxMarks = props.maxMarks;
     this.difficultyLevel = props.difficultyLevel;
     this.subject = props.subject;

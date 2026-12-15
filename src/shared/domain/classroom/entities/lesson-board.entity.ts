@@ -1,4 +1,5 @@
 import type { WhiteboardObject } from "../whiteboard-object";
+import type { QuestionBoardPayload } from "../../question/entities/question.entity";
 
 export type BoardMode = "teach" | "classwork" | "assignment" | "review" | "locked";
 
@@ -79,6 +80,7 @@ export interface BoardQuestionDetail {
   subject: string;
   difficultyLevel: number;
   maxMarks: number;
+  boardPayload?: QuestionBoardPayload | null;
   options: BoardQuestionOption[];
 }
 
