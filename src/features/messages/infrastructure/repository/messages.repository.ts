@@ -213,6 +213,8 @@ export class MessagesRepository implements IMessagesRepository {
     return new Conversation({
       id: dto.id,
       type: convType,
+      backendType: dto.type,
+      classroomId: dto.classroomId ?? null,
       name: displayName,
       subtitle,
       avatar,

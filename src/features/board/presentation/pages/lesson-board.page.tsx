@@ -836,6 +836,7 @@ export function LessonBoardPage() {
         }
         chatContent={
           <BoardChatDrawerContent
+            orgId={orgId || lessonQuery.data?.orgId}
             classroomId={classroomId}
             classroomName={classroomQuery.data?.name}
           />

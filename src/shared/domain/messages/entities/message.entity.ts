@@ -77,6 +77,8 @@ export class Message {
 export interface ConversationProps {
   id: string;
   type: ConversationType;
+  backendType?: string;
+  classroomId?: string | null;
   name: string;
   subtitle?: string;
   avatar?: string;
@@ -93,6 +95,8 @@ export interface ConversationProps {
 export class Conversation {
   readonly id: string;
   readonly type: ConversationType;
+  readonly backendType?: string;
+  readonly classroomId?: string | null;
   readonly name: string;
   readonly subtitle?: string;
   readonly avatar?: string;
@@ -108,6 +112,8 @@ export class Conversation {
   constructor(props: ConversationProps) {
     this.id = props.id;
     this.type = props.type;
+    this.backendType = props.backendType;
+    this.classroomId = props.classroomId;
     this.name = props.name;
     this.subtitle = props.subtitle;
     this.avatar = props.avatar;
