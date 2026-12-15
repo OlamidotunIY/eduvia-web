@@ -2,10 +2,10 @@ import { useForm } from '@tanstack/react-form';
 import { Check, ImagePlus, Loader2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { uploadFileUniversal } from '@/shared/api';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { Button } from '@/shared/ui/button';
 import { useUpdateOrganizationProfileMutation } from '../../../application';
-import { organizationApi } from '../../../infrastructure/rest/organization.api';
 import {
   MIN_COVER_HEIGHT,
   MIN_COVER_WIDTH,
@@ -124,26 +124,16 @@ export function ShowcaseImageCard({
       let finalUrl = processed.dataUrl;
 
       if (processed.blob) {
-        const uploadSpec = await organizationApi.requestShowcaseImageUploadUrl(
-          organizationId,
-          {
-            fileExtension: 'jpg',
-            contentType: 'image/jpeg',
-          },
+        const uploadFile = new File(
+          [processed.blob],
+          `showcase-${Date.now()}.jpg`,
+          { type: 'image/jpeg' },
         );
-        if (uploadSpec.isConfigured) {
-          const putResponse = await fetch(uploadSpec.uploadUrl, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'image/jpeg' },
-            body: processed.blob,
-          });
-          if (!putResponse.ok) {
-            throw new Error(
-              `Firebase Storage upload failed (HTTP ${putResponse.status}).`,
-            );
-          }
-          finalUrl = uploadSpec.downloadUrl;
-        }
+        const uploaded = await uploadFileUniversal(uploadFile, {
+          folder: 'org-logos',
+          orgId: organizationId,
+        });
+        finalUrl = uploaded.url;
       }
 
       form.setFieldValue('coverImageUrl', finalUrl);

@@ -12,6 +12,7 @@ import type {
   StudentBoardResponse,
   WhiteboardObject,
 } from "@/shared/domain";
+import { uploadFileUniversal } from "@/shared/api";
 import { lessonBoardApi } from "../rest/lesson-board.api";
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
@@ -74,23 +75,11 @@ export class LessonBoardRepository {
   }
 
   async uploadFile(boardId: string, file: File): Promise<string> {
-    const contentType = file.type || "application/octet-stream";
-    const { uploadUrl, fileUrl } = await lessonBoardApi.getUploadUrl(boardId, {
-      filename: file.name,
-      contentType,
+    const uploaded = await uploadFileUniversal(file, {
+      folder: "board-images",
+      orgId: boardId,
     });
-
-    const uploadRes = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
-      body: file,
-    });
-
-    if (!uploadRes.ok) {
-      throw new Error("Failed to upload file to storage.");
-    }
-
-    return fileUrl;
+    return uploaded.url;
   }
 
   async listResponses(
