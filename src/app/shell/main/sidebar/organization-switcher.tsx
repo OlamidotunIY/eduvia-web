@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { CountryFlag, getCountryName } from "@/shared/ui/country-flag";
+import { stripRichTextToPlainText } from "@/shared/ui/rich-text-editor";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -112,6 +113,7 @@ export function OrganizationSwitcher() {
     profile?.publicContactEmail ||
     profile?.contactEmail ||
     currentUser?.user.email;
+  const plainDescription = stripRichTextToPlainText(profile?.description);
 
   return (
     <SidebarMenu>
@@ -226,9 +228,9 @@ export function OrganizationSwitcher() {
                 </div>
               </div>
 
-              {profile?.description && (
+              {plainDescription && (
                 <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                  {profile.description}
+                  {plainDescription}
                 </p>
               )}
 

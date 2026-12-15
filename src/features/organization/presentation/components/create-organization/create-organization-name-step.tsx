@@ -44,7 +44,7 @@ export function CreateOrganizationNameStep({
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="relative flex w-full max-w-lg flex-col items-center space-y-6 text-center"
+        className="relative flex w-full max-w-lg flex-col items-start space-y-6 text-left"
       >
         <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-3 py-1 text-xs font-medium text-primary">
           <Sparkles className="size-3.5" />
@@ -62,7 +62,7 @@ export function CreateOrganizationNameStep({
           </p>
         </div>
 
-        <Field data-invalid={showError} className="w-full pt-2 text-left">
+        <Field data-invalid={showError} className="w-full pt-2">
           <FieldLabel htmlFor="wizard-org-name" className="text-sm font-medium">
             Organization name
           </FieldLabel>
@@ -81,16 +81,7 @@ export function CreateOrganizationNameStep({
           )}
         </Field>
 
-        <div className="flex w-full items-center justify-center gap-3 pt-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="h-11 px-5 text-muted-foreground"
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
+        <div className="flex items-center gap-3 pt-1">
           <Button
             type="submit"
             size="lg"
@@ -98,6 +89,15 @@ export function CreateOrganizationNameStep({
           >
             <span>Continue</span>
             <ArrowRight className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="h-11 px-4 text-muted-foreground"
+            onClick={onCancel}
+          >
+            Cancel
           </Button>
         </div>
       </form>
