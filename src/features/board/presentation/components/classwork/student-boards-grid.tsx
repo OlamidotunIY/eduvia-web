@@ -12,7 +12,7 @@ import {
   computeAllBounds,
   renderStroke,
   renderSurfaceBackground,
-} from "../../application/engine";
+} from "../../../application/engine";
 
 interface TaggedStroke extends BoardCanvasStroke {
   workspaceKey?: string;
