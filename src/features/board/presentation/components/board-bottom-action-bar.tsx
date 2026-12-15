@@ -7,6 +7,7 @@ import {
   FileQuestion,
   FileText,
   ImagePlus,
+  LineChart,
   Loader2,
   Maximize2,
   MessageSquare,
@@ -63,6 +64,7 @@ interface BoardBottomActionBarProps {
   onSelectDrawerTab: (tab: BoardDrawerTab) => void;
   onAttachMediaFile: (file: File, kind: "image" | "pdf") => Promise<void>;
   onInsertCodeBlock: () => void;
+  onInsertGraph: () => void;
   onChangeSurfaceView: (view: BoardSurfaceView) => void;
   onSurfaceStyleChange: (style: BoardSurfaceStyle) => void;
   onToggleFullscreen: () => void;
@@ -86,6 +88,7 @@ export function BoardBottomActionBar({
   onSelectDrawerTab,
   onAttachMediaFile,
   onInsertCodeBlock,
+  onInsertGraph,
   onChangeSurfaceView,
   onSurfaceStyleChange,
   onToggleFullscreen,
@@ -441,6 +444,24 @@ export function BoardBottomActionBar({
             className="size-8.5 rounded-xl"
           >
             <Code2 className="size-4" />
+          </Button>
+        ) : null}
+
+        {/* Insert Interactive Graph on Board */}
+        {canEdit ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => {
+              setOpenPopover(null);
+              onInsertGraph();
+            }}
+            title="Insert interactive Graph"
+            aria-label="Insert graph"
+            className="size-8.5 rounded-xl"
+          >
+            <LineChart className="size-4" />
           </Button>
         ) : null}
 

@@ -24,19 +24,23 @@ import type {
   BoardMode,
   BoardSurfaceStyle,
   CodeRunnerObject,
+  GraphObject,
   LessonBoard,
   MediaObject,
   WhiteboardObject,
 } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { sessionStore } from "@/shared/store";
+import { Button } from "@/shared/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   boardByLessonQueryKey,
@@ -66,6 +70,7 @@ import {
   type HistoryStack,
 } from "../../application";
 import { lessonBoardApi, lessonBoardRepository } from "../../infrastructure";
+import { boardMathApi } from "../../infrastructure/rest/board-math.api";
 import { BoardBottomActionBar } from "../components/board-bottom-action-bar";
 import { BoardChatDrawerContent } from "../components/board-chat-drawer";
 import { BoardModeSwitcher } from "../components/board-mode-switcher";
@@ -226,6 +231,9 @@ export function LessonBoardPage() {
   // Multi-student switcher for Classwork & Assignment modes ("shared" or studentId)
   const [selectedStudentId, setSelectedStudentId] = useState<string>("shared");
   const [isAttachQuestionOpen, setIsAttachQuestionOpen] = useState(false);
+  const [isInsertGraphOpen, setIsInsertGraphOpen] = useState(false);
+  const [graphEquationDraft, setGraphEquationDraft] = useState("y = x");
+  const [isPlottingGraph, setIsPlottingGraph] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const liveKitDisconnectRef = useRef<(() => void) | null>(null);
 
@@ -625,6 +633,61 @@ export function LessonBoardPage() {
     }
   }, [activeWorkspaceKey, boardId, handleUpsertBoardObject, setSurfaceView, surfaceView]);
 
+  const handleInsertGraphSubmit = useCallback(async () => {
+    if (!boardId || isPlottingGraph) return;
+    const rawExpr = graphEquationDraft.trim() || "y = x";
+    setIsPlottingGraph(true);
+    try {
+      let normalized = rawExpr;
+      let viewport = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+      let keyPoints: GraphObject["keyPoints"];
+
+      try {
+        const analysis = await boardMathApi.analyzeGraph({ expression: rawExpr });
+        normalized = analysis.normalizedExpression || rawExpr;
+        viewport = {
+          xMin: analysis.viewport.xMin ?? analysis.viewport.x_min ?? -10,
+          xMax: analysis.viewport.xMax ?? analysis.viewport.x_max ?? 10,
+          yMin: analysis.viewport.yMin ?? analysis.viewport.y_min ?? -10,
+          yMax: analysis.viewport.yMax ?? analysis.viewport.y_max ?? 10,
+        };
+        keyPoints = {
+          xIntercepts: analysis.xIntercepts,
+          yIntercept: analysis.yIntercept,
+          vertices: analysis.vertices,
+        };
+      } catch {
+        // Offline / fallback plotting when backend math analysis isn't needed or available
+      }
+
+      const graphObj: GraphObject = {
+        id: crypto.randomUUID(),
+        type: "graph",
+        equations: [normalized],
+        viewport,
+        keyPoints,
+        showGrid: true,
+        position: { x: 140, y: 100 },
+        dimensions: { width: 620, height: 460 },
+        createdAt: new Date().toISOString(),
+      };
+      handleUpsertBoardObject(graphObj);
+      if (surfaceView === "code") {
+        setSurfaceView("board");
+      }
+      setIsInsertGraphOpen(false);
+    } finally {
+      setIsPlottingGraph(false);
+    }
+  }, [
+    boardId,
+    graphEquationDraft,
+    handleUpsertBoardObject,
+    isPlottingGraph,
+    setSurfaceView,
+    surfaceView,
+  ]);
+
   const handleLeaveSession = useCallback(() => {
     void flushPendingPersist();
     liveKitDisconnectRef.current?.();
@@ -761,6 +824,10 @@ export function LessonBoardPage() {
                 onSelectDrawerTab={setActiveDrawerTab}
                 onAttachMediaFile={handleAttachMediaFile}
                 onInsertCodeBlock={handleInsertCodeBlock}
+                onInsertGraph={() => {
+                  setGraphEquationDraft("y = x");
+                  setIsInsertGraphOpen(true);
+                }}
                 onChangeSurfaceView={setSurfaceView}
                 onSurfaceStyleChange={handleSurfaceStyleChange}
                 onToggleFullscreen={handleToggleFullscreen}
@@ -808,6 +875,59 @@ export function LessonBoardPage() {
               removeQuestionMutation.mutate(boardQuestionId)
             }
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* Insert / Plot Interactive Graph Modal */}
+      <Dialog open={isInsertGraphOpen} onOpenChange={setIsInsertGraphOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Insert Interactive Graph</DialogTitle>
+            <DialogDescription>
+              Enter an equation in terms of x to plot on the board&apos;s interactive graph.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleInsertGraphSubmit();
+            }}
+            className="space-y-3"
+          >
+            <Input
+              value={graphEquationDraft}
+              onChange={(e) => setGraphEquationDraft(e.target.value)}
+              placeholder="e.g. y = 2x - 4 or x^2 - 4"
+              className="font-mono"
+              autoFocus
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {["y = 2x - 4", "y = x^2 - 4", "y = sin(x)"].map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setGraphEquationDraft(preset)}
+                  className="font-mono text-[11px]"
+                >
+                  {preset}
+                </Button>
+              ))}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsInsertGraphOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPlottingGraph}>
+                {isPlottingGraph ? "Plotting…" : "Plot on Board"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
