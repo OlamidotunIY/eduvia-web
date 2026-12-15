@@ -554,9 +554,9 @@ export function renderStroke(
           ? 0.72
           : isPencil
             ? 0.28
-            : 0.2,
-      smoothing: isFountain ? 0.65 : isPencil ? 0.3 : 0.55,
-      streamline: isFountain ? 0.58 : isPencil ? 0.35 : 0.48,
+            : 0.16,
+      smoothing: isFountain ? 0.65 : isPencil ? 0.32 : 0.62,
+      streamline: isFountain ? 0.56 : isPencil ? 0.34 : 0.42,
       start: isFountain ? { taper: 14, cap: true } : { cap: true },
       end: isFountain ? { taper: 20, cap: true } : { cap: true },
       simulatePressure: !hasRealPressure,

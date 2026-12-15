@@ -58,54 +58,75 @@ export function optimizeCompletedStroke(
 
   const raw = stroke.points as SmartPoint[];
 
-  // 1. Remove only near-duplicate micro-points (< 0.7px apart)
+  // 1. Remove only near-duplicate micro-points (< 0.65px apart)
   const deduped: SmartPoint[] = [raw[0]];
   for (let i = 1; i < raw.length - 1; i++) {
     const prev = deduped[deduped.length - 1];
-    if (Math.hypot(raw[i].x - prev.x, raw[i].y - prev.y) >= 0.7) {
+    if (Math.hypot(raw[i].x - prev.x, raw[i].y - prev.y) >= 0.65) {
       deduped.push(raw[i]);
     }
   }
   deduped.push(raw[raw.length - 1]);
 
+  // 2. Trim tiny unintended stylus-lift micro-hook at stroke end (<= 3.5px sharp reversal)
+  if (deduped.length >= 6) {
+    const a = deduped[deduped.length - 3];
+    const b = deduped[deduped.length - 2];
+    const c = deduped[deduped.length - 1];
+    const tailLen = Math.hypot(c.x - b.x, c.y - b.y);
+    const prevLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (tailLen <= 3.5 && prevLen > 1e-3 && tailLen > 1e-3) {
+      const cosTail =
+        ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) /
+        (prevLen * tailLen);
+      if (cosTail < -0.35) {
+        deduped.pop();
+      }
+    }
+  }
+
   if (deduped.length < 4) {
     return { ...stroke, points: deduped };
   }
 
-  // 2. Ultra-gentle corner-preserving micro-polish (only nudges points by <= 20% toward local midpoint)
-  const polished: SmartPoint[] = [deduped[0]];
-  for (let i = 1; i < deduped.length - 1; i++) {
-    const prev = deduped[i - 1];
-    const curr = deduped[i];
-    const next = deduped[i + 1];
+  // 3. Two-pass corner-preserving Laplacian micro-polish (keeps sharp corners untouched)
+  let current = deduped;
+  for (let pass = 0; pass < 2; pass++) {
+    const nextPass: SmartPoint[] = [current[0]];
+    for (let i = 1; i < current.length - 1; i++) {
+      const prev = current[i - 1];
+      const curr = current[i];
+      const next = current[i + 1];
 
-    const v1x = curr.x - prev.x;
-    const v1y = curr.y - prev.y;
-    const v2x = next.x - curr.x;
-    const v2y = next.y - curr.y;
-    const l1 = Math.hypot(v1x, v1y);
-    const l2 = Math.hypot(v2x, v2y);
-    const cosA = l1 > 1e-3 && l2 > 1e-3 ? (v1x * v2x + v1y * v2y) / (l1 * l2) : 1;
+      const v1x = curr.x - prev.x;
+      const v1y = curr.y - prev.y;
+      const v2x = next.x - curr.x;
+      const v2y = next.y - curr.y;
+      const l1 = Math.hypot(v1x, v1y);
+      const l2 = Math.hypot(v2x, v2y);
+      const cosA =
+        l1 > 1e-3 && l2 > 1e-3 ? (v1x * v2x + v1y * v2y) / (l1 * l2) : 1;
 
-    // Preserve corners and tight turns ('a', 'n', 'w', 'm', '4') completely untouched
-    if (cosA < 0.65) {
-      polished.push(curr);
-      continue;
+      if (cosA < 0.72) {
+        nextPass.push(curr);
+        continue;
+      }
+
+      const midX = (prev.x + next.x) * 0.5;
+      const midY = (prev.y + next.y) * 0.5;
+      const weight = 0.24;
+      nextPass.push({
+        ...curr,
+        x: curr.x + (midX - curr.x) * weight,
+        y: curr.y + (midY - curr.y) * weight,
+      });
     }
-
-    const midX = (prev.x + next.x) * 0.5;
-    const midY = (prev.y + next.y) * 0.5;
-    const weight = 0.22;
-    polished.push({
-      ...curr,
-      x: curr.x + (midX - curr.x) * weight,
-      y: curr.y + (midY - curr.y) * weight,
-    });
+    nextPass.push(current[current.length - 1]);
+    current = nextPass;
   }
-  polished.push(deduped[deduped.length - 1]);
 
   return {
     ...stroke,
-    points: polished,
+    points: current,
   };
 }

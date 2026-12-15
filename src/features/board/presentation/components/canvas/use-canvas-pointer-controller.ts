@@ -268,10 +268,10 @@ export function useCanvasPointerController({
       // Light, faithfulness-preserving 1€ Filter (removes tremor without flattening tight letters)
       const filter =
         penVariant === "fountain"
-          ? new OneEuroFilter2D(4.8, 0.075, 1.0)
+          ? new OneEuroFilter2D(5.2, 0.085, 1.0)
           : penVariant === "pencil"
-            ? new OneEuroFilter2D(6.2, 0.09, 1.0)
-            : new OneEuroFilter2D(5.5, 0.08, 1.0);
+            ? new OneEuroFilter2D(6.5, 0.1, 1.0)
+            : new OneEuroFilter2D(6.0, 0.095, 1.0);
       liveFilterRef.current = filter;
       const filtered = filter.filter(
         pressure !== undefined
