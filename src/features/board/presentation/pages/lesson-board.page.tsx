@@ -39,7 +39,7 @@ import { toast } from "@/shared/ui/toast";
 import {
   composeQuestionBoardStrokes,
   composeSolutionBoardPayload,
-  computeNextBoardAnchorY,
+  findOpenPlacementInViewport,
   type BoardQuestionInput,
 } from "../../application/engine/handwriting-stroke-writer";
 import {
@@ -603,9 +603,29 @@ export function LessonBoardPage() {
   const handleWriteQuestionToBoard = useCallback(
     (question: BoardQuestionInput, questionNumber?: number) => {
       if (!boardId) return;
-      const anchorY = computeNextBoardAnchorY(visibleStrokes);
+      const currentViewport = boardSessionStore.getState().viewport;
+      const canvasEl = document.querySelector("canvas");
+      const canvasSize = {
+        width: canvasEl?.clientWidth || window.innerWidth,
+        height: canvasEl?.clientHeight || window.innerHeight - 64,
+      };
+      const estimatedHeight = question.boardPayload?.diagram ? 380 : 200;
+      const placement = findOpenPlacementInViewport(
+        visibleStrokes,
+        visibleObjects,
+        currentViewport,
+        canvasSize,
+        estimatedHeight,
+      );
+      if (placement.suggestedPanY !== undefined) {
+        boardSessionStore
+          .getState()
+          .setViewport({ panY: placement.suggestedPanY }, { force: true });
+      }
       const { strokes } = composeQuestionBoardStrokes(question, {
-        anchorY,
+        originX: placement.originX,
+        anchorY: placement.originY,
+        maxWidth: placement.maxWidth,
         surfaceStyle,
         questionNumber,
       });
@@ -619,15 +639,41 @@ export function LessonBoardPage() {
         type: "success",
       });
     },
-    [boardId, handleStrokesReplaced, surfaceStyle, visibleStrokes],
+    [
+      boardId,
+      handleStrokesReplaced,
+      surfaceStyle,
+      visibleObjects,
+      visibleStrokes,
+    ],
   );
 
   const handleWriteSolutionToBoard = useCallback(
     (question: BoardQuestionInput) => {
       if (!boardId) return;
-      const anchorY = computeNextBoardAnchorY(visibleStrokes);
+      const currentViewport = boardSessionStore.getState().viewport;
+      const canvasEl = document.querySelector("canvas");
+      const canvasSize = {
+        width: canvasEl?.clientWidth || window.innerWidth,
+        height: canvasEl?.clientHeight || window.innerHeight - 64,
+      };
+      const estimatedHeight = 320;
+      const placement = findOpenPlacementInViewport(
+        visibleStrokes,
+        visibleObjects,
+        currentViewport,
+        canvasSize,
+        estimatedHeight,
+      );
+      if (placement.suggestedPanY !== undefined) {
+        boardSessionStore
+          .getState()
+          .setViewport({ panY: placement.suggestedPanY }, { force: true });
+      }
       const { strokes, graphObject } = composeSolutionBoardPayload(question, {
-        anchorY,
+        originX: placement.originX,
+        anchorY: placement.originY,
+        maxWidth: placement.maxWidth,
         surfaceStyle,
       });
       if (strokes.length === 0 && !graphObject) {
@@ -656,6 +702,7 @@ export function LessonBoardPage() {
       handleStrokesReplaced,
       handleUpsertBoardObject,
       surfaceStyle,
+      visibleObjects,
       visibleStrokes,
     ],
   );
@@ -980,17 +1027,17 @@ export function LessonBoardPage() {
         ) : null}
       </main>
 
-      {/* Attach Question Modal (Replaces Questions Drawer) */}
+      {/* Question Bank & Board Writing Modal */}
       <Dialog
         open={isAttachQuestionOpen}
         onOpenChange={setIsAttachQuestionOpen}
       >
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Attach Question to Board</DialogTitle>
+            <DialogTitle>Question Bank</DialogTitle>
             <DialogDescription>
-              Pick questions from your Question Bank to attach for classwork or
-              assignments.
+              Pick any question to write directly onto the active viewport with
+              its diagram or step-by-step solution.
             </DialogDescription>
           </DialogHeader>
           <TeacherClassworkView

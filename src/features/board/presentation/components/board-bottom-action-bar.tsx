@@ -9,6 +9,7 @@ import {
   ImagePlus,
   LineChart,
   Loader2,
+  Lock,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   Settings,
   TerminalSquare,
+  Unlock,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BoardSurfaceStyle } from "@/shared/domain";
@@ -102,6 +104,8 @@ export function BoardBottomActionBar({
   const viewport = boardSessionStore((s) => s.viewport);
   const setViewport = boardSessionStore((s) => s.setViewport);
   const resetViewport = boardSessionStore((s) => s.resetViewport);
+  const isViewportLocked = boardSessionStore((s) => s.isViewportLocked);
+  const toggleViewportLocked = boardSessionStore((s) => s.toggleViewportLocked);
 
   useEffect(() => {
     if (!openPopover) return;
@@ -289,45 +293,74 @@ export function BoardBottomActionBar({
                 100% · Vertical Notebook Scroll
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-1 rounded-lg border border-border/70 bg-background p-1">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-1 rounded-lg border border-border/70 bg-background p-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={isViewportLocked}
+                    onClick={() => setViewport({ zoom: viewport.zoom / 1.2 })}
+                    aria-label="Zoom out"
+                    className="size-7"
+                  >
+                    <Minus className="size-3.5" />
+                  </Button>
+                  <button
+                    type="button"
+                    disabled={isViewportLocked}
+                    onClick={resetViewport}
+                    className="min-w-12 rounded px-1.5 py-0.5 text-center font-mono text-xs font-medium hover:bg-muted cursor-pointer disabled:opacity-50"
+                    title="Reset zoom to 100%"
+                  >
+                    {zoomPercent}%
+                  </button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={isViewportLocked}
+                    onClick={() => setViewport({ zoom: viewport.zoom * 1.2 })}
+                    aria-label="Zoom in"
+                    className="size-7"
+                  >
+                    <Plus className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={isViewportLocked}
+                    onClick={resetViewport}
+                    aria-label="Reset viewport"
+                    title="Reset pan & zoom"
+                    className="size-7"
+                  >
+                    <RotateCcw className="size-3" />
+                  </Button>
+                </div>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setViewport({ zoom: viewport.zoom / 1.2 })}
-                  aria-label="Zoom out"
-                  className="size-7"
+                  variant={isViewportLocked ? "secondary" : "outline"}
+                  size="xs"
+                  onClick={toggleViewportLocked}
+                  className={cn(
+                    "h-8 w-full justify-center gap-1.5 rounded-lg text-xs",
+                    isViewportLocked &&
+                      "border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300",
+                  )}
                 >
-                  <Minus className="size-3.5" />
-                </Button>
-                <button
-                  type="button"
-                  onClick={resetViewport}
-                  className="min-w-12 rounded px-1.5 py-0.5 text-center font-mono text-xs font-medium hover:bg-muted cursor-pointer"
-                  title="Reset zoom to 100%"
-                >
-                  {zoomPercent}%
-                </button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setViewport({ zoom: viewport.zoom * 1.2 })}
-                  aria-label="Zoom in"
-                  className="size-7"
-                >
-                  <Plus className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={resetViewport}
-                  aria-label="Reset viewport"
-                  title="Reset pan & zoom"
-                  className="size-7"
-                >
-                  <RotateCcw className="size-3" />
+                  {isViewportLocked ? (
+                    <>
+                      <Lock className="size-3.5" />
+                      <span>Viewport Locked (Unlock)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="size-3.5" />
+                      <span>Lock Current Viewport</span>
+                    </>
+                  )}
                 </Button>
               </div>
             )}
@@ -506,6 +539,33 @@ export function BoardBottomActionBar({
         >
           <MessageSquare className="size-4" />
         </Button>
+
+        {/* Lock / Unlock Viewport for infinite boards (Whiteboard / Blackboard / Grid) */}
+        {surfaceStyle !== "notebook" ? (
+          <Button
+            type="button"
+            variant={isViewportLocked ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={toggleViewportLocked}
+            title={
+              isViewportLocked
+                ? "Viewport locked (saved across reloads) — click to unlock panning & zooming"
+                : "Lock current viewport position & zoom"
+            }
+            aria-label={isViewportLocked ? "Unlock viewport" : "Lock viewport"}
+            className={cn(
+              "size-8.5 rounded-xl",
+              isViewportLocked &&
+                "bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400",
+            )}
+          >
+            {isViewportLocked ? (
+              <Lock className="size-4" />
+            ) : (
+              <Unlock className="size-4" />
+            )}
+          </Button>
+        ) : null}
 
         {/* Board Settings Gear (Surface + Zoom + Fullscreen + Live Status) */}
         <Button

@@ -500,6 +500,28 @@ export function renderStroke(
     ctx.closePath();
     applyOptionalFill(ctx, stroke.fill);
     ctx.stroke();
+  } else if (stroke.penStyle === "handwriting") {
+    // Crisp, legible vector handwriting strokes without perfect-freehand blob inflation
+    const pts = stroke.points;
+    ctx.beginPath();
+    if (pts.length === 1) {
+      ctx.arc(pts[0].x, pts[0].y, Math.max(1, stroke.strokeWidth * 0.55), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pts.length === 2) {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = (pts[i].x + pts[i + 1].x) / 2;
+        const midY = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+    }
   } else {
     // Pressure-sensitive smooth ink via perfect-freehand tuned per pen style
     const inputPoints = stroke.points.map((pt) => {

@@ -205,7 +205,8 @@ export type BoardPenStyle =
   | "pencil"
   | "fountain"
   | "marker"
-  | "dashed";
+  | "dashed"
+  | "handwriting";
 
 export interface BoardCanvasStroke {
   id: string;

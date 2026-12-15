@@ -71,6 +71,58 @@ const DEFAULT_RECENT_COLORS: string[] = [
 
 const RECENT_COLORS_STORAGE_KEY = "eduvia.board.recentColors.v1";
 const TOOL_PREFS_STORAGE_KEY = "eduvia.board.toolPrefs.v1";
+const VIEWPORT_STORAGE_PREFIX = "eduvia.board.viewport.v1:";
+
+interface PersistedBoardViewport {
+  viewport: ViewportState;
+  isViewportLocked: boolean;
+}
+
+function loadBoardViewport(boardId: string): PersistedBoardViewport | null {
+  if (typeof window === "undefined" || !boardId) return null;
+  try {
+    const raw = window.localStorage.getItem(
+      `${VIEWPORT_STORAGE_PREFIX}${boardId}`,
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedBoardViewport>;
+    const vp = parsed.viewport;
+    if (
+      !vp ||
+      typeof vp.panX !== "number" ||
+      typeof vp.panY !== "number" ||
+      typeof vp.zoom !== "number"
+    ) {
+      return null;
+    }
+    return {
+      viewport: {
+        panX: Number.isFinite(vp.panX) ? vp.panX : 0,
+        panY: Number.isFinite(vp.panY) ? vp.panY : 0,
+        zoom: clampZoom(vp.zoom),
+      },
+      isViewportLocked: Boolean(parsed.isViewportLocked),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistBoardViewport(
+  boardId: string | null,
+  viewport: ViewportState,
+  isViewportLocked: boolean,
+): void {
+  if (typeof window === "undefined" || !boardId) return;
+  try {
+    window.localStorage.setItem(
+      `${VIEWPORT_STORAGE_PREFIX}${boardId}`,
+      JSON.stringify({ viewport, isViewportLocked }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface PersistedToolPrefs {
   activeTool: BoardToolId;
@@ -200,6 +252,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   recentColors: string[];
   surfaceStyle: BoardSurfaceStyle;
   viewport: ViewportState;
+  isViewportLocked: boolean;
   saveStatus: BoardSaveStatus;
   lastSavedAt: string | null;
   activeDrawerTab: BoardDrawerTab;
@@ -218,7 +271,12 @@ interface BoardSessionState extends PersistedToolPrefs {
   setShapeFill: (fill: boolean) => void;
   setShapeShowLabels: (show: boolean) => void;
   setSurfaceStyle: (style: BoardSurfaceStyle) => void;
-  setViewport: (viewport: Partial<ViewportState>) => void;
+  setViewport: (
+    viewport: Partial<ViewportState>,
+    options?: { force?: boolean },
+  ) => void;
+  setViewportLocked: (locked: boolean) => void;
+  toggleViewportLocked: () => void;
   resetViewport: () => void;
   setSaveStatus: (status: BoardSaveStatus) => void;
   setActiveDrawerTab: (tab: BoardDrawerTab) => void;
@@ -251,6 +309,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   recentColors: loadRecentColors(),
   surfaceStyle: "whiteboard",
   viewport: DEFAULT_VIEWPORT,
+  isViewportLocked: false,
   saveStatus: "idle",
   lastSavedAt: null,
   activeDrawerTab: null,
@@ -258,13 +317,29 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   recentOpIds: [],
 
   initSession: (boardId, surfaceStyle) =>
-    set({
-      boardId,
-      surfaceStyle:
-        !surfaceStyle || surfaceStyle === "blank" ? "whiteboard" : surfaceStyle,
-      viewport: DEFAULT_VIEWPORT,
-      saveStatus: "idle",
-      recentOpIds: [],
+    set(() => {
+      const resolvedSurface =
+        !surfaceStyle || surfaceStyle === "blank" ? "whiteboard" : surfaceStyle;
+      const saved = loadBoardViewport(boardId);
+      const restoredViewport =
+        resolvedSurface === "notebook"
+          ? {
+              panX: 0,
+              panY: Math.min(0, saved?.viewport.panY ?? 0),
+              zoom: 1,
+            }
+          : (saved?.viewport ?? DEFAULT_VIEWPORT);
+      return {
+        boardId,
+        surfaceStyle: resolvedSurface,
+        viewport: restoredViewport,
+        isViewportLocked:
+          resolvedSurface === "notebook"
+            ? false
+            : (saved?.isViewportLocked ?? false),
+        saveStatus: "idle",
+        recentOpIds: [],
+      };
     }),
 
   setActiveTool: (activeTool) =>
@@ -362,27 +437,46 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
       };
     }),
 
-  setViewport: (partial) =>
+  setViewport: (partial, options) =>
     set((state) => {
-      if (state.surfaceStyle === "notebook") {
-        return {
-          viewport: {
-            panX: 0,
-            panY: Math.min(0, partial.panY ?? state.viewport.panY),
-            zoom: 1,
-          },
-        };
+      if (state.isViewportLocked && !options?.force) {
+        return state;
       }
-      return {
-        viewport: {
-          panX: partial.panX ?? state.viewport.panX,
-          panY: partial.panY ?? state.viewport.panY,
-          zoom: clampZoom(partial.zoom ?? state.viewport.zoom),
-        },
-      };
+      const nextViewport: ViewportState =
+        state.surfaceStyle === "notebook"
+          ? {
+              panX: 0,
+              panY: Math.min(0, partial.panY ?? state.viewport.panY),
+              zoom: 1,
+            }
+          : {
+              panX: partial.panX ?? state.viewport.panX,
+              panY: partial.panY ?? state.viewport.panY,
+              zoom: clampZoom(partial.zoom ?? state.viewport.zoom),
+            };
+      persistBoardViewport(state.boardId, nextViewport, state.isViewportLocked);
+      return { viewport: nextViewport };
     }),
 
-  resetViewport: () => set({ viewport: DEFAULT_VIEWPORT }),
+  setViewportLocked: (isViewportLocked) =>
+    set((state) => {
+      persistBoardViewport(state.boardId, state.viewport, isViewportLocked);
+      return { isViewportLocked };
+    }),
+
+  toggleViewportLocked: () =>
+    set((state) => {
+      const nextLocked = !state.isViewportLocked;
+      persistBoardViewport(state.boardId, state.viewport, nextLocked);
+      return { isViewportLocked: nextLocked };
+    }),
+
+  resetViewport: () =>
+    set((state) => {
+      if (state.isViewportLocked) return state;
+      persistBoardViewport(state.boardId, DEFAULT_VIEWPORT, false);
+      return { viewport: DEFAULT_VIEWPORT };
+    }),
 
   setSaveStatus: (saveStatus) =>
     set((state) => ({

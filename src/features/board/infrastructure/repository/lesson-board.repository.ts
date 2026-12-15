@@ -176,6 +176,13 @@ export class LessonBoardRepository {
             : undefined,
         text: asOptionalString(item.text) ?? undefined,
         fill: typeof item.fill === "boolean" ? item.fill : undefined,
+        symbol: asOptionalString(item.symbol) ?? undefined,
+        diagramMeta:
+          item.diagramMeta &&
+          typeof item.diagramMeta === "object" &&
+          !Array.isArray(item.diagramMeta)
+            ? (item.diagramMeta as BoardCanvasStroke["diagramMeta"])
+            : undefined,
       }));
 
     const surfaceStyle: BoardSurfaceStyle | undefined =
@@ -243,6 +250,12 @@ export class LessonBoardRepository {
         subject: asString(qr.subject),
         difficultyLevel: asNumber(qr.difficultyLevel, 1),
         maxMarks: asNumber(qr.maxMarks, asNumber(q.maxMarks, 10)),
+        boardPayload:
+          qr.boardPayload &&
+          typeof qr.boardPayload === "object" &&
+          !Array.isArray(qr.boardPayload)
+            ? (qr.boardPayload as BoardQuestionDetail["boardPayload"])
+            : null,
         options: opts
           .filter(
             (opt): opt is Record<string, unknown> =>

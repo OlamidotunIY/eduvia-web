@@ -7,7 +7,9 @@ import type {
   QuestionBoardDiagramSpec,
   QuestionBoardPayload,
   QuestionOption,
+  WhiteboardObject,
 } from "@/shared/domain";
+import type { ViewportState } from "./viewport-transform";
 
 /**
  * Pluggable handwriting style contract.
@@ -35,12 +37,12 @@ export interface HandwritingStyle {
 export const DEFAULT_HANDWRITING_STYLE: HandwritingStyle = {
   id: "eduvia-teacher-print-v1",
   name: "Teacher Print (Default)",
-  slant: 0.09,
-  strokeWidth: 2.1,
-  jitter: 0.38,
-  charAdvance: 0.62,
-  lineHeight: 1.55,
-  spaceWidth: 0.42,
+  slant: 0.05,
+  strokeWidth: 1.85,
+  jitter: 0.08,
+  charAdvance: 0.72,
+  lineHeight: 1.72,
+  spaceWidth: 0.56,
 };
 
 type Polyline = Array<[number, number]>;
@@ -261,16 +263,21 @@ const VECTOR_GLYPHS: Record<string, GlyphStrokes> = {
     [[0.26, 0.78], [0.72, 0.78]],
   ],
   "2": [
-    [[0.18, 0.22], [0.34, 0.08], [0.62, 0.08], [0.76, 0.22], [0.72, 0.38], [0.16, 0.78], [0.80, 0.78]],
+    [[0.18, 0.24], [0.28, 0.12], [0.48, 0.08], [0.68, 0.14], [0.76, 0.28], [0.68, 0.42], [0.42, 0.60], [0.16, 0.78]],
+    [[0.16, 0.78], [0.80, 0.78]],
   ],
   "3": [
-    [[0.20, 0.16], [0.46, 0.08], [0.72, 0.18], [0.72, 0.34], [0.44, 0.42], [0.74, 0.52], [0.74, 0.68], [0.48, 0.78], [0.18, 0.70]],
+    [[0.20, 0.18], [0.42, 0.08], [0.66, 0.14], [0.72, 0.28], [0.56, 0.40], [0.38, 0.42]],
+    [[0.44, 0.42], [0.68, 0.48], [0.76, 0.62], [0.64, 0.76], [0.42, 0.78], [0.18, 0.70]],
   ],
   "4": [
-    [[0.62, 0.78], [0.62, 0.08], [0.14, 0.56], [0.82, 0.56]],
+    [[0.62, 0.08], [0.16, 0.54], [0.82, 0.54]],
+    [[0.62, 0.08], [0.62, 0.78]],
   ],
   "5": [
-    [[0.74, 0.08], [0.24, 0.08], [0.20, 0.40], [0.54, 0.36], [0.76, 0.48], [0.74, 0.68], [0.52, 0.78], [0.20, 0.72]],
+    [[0.74, 0.08], [0.24, 0.08]],
+    [[0.24, 0.08], [0.20, 0.40]],
+    [[0.20, 0.40], [0.44, 0.34], [0.68, 0.42], [0.76, 0.58], [0.64, 0.74], [0.42, 0.78], [0.18, 0.72]],
   ],
   "6": [
     [[0.68, 0.12], [0.42, 0.08], [0.20, 0.26], [0.16, 0.56], [0.30, 0.76], [0.60, 0.76], [0.76, 0.60], [0.66, 0.42], [0.36, 0.40], [0.18, 0.54]],
@@ -511,18 +518,133 @@ export function writeTextToBoardStrokes(
             strokeWidth: style.strokeWidth,
             isHighlighter: false,
             kind: "freehand",
-            penStyle: "ballpoint",
+            penStyle: "handwriting",
           });
         }
       }
 
-      const narrow = ch === "i" || ch === "l" || ch === "." || ch === "," || ch === ":" || ch === "'" || ch === "’" || ch === "!";
-      cursorX += narrow ? advance * 0.58 : advance;
+      const narrow =
+        ch === "i" ||
+        ch === "l" ||
+        ch === "1" ||
+        ch === "." ||
+        ch === "," ||
+        ch === ":" ||
+        ch === ";" ||
+        ch === "'" ||
+        ch === "’" ||
+        ch === "!";
+      const wide = ch === "m" || ch === "w" || ch === "M" || ch === "W";
+      cursorX += narrow ? advance * 0.6 : wide ? advance * 1.18 : advance;
     }
     cursorY += lineStep;
   }
 
   return { strokes, endY: cursorY };
+}
+
+export interface ViewportPlacementResult {
+  originX: number;
+  originY: number;
+  maxWidth: number;
+  suggestedPanY?: number;
+}
+
+/**
+ * Finds an unwritten open region inside the active visible viewport.
+ * Never overlaps existing strokes or whiteboard objects.
+ * If the active viewport does not have enough room left, returns a `suggestedPanY`
+ * so the board can smoothly auto-scroll to fresh unwritten space below.
+ */
+export function findOpenPlacementInViewport(
+  existingStrokes: BoardCanvasStroke[],
+  existingObjects: WhiteboardObject[],
+  viewport: ViewportState,
+  canvasSize: { width: number; height: number },
+  estimatedHeight = 260,
+): ViewportPlacementResult {
+  const zoom = Math.max(0.25, viewport.zoom || 1);
+  const viewW = Math.max(480, canvasSize.width || 1100);
+  const viewH = Math.max(360, canvasSize.height || 680);
+
+  const worldLeft = -viewport.panX / zoom;
+  const worldTop = -viewport.panY / zoom;
+  const worldWidth = viewW / zoom;
+  const worldHeight = viewH / zoom;
+  const worldBottom = worldTop + worldHeight;
+
+  // Leave generous margin for left floating toolbar & right breathing room
+  const padLeft = Math.max(92, 92 / zoom);
+  const padRight = Math.max(48, 48 / zoom);
+  const padTop = Math.max(48, 48 / zoom);
+  const padBottom = Math.max(56, 56 / zoom);
+
+  const originX = Math.round(worldLeft + padLeft);
+  const maxWidth = Math.max(
+    360,
+    Math.min(780, Math.round(worldWidth - padLeft - padRight)),
+  );
+  const colRight = originX + maxWidth;
+
+  // Find lowest occupied Y in this writing column inside (or overlapping) the active viewport
+  let maxYInViewport = -Infinity;
+  let globalMaxYInColumn = -Infinity;
+
+  const inspectBox = (minX: number, minY: number, maxX: number, maxY: number) => {
+    if (maxX < originX - 24 || minX > colRight + 24) return;
+    if (maxY > globalMaxYInColumn) globalMaxYInColumn = maxY;
+    if (maxY >= worldTop && minY <= worldBottom) {
+      if (maxY > maxYInViewport) maxYInViewport = maxY;
+    }
+  };
+
+  for (const stroke of existingStrokes) {
+    if (!stroke.points.length) continue;
+    let sMinX = Infinity;
+    let sMinY = Infinity;
+    let sMaxX = -Infinity;
+    let sMaxY = -Infinity;
+    for (const pt of stroke.points) {
+      if (pt.x < sMinX) sMinX = pt.x;
+      if (pt.y < sMinY) sMinY = pt.y;
+      if (pt.x > sMaxX) sMaxX = pt.x;
+      if (pt.y > sMaxY) sMaxY = pt.y;
+    }
+    inspectBox(sMinX, sMinY, sMaxX, sMaxY);
+  }
+
+  for (const obj of existingObjects) {
+    const ox = obj.position?.x ?? 0;
+    const oy = obj.position?.y ?? 0;
+    const ow = obj.dimensions?.width ?? 240;
+    const oh = obj.dimensions?.height ?? 160;
+    inspectBox(ox, oy, ox + ow, oy + oh);
+  }
+
+  const gapY = 48;
+  const candidateY =
+    Number.isFinite(maxYInViewport) && maxYInViewport > worldTop
+      ? Math.round(maxYInViewport + gapY)
+      : Math.round(worldTop + padTop);
+
+  // If candidate fits comfortably inside the active viewport, stay right here!
+  if (candidateY + Math.min(estimatedHeight, worldHeight * 0.55) <= worldBottom - padBottom) {
+    return { originX, originY: candidateY, maxWidth };
+  }
+
+  // Otherwise, place cleanly below all ink in this column and auto-scroll viewport there
+  const nextY = Number.isFinite(globalMaxYInColumn)
+    ? Math.round(Math.max(candidateY, globalMaxYInColumn + gapY))
+    : Math.round(worldBottom + padTop);
+  const targetWorldTop = nextY - padTop;
+  const suggestedPanY = -targetWorldTop * zoom;
+
+  return {
+    originX,
+    originY: nextY,
+    maxWidth,
+    suggestedPanY,
+  };
 }
 
 /**
@@ -636,12 +758,14 @@ export function composeQuestionBoardStrokes(
   options: {
     anchorY: number;
     originX?: number;
+    maxWidth?: number;
     surfaceStyle: BoardSurfaceStyle;
     style?: HandwritingStyle;
     questionNumber?: number;
   },
 ): { strokes: BoardCanvasStroke[]; nextAnchorY: number } {
-  const originX = options.originX ?? 72;
+  const originX = options.originX ?? 92;
+  const maxWidth = options.maxWidth ?? 720;
   const inks = getBoardInkColors(options.surfaceStyle);
   const strokes: BoardCanvasStroke[] = [];
 
@@ -653,8 +777,8 @@ export function composeQuestionBoardStrokes(
   const headerRes = writeTextToBoardStrokes(headerLines, {
     originX,
     originY: options.anchorY,
-    fontSize: 20,
-    maxWidth: 760,
+    fontSize: 22,
+    maxWidth,
     color: inks.diagramColor,
     style: options.style,
   });
@@ -669,20 +793,20 @@ export function composeQuestionBoardStrokes(
 
   const stemRes = writeTextToBoardStrokes(stemLines, {
     originX,
-    originY: headerRes.endY + 4,
-    fontSize: 19,
-    maxWidth: 760,
+    originY: headerRes.endY + 6,
+    fontSize: 22,
+    maxWidth,
     color: inks.questionColor,
     style: options.style,
   });
   strokes.push(...stemRes.strokes);
 
-  let bottomY = stemRes.endY + 12;
+  let bottomY = stemRes.endY + 14;
 
   if (question.boardPayload?.diagram) {
     const triRes = buildRightTriangleBoardStroke(
       question.boardPayload.diagram,
-      { x: originX + 56, y: bottomY + 18 },
+      { x: originX + 48, y: bottomY + 16 },
       { color: inks.diagramColor, height: 185 },
     );
     strokes.push(triRes.stroke);
@@ -701,6 +825,7 @@ export function composeSolutionBoardPayload(
   options: {
     anchorY: number;
     originX?: number;
+    maxWidth?: number;
     surfaceStyle: BoardSurfaceStyle;
     style?: HandwritingStyle;
   },
@@ -709,7 +834,8 @@ export function composeSolutionBoardPayload(
   graphObject?: GraphObject;
   nextAnchorY: number;
 } {
-  const originX = options.originX ?? 72;
+  const originX = options.originX ?? 92;
+  const maxWidth = options.maxWidth ?? 720;
   const inks = getBoardInkColors(options.surfaceStyle);
   const strokes: BoardCanvasStroke[] = [];
 
@@ -731,8 +857,8 @@ export function composeSolutionBoardPayload(
   const headerRes = writeTextToBoardStrokes(["Solution:"], {
     originX,
     originY: options.anchorY,
-    fontSize: 20,
-    maxWidth: 760,
+    fontSize: 22,
+    maxWidth,
     color: inks.solutionColor,
     style: options.style,
   });
@@ -740,15 +866,15 @@ export function composeSolutionBoardPayload(
 
   const stepsRes = writeTextToBoardStrokes(steps, {
     originX: originX + 12,
-    originY: headerRes.endY + 4,
-    fontSize: 18,
-    maxWidth: 750,
+    originY: headerRes.endY + 6,
+    fontSize: 21,
+    maxWidth: Math.max(340, maxWidth - 12),
     color: inks.solutionColor,
     style: options.style,
   });
   strokes.push(...stepsRes.strokes);
 
-  let bottomY = stepsRes.endY + 8;
+  let bottomY = stepsRes.endY + 10;
 
   if (question.boardPayload?.finalAnswer) {
     const ansRes = writeTextToBoardStrokes(
@@ -756,8 +882,8 @@ export function composeSolutionBoardPayload(
       {
         originX,
         originY: bottomY,
-        fontSize: 19,
-        maxWidth: 760,
+        fontSize: 22,
+        maxWidth,
         color: inks.answerColor,
         style: options.style,
       },
@@ -780,7 +906,7 @@ export function composeSolutionBoardPayload(
         yMax: solGraph.yMax ?? 10,
       },
       showGrid: true,
-      position: { x: originX + 800, y: Math.max(72, options.anchorY) },
+      position: { x: originX + maxWidth + 36, y: Math.max(48, options.anchorY) },
       dimensions: { width: 520, height: 390 },
       createdAt: new Date().toISOString(),
     };
