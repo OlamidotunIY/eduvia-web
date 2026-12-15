@@ -46,10 +46,23 @@ export function useBoardKeyboardShortcuts({
   onStrokesReplaced,
 }: UseBoardKeyboardShortcutsParams) {
   useEffect(() => {
-    const isTypingTarget = (target: EventTarget | null) =>
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLElement && target.isContentEditable);
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target.isContentEditable
+      ) {
+        return true;
+      }
+      if (target.getAttribute("role") === "textbox") return true;
+      return Boolean(
+        target.closest(
+          '.monaco-editor, .xterm, [data-board-interactive="true"]',
+        ),
+      );
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;

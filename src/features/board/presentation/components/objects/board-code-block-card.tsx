@@ -85,14 +85,20 @@ export function BoardCodeBlockCard({
 
   return (
     <div
-      className="flex flex-col"
+      data-board-interactive="true"
+      className="flex flex-col select-text"
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
+        e.stopPropagation();
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
           void handleRun();
         }
       }}
+      onKeyUp={(e) => e.stopPropagation()}
+      onCopy={(e) => e.stopPropagation()}
+      onCut={(e) => e.stopPropagation()}
+      onPaste={(e) => e.stopPropagation()}
     >
       {/* Jupyter Notebook Style Code Cell: Thin Bordered Card + Slim Bottom-End Language Selector */}
       <div
