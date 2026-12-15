@@ -13,11 +13,13 @@ import { ChatRoom } from "@/features/messages/presentation/components/chat-room"
 import { useOrganizationMembersQuery } from "@/features/organization/application";
 import { chatWsConnection, useScopedWsConnection } from "@/shared/api";
 import { sessionStore } from "@/shared/store";
+import type { MessageAttachment } from "@/shared/domain";
 
 interface BoardChatDrawerContentProps {
   orgId?: string;
   classroomId?: string;
   classroomName?: string;
+  onCloseDrawer?: () => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function BoardChatDrawerContent({
   orgId: propOrgId,
   classroomId,
   classroomName,
+  onCloseDrawer,
 }: BoardChatDrawerContentProps) {
   const currentUser = sessionStore((s) => s.currentUser);
   const currentUserId = currentUser?.user?.id;
@@ -143,9 +146,16 @@ export function BoardChatDrawerContent({
         conversation={detailQuery.data.conversation}
         typingContent={typingContent}
         onTypingChange={handleTypingChange}
-        onSendMessage={(content) => {
-          if (!content.trim()) return;
-          sendMutation.mutate({ content });
+        onCloseDrawer={onCloseDrawer}
+        onSendMessage={(content: string, attachments?: MessageAttachment[]) => {
+          const trimmed = content.trim();
+          const hasAttachments = Boolean(attachments && attachments.length > 0);
+          if (!trimmed && !hasAttachments) return;
+          sendMutation.mutate({
+            content: trimmed,
+            attachmentUrl: attachments?.[0]?.url ?? null,
+            attachments,
+          });
         }}
         onReact={(messageId, emoji) => {
           reactionMutation.mutate({ messageId, emoji });

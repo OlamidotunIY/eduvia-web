@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
+  ArrowDown,
   Calculator,
   GraduationCap,
   Leaf,
@@ -10,9 +11,16 @@ import {
   ShieldCheck,
   Star,
   UsersRound,
+  X,
 } from "lucide-react";
 import type { Conversation, Message, MessageAttachment } from "@/shared/domain";
 import { ChatStatusMarker } from "@/shared/composites/chat";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { ChatEmptyState } from "./chat-empty-state";
 import { ChatMessage } from "./chat-message";
 import { MessageInput } from "./message-input";
@@ -22,7 +30,7 @@ import { MessageGroup } from "@/shared/ui/message";
 interface ChatRoomProps {
   conversation: Conversation | null;
   typingContent?: ReactNode | null;
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string, attachments?: MessageAttachment[]) => void;
   onTypingChange?: (isTyping: boolean) => void;
   onReact: (messageId: string, emoji: string) => void;
   onRetryMessage?: (message: Message) => void;
@@ -31,6 +39,7 @@ interface ChatRoomProps {
   onBrowseContacts: () => void;
   onToggleChatList?: () => void;
   isChatListOpen?: boolean;
+  onCloseDrawer?: () => void;
 }
 
 /** Groups consecutive messages sent by the same participant into turns unless split by unread/failure markers. */
@@ -66,6 +75,7 @@ export function ChatRoom({
   onBrowseContacts,
   onToggleChatList,
   isChatListOpen,
+  onCloseDrawer,
 }: ChatRoomProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -195,13 +205,48 @@ export function ChatRoom({
           >
             <UsersRound className="size-4" />
           </button>
-          <button
-            type="button"
-            title="More options"
-            className="flex size-8 items-center justify-center rounded-lg border border-border/40 hover:bg-muted/30 hover:text-foreground transition-colors cursor-pointer"
-          >
-            <MoreHorizontal className="size-4" />
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  title="More options"
+                  aria-label="More chat options"
+                  className="flex size-8 items-center justify-center rounded-lg border border-border/40 hover:bg-muted/30 hover:text-foreground transition-colors cursor-pointer"
+                />
+              }
+            >
+              <MoreHorizontal className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                onClick={() =>
+                  messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+                }
+              >
+                <ArrowDown className="size-4" />
+                <span>Jump to latest</span>
+              </DropdownMenuItem>
+              {onCloseDrawer ? (
+                <DropdownMenuItem onClick={onCloseDrawer}>
+                  <X className="size-4" />
+                  <span>Close chat</span>
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {onCloseDrawer ? (
+            <button
+              type="button"
+              onClick={onCloseDrawer}
+              title="Close chat"
+              aria-label="Close chat"
+              className="flex md:hidden size-8 items-center justify-center rounded-lg border border-border/40 hover:bg-muted/30 hover:text-foreground transition-colors cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
         </div>
       </div>
 

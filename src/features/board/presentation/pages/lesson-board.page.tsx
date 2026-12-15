@@ -1023,6 +1023,7 @@ export function LessonBoardPage() {
             orgId={orgId || lessonQuery.data?.orgId}
             classroomId={classroomId}
             classroomName={classroomQuery.data?.name}
+            onCloseDrawer={() => setActiveDrawerTab(null)}
           />
         }
       />

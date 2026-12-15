@@ -49,14 +49,15 @@ export function BoardSideDrawer({
     >
       <SheetContent
         side="right"
+        showCloseButton={!isChat}
         className={
           isChat
-            ? "flex h-full w-full flex-col p-0 data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-md"
+            ? "flex h-full flex-col gap-0 p-0 data-[side=right]:!w-[96vw] data-[side=right]:!max-w-none data-[side=right]:sm:!w-[600px] data-[side=right]:lg:!w-[760px] data-[side=right]:xl:!w-[840px]"
             : "w-full overflow-y-auto px-6 pb-8 data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-3xl"
         }
       >
-        {meta ? (
-          <SheetHeader className={isChat ? "border-b border-border/60 px-5 py-3.5" : "pb-4"}>
+        {!isChat && meta ? (
+          <SheetHeader className="pb-4">
             <SheetTitle>{meta.title}</SheetTitle>
             <SheetDescription>{meta.description}</SheetDescription>
           </SheetHeader>
