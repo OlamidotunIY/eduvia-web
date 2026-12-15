@@ -573,11 +573,11 @@ export function findOpenPlacementInViewport(
   const worldHeight = viewH / zoom;
   const worldBottom = worldTop + worldHeight;
 
-  // Leave generous margin for left floating toolbar & right breathing room
+  // Leave generous margin for left floating toolbar & bottom floating action bar
   const padLeft = Math.max(92, 92 / zoom);
   const padRight = Math.max(48, 48 / zoom);
   const padTop = Math.max(48, 48 / zoom);
-  const padBottom = Math.max(56, 56 / zoom);
+  const padBottom = Math.max(96, 96 / zoom);
 
   const originX = Math.round(worldLeft + padLeft);
   const maxWidth = Math.max(

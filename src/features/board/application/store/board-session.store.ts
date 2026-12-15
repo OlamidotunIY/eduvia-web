@@ -475,9 +475,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
 
   setViewport: (partial, options) =>
     set((state) => {
-      if (state.isViewportLocked && !options?.force) {
-        return state;
-      }
+      const widthLocked = state.isViewportLocked && !options?.force;
       const nextViewport: ViewportState =
         state.surfaceStyle === "notebook"
           ? {
@@ -486,9 +484,13 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
               zoom: 1,
             }
           : {
-              panX: partial.panX ?? state.viewport.panX,
+              panX: widthLocked
+                ? state.viewport.panX
+                : (partial.panX ?? state.viewport.panX),
               panY: partial.panY ?? state.viewport.panY,
-              zoom: clampZoom(partial.zoom ?? state.viewport.zoom),
+              zoom: widthLocked
+                ? state.viewport.zoom
+                : clampZoom(partial.zoom ?? state.viewport.zoom),
             };
       persistBoardViewport(state.boardId, nextViewport, state.isViewportLocked);
       return { viewport: nextViewport };
@@ -509,7 +511,11 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
 
   resetViewport: () =>
     set((state) => {
-      if (state.isViewportLocked) return state;
+      if (state.isViewportLocked) {
+        const nextViewport = { ...state.viewport, panY: 0 };
+        persistBoardViewport(state.boardId, nextViewport, true);
+        return { viewport: nextViewport };
+      }
       persistBoardViewport(state.boardId, DEFAULT_VIEWPORT, false);
       return { viewport: DEFAULT_VIEWPORT };
     }),
