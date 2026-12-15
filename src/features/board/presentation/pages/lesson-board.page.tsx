@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   useClassroomDetailQuery,
@@ -236,6 +236,10 @@ export function LessonBoardPage() {
   const initSession = boardSessionStore((s) => s.initSession);
   const setSurfaceStyle = boardSessionStore((s) => s.setSurfaceStyle);
   const setSurfaceView = boardSessionStore((s) => s.setSurfaceView);
+  const writtenQuestions = boardSessionStore((s) => s.writtenQuestions);
+  const recordWrittenQuestion = boardSessionStore((s) => s.recordWrittenQuestion);
+  const dismissWrittenQuestion = boardSessionStore((s) => s.dismissWrittenQuestion);
+  const [isWrittenMenuOpen, setIsWrittenMenuOpen] = useState(false);
   const setSaveStatus = boardSessionStore((s) => s.setSaveStatus);
   const setActiveDrawerTab = boardSessionStore((s) => s.setActiveDrawerTab);
 
@@ -631,6 +635,7 @@ export function LessonBoardPage() {
       });
       if (strokes.length === 0) return;
       handleStrokesReplaced([...visibleStrokes, ...strokes]);
+      recordWrittenQuestion(question);
       setIsAttachQuestionOpen(false);
       toast.add({
         title: question.boardPayload?.diagram
@@ -642,6 +647,7 @@ export function LessonBoardPage() {
     [
       boardId,
       handleStrokesReplaced,
+      recordWrittenQuestion,
       surfaceStyle,
       visibleObjects,
       visibleStrokes,
@@ -960,6 +966,115 @@ export function LessonBoardPage() {
                       onDeleteObject={handleDeleteObject}
                     />
                   </BoardCanvasStage>
+
+                  {/* 1-Click Write Solution HUD for questions written on this board */}
+                  {canManageBoard && writtenQuestions.length > 0 ? (
+                    <div className="pointer-events-auto absolute top-3 right-3 z-30 flex flex-col items-end gap-1.5">
+                      {(() => {
+                        const latest = writtenQuestions[0];
+                        const hasSolution = Boolean(
+                          latest.boardPayload?.solutionSteps?.length ||
+                            latest.markScheme,
+                        );
+                        return (
+                          <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-card/95 px-3 py-1.5 shadow-lg backdrop-blur-md">
+                            <span className="max-w-[210px] truncate text-xs font-medium text-foreground">
+                              {latest.stem}
+                            </span>
+                            {hasSolution ? (
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="default"
+                                className="h-6 gap-1 rounded-full px-2.5 text-[11px]"
+                                onClick={() =>
+                                  handleWriteSolutionToBoard(latest)
+                                }
+                              >
+                                <CheckCircle2 className="size-3" />
+                                Write Solution
+                              </Button>
+                            ) : null}
+                            {writtenQuestions.length > 1 ? (
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
+                                className="size-6 rounded-full"
+                                title="All questions written on this board"
+                                onClick={() =>
+                                  setIsWrittenMenuOpen((prev) => !prev)
+                                }
+                              >
+                                <ChevronDown className="size-3.5" />
+                              </Button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              className="size-6 rounded-full text-muted-foreground hover:text-foreground"
+                              title="Dismiss"
+                              onClick={() => dismissWrittenQuestion(latest.id)}
+                            >
+                              <X className="size-3" />
+                            </Button>
+                          </div>
+                        );
+                      })()}
+
+                      {isWrittenMenuOpen && writtenQuestions.length > 1 ? (
+                        <div className="w-80 max-h-64 overflow-y-auto rounded-xl border border-border bg-card/95 p-2 shadow-xl backdrop-blur-md space-y-1.5">
+                          <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">
+                            Questions on this board ({writtenQuestions.length})
+                          </div>
+                          {writtenQuestions.map((wq) => {
+                            const hasSol = Boolean(
+                              wq.boardPayload?.solutionSteps?.length ||
+                                wq.markScheme,
+                            );
+                            return (
+                              <div
+                                key={wq.id}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 p-2"
+                              >
+                                <p className="line-clamp-2 text-xs text-foreground">
+                                  {wq.stem}
+                                </p>
+                                <div className="flex shrink-0 items-center gap-1">
+                                  {hasSol ? (
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      variant="secondary"
+                                      className="h-6 px-2 text-[11px]"
+                                      onClick={() => {
+                                        handleWriteSolutionToBoard(wq);
+                                        setIsWrittenMenuOpen(false);
+                                      }}
+                                    >
+                                      Solution
+                                    </Button>
+                                  ) : null}
+                                  <Button
+                                    type="button"
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    className="size-6 text-muted-foreground"
+                                    onClick={() =>
+                                      dismissWrittenQuestion(wq.id)
+                                    }
+                                  >
+                                    <X className="size-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 

@@ -6,6 +6,7 @@ import type {
   BoardSurfaceStyle,
 } from "@/shared/domain";
 import { clampZoom, type ViewportState } from "../engine/viewport-transform";
+import type { BoardQuestionInput } from "../engine/handwriting-stroke-writer";
 
 export type BoardSaveStatus = "idle" | "saving" | "saved" | "error";
 export type BoardDrawerTab = "guide" | "chat" | null;
@@ -72,6 +73,36 @@ const DEFAULT_RECENT_COLORS: string[] = [
 const RECENT_COLORS_STORAGE_KEY = "eduvia.board.recentColors.v1";
 const TOOL_PREFS_STORAGE_KEY = "eduvia.board.toolPrefs.v1";
 const VIEWPORT_STORAGE_PREFIX = "eduvia.board.viewport.v1:";
+const WRITTEN_QUESTIONS_STORAGE_PREFIX = "eduvia.board.writtenQuestions.v1:";
+
+function loadWrittenQuestions(boardId: string): BoardQuestionInput[] {
+  if (typeof window === "undefined" || !boardId) return [];
+  try {
+    const raw = window.localStorage.getItem(
+      `${WRITTEN_QUESTIONS_STORAGE_PREFIX}${boardId}`,
+    );
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as BoardQuestionInput[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistWrittenQuestions(
+  boardId: string | null,
+  items: BoardQuestionInput[],
+): void {
+  if (typeof window === "undefined" || !boardId) return;
+  try {
+    window.localStorage.setItem(
+      `${WRITTEN_QUESTIONS_STORAGE_PREFIX}${boardId}`,
+      JSON.stringify(items.slice(0, 15)),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface PersistedBoardViewport {
   viewport: ViewportState;
@@ -258,6 +289,7 @@ interface BoardSessionState extends PersistedToolPrefs {
   activeDrawerTab: BoardDrawerTab;
   surfaceView: BoardSurfaceView;
   recentOpIds: string[];
+  writtenQuestions: BoardQuestionInput[];
 
   initSession: (boardId: string, surfaceStyle?: BoardSurfaceStyle) => void;
   setActiveTool: (tool: BoardToolId) => void;
@@ -283,6 +315,8 @@ interface BoardSessionState extends PersistedToolPrefs {
   setSurfaceView: (view: BoardSurfaceView) => void;
   recordLocalOpId: (opId: string) => void;
   hasSeenOpId: (opId: string) => boolean;
+  recordWrittenQuestion: (question: BoardQuestionInput) => void;
+  dismissWrittenQuestion: (questionId: string) => void;
 }
 
 const DEFAULT_VIEWPORT: ViewportState = { panX: 0, panY: 0, zoom: 1 };
@@ -315,6 +349,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
   activeDrawerTab: null,
   surfaceView: "board",
   recentOpIds: [],
+  writtenQuestions: [],
 
   initSession: (boardId, surfaceStyle) =>
     set(() => {
@@ -339,6 +374,7 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
             : (saved?.isViewportLocked ?? false),
         saveStatus: "idle",
         recentOpIds: [],
+        writtenQuestions: loadWrittenQuestions(boardId),
       };
     }),
 
@@ -497,4 +533,23 @@ export const boardSessionStore = create<BoardSessionState>((set, get) => ({
     }),
 
   hasSeenOpId: (opId) => get().recentOpIds.includes(opId),
+
+  recordWrittenQuestion: (question) =>
+    set((state) => {
+      const next = [
+        question,
+        ...state.writtenQuestions.filter((item) => item.id !== question.id),
+      ].slice(0, 15);
+      persistWrittenQuestions(state.boardId, next);
+      return { writtenQuestions: next };
+    }),
+
+  dismissWrittenQuestion: (questionId) =>
+    set((state) => {
+      const next = state.writtenQuestions.filter(
+        (item) => item.id !== questionId,
+      );
+      persistWrittenQuestions(state.boardId, next);
+      return { writtenQuestions: next };
+    }),
 }));
