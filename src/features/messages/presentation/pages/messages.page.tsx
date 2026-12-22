@@ -259,7 +259,9 @@ export function MessagesPage() {
       {
         content: trimmed,
         attachmentUrl: attachments?.[0]?.url ?? null,
-        attachments,
+        attachments: attachments?.map<Record<string, unknown>>(
+          (attachment) => ({ ...attachment }),
+        ),
       },
       {
         onError: () => {

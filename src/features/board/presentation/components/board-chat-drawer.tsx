@@ -154,7 +154,9 @@ export function BoardChatDrawerContent({
           sendMutation.mutate({
             content: trimmed,
             attachmentUrl: attachments?.[0]?.url ?? null,
-            attachments,
+            attachments: attachments?.map<Record<string, unknown>>(
+              (attachment) => ({ ...attachment }),
+            ),
           });
         }}
         onReact={(messageId, emoji) => {

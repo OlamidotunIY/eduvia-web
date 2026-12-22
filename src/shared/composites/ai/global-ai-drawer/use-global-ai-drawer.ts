@@ -155,8 +155,8 @@ export function useGlobalAiDrawer() {
 
   const handleToggleContext = useCallback((ctx: ContextAttachment) => {
     setSelectedContexts((prev) =>
-      prev.some((c) => c.type === ctx.type && c.id === ctx.id)
-        ? prev.filter((c) => !(c.type === ctx.type && c.id === ctx.id))
+      prev.some((c) => c.category === ctx.category && c.id === ctx.id)
+        ? prev.filter((c) => !(c.category === ctx.category && c.id === ctx.id))
         : [...prev, ctx],
     );
   }, []);
@@ -205,7 +205,7 @@ export function useGlobalAiDrawer() {
             ? {
                 ...uiContext,
                 attachedContexts: contextsToSend.map((c) => ({
-                  type: c.type,
+                  category: c.category,
                   id: c.id,
                   label: c.label,
                 })),

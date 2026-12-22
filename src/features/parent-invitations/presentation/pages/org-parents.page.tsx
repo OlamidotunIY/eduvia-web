@@ -84,7 +84,7 @@ export function OrganizationParentsPage() {
         const res = await createConversation.mutateAsync({
           orgId: organizationId,
           type: "parent_admin",
-          participantIds: [parentUserId],
+          participants: [parentUserId],
         });
         const conversationId = res.conversationId ?? res.id;
         if (conversationId) {

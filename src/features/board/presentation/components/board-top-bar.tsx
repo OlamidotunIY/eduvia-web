@@ -3,10 +3,9 @@ import {
   BookOpenText,
   Check,
   CloudOff,
-  FileQuestion,
-  Layers,
   Loader2,
   Maximize2,
+  MessageSquare,
   Minimize2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -21,7 +20,6 @@ import type {
 } from "../../application/store/board-session.store";
 
 const MODE_OPTIONS: Array<{ value: BoardUiMode; label: string }> = [
-  { value: "plan", label: "Plan" },
   { value: "teach", label: "Teach" },
   { value: "classwork", label: "Classwork" },
   { value: "assignment", label: "Assignment" },
@@ -154,16 +152,16 @@ export function BoardTopBar({
         )}
       </div>
 
-      {/* Right: Teacher Guide Drawer + Universal Questions + Materials + Fullscreen */}
+      {/* Right: Teacher Guide Drawer + Classroom Chat + Fullscreen */}
       <div className="flex shrink-0 items-center gap-1">
-        {canManageBoard && mode !== "plan" ? (
+        {canManageBoard ? (
           <Button
             type="button"
-            variant={activeDrawerTab === "plan" ? "secondary" : "ghost"}
+            variant={activeDrawerTab === "guide" ? "secondary" : "ghost"}
             size="sm"
-            onClick={() => toggleTab("plan")}
+            onClick={() => toggleTab("guide")}
             className="h-8 gap-1.5 px-2.5 text-xs"
-            title="Open Teacher Lesson Guide while teaching"
+            title="Open Teacher Lesson Guide"
           >
             <BookOpenText className="size-3.5" />
             <span className="hidden xl:inline">Guide</span>
@@ -172,31 +170,19 @@ export function BoardTopBar({
 
         <Button
           type="button"
-          variant={activeDrawerTab === "questions" ? "secondary" : "ghost"}
+          variant={activeDrawerTab === "chat" ? "secondary" : "ghost"}
           size="sm"
-          onClick={() => toggleTab("questions")}
+          onClick={() => toggleTab("chat")}
           className="h-8 gap-1.5 px-2.5 text-xs"
-          title="Attach or view questions on this board"
+          title="Open Classroom Chat"
         >
-          <FileQuestion className="size-3.5" />
-          <span className="hidden xl:inline">Questions</span>
+          <MessageSquare className="size-3.5" />
+          <span className="hidden xl:inline">Chat</span>
           {questionCount > 0 ? (
             <span className="rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
               {questionCount}
             </span>
           ) : null}
-        </Button>
-
-        <Button
-          type="button"
-          variant={activeDrawerTab === "materials" ? "secondary" : "ghost"}
-          size="sm"
-          onClick={() => toggleTab("materials")}
-          className="h-8 gap-1.5 px-2.5 text-xs"
-          title="Board materials & sticky notes"
-        >
-          <Layers className="size-3.5" />
-          <span className="hidden xl:inline">Materials</span>
         </Button>
 
         <Button
