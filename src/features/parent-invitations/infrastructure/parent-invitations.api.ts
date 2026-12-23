@@ -89,4 +89,11 @@ export const parentInvitationsApi = {
     );
     return res.data;
   },
+
+  async declineInvitation(token: string): Promise<{ id: string; status: "declined" }> {
+    const res = await apiClient.post<{ id: string; status: "declined" }>(
+      `/parent-invitations/${encodeURIComponent(token)}/decline`,
+    );
+    return res.data;
+  },
 };

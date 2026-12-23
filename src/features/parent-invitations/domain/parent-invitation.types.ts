@@ -1,6 +1,7 @@
 export type ParentInvitationStatus =
   | "pending"
   | "accepted"
+  | "declined"
   | "expired"
   | "revoked";
 

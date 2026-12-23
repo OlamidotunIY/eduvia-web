@@ -128,3 +128,15 @@ export function useCompleteParentInvitationMutation(token: string) {
     },
   });
 }
+
+export function useDeclineParentInvitationMutation(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => parentInvitationsApi.declineInvitation(token),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: publicParentInvitationQueryKey(token),
+      });
+    },
+  });
+}

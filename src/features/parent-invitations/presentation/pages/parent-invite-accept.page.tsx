@@ -52,6 +52,7 @@ import { AddChildDialog } from "@/features/parent-workspace/presentation/compone
 import { StripePaymentSheet } from "@/features/billing/presentation/components";
 import {
   useCompleteParentInvitationMutation,
+  useDeclineParentInvitationMutation,
   useParentInvitationCheckoutIntentMutation,
   usePublicParentInvitationQuery,
 } from "../../application/use-parent-invitations";
@@ -94,6 +95,7 @@ export function ParentInviteAcceptPage() {
     token ?? "",
   );
   const completeMutation = useCompleteParentInvitationMutation(token ?? "");
+  const declineMutation = useDeclineParentInvitationMutation(token ?? "");
 
   // Persist pending token so post-auth/email-OTP redirects return right here
   useEffect(() => {
@@ -391,16 +393,20 @@ export function ParentInviteAcceptPage() {
     !completedResult &&
     (preview.status === "expired" ||
       preview.status === "revoked" ||
+      preview.status === "declined" ||
       preview.status === "accepted")
   ) {
     const isAccepted = preview.status === "accepted";
+    const isDeclined = preview.status === "declined";
     return (
       <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-4 text-center">
         <div
           className={`mb-4 flex size-14 items-center justify-center rounded-2xl ${
             isAccepted
               ? "bg-emerald-500/10 text-emerald-600"
-              : "bg-amber-500/10 text-amber-600"
+              : isDeclined
+                ? "bg-orange-500/10 text-orange-600"
+                : "bg-amber-500/10 text-amber-600"
           }`}
         >
           {isAccepted ? (
@@ -412,16 +418,20 @@ export function ParentInviteAcceptPage() {
         <h1 className="text-2xl font-bold tracking-tight font-serif">
           {isAccepted
             ? "Invitation Already Accepted"
-            : preview.status === "revoked"
-              ? "Invitation Revoked"
-              : "Invitation Expired"}
+            : isDeclined
+              ? "Invitation Declined"
+              : preview.status === "revoked"
+                ? "Invitation Revoked"
+                : "Invitation Expired"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {isAccepted
             ? `This direct enrollment offer from ${preview.organization.name} for ${preview.classroom.name} has already been completed.`
-            : preview.status === "revoked"
-              ? `${preview.organization.name} revoked this enrollment offer. Please contact them if you believe this is a mistake.`
-              : `This invitation from ${preview.organization.name} expired on ${new Date(preview.expiresAt).toLocaleDateString()}. Ask them to resend a fresh link.`}
+            : isDeclined
+              ? `You declined this enrollment offer from ${preview.organization.name}. Ask them to resend the invitation if you decide to enroll later.`
+              : preview.status === "revoked"
+                ? `${preview.organization.name} revoked this enrollment offer. Please contact them if you believe this is a mistake.`
+                : `This invitation from ${preview.organization.name} expired on ${new Date(preview.expiresAt).toLocaleDateString()}. Ask them to resend a fresh link.`}
         </p>
         <Button
           className="mt-6"
@@ -590,6 +600,35 @@ export function ParentInviteAcceptPage() {
                     <span>
                       {new Date(preview.expiresAt).toLocaleDateString()}
                     </span>
+                  </div>
+                  <div className="pt-2 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={declineMutation.isPending}
+                      onClick={async () => {
+                        try {
+                          await declineMutation.mutateAsync();
+                          parentInviteStore.getState().clearPendingToken();
+                          toast.add({
+                            title: "Invitation declined",
+                            description: "You have declined this enrollment invitation.",
+                            type: "info",
+                          });
+                        } catch (err) {
+                          toast.add({
+                            title: "Could not decline",
+                            description:
+                              err instanceof Error ? err.message : "Please try again.",
+                            type: "error",
+                          });
+                        }
+                      }}
+                      className="w-full text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                    >
+                      {declineMutation.isPending ? "Declining…" : "Decline Invitation"}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

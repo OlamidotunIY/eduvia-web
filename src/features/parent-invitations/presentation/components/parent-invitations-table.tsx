@@ -64,6 +64,12 @@ const STATUS_BADGES: Record<
       "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
     icon: CheckCircle2,
   },
+  declined: {
+    label: "Declined",
+    className:
+      "bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/20",
+    icon: XCircle,
+  },
   expired: {
     label: "Expired",
     className: "bg-muted text-muted-foreground border-border",
@@ -238,7 +244,11 @@ export function ParentInvitationsTable({
         header: () => <span className="sr-only">Actions</span>,
         cell: (info) => {
           const inv = info.row.original;
-          if (inv.status !== "pending" && inv.status !== "expired") {
+          if (
+            inv.status !== "pending" &&
+            inv.status !== "expired" &&
+            inv.status !== "declined"
+          ) {
             return (
               <div className="text-right text-xs text-muted-foreground">—</div>
             );
@@ -310,6 +320,7 @@ export function ParentInvitationsTable({
           <SelectItem value="all">All statuses</SelectItem>
           <SelectItem value="pending">Pending</SelectItem>
           <SelectItem value="accepted">Accepted</SelectItem>
+          <SelectItem value="declined">Declined</SelectItem>
           <SelectItem value="expired">Expired</SelectItem>
           <SelectItem value="revoked">Revoked</SelectItem>
         </SelectContent>
