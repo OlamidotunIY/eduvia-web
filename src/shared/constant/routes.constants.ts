@@ -40,6 +40,7 @@ export const APP_ROUTES = {
   CHILDREN_PROGRESS: "/children/progress",
   BILLING: "/billing",
   PARENT_INVITE: "/invite/parent/:token",
+  ORGANIZATION_INVITE: "/invite/organization/:token",
 } as const;
 
 export function academyDetailRoute(slugOrId: string): string {
@@ -93,6 +94,10 @@ export function lessonReportRoute(reportId: string): string {
 
 export function parentInviteRoute(token: string): string {
   return `/invite/parent/${encodeURIComponent(token)}`;
+}
+
+export function organizationInviteRoute(token: string): string {
+  return `/invite/organization/${encodeURIComponent(token)}`;
 }
 
 export const ADMIN_ROUTES = {
