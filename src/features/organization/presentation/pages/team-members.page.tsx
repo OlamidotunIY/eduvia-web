@@ -6,6 +6,8 @@ import {
   useChangeMemberRoleMutation,
   useInviteMemberMutation,
   useOrganizationMembersQuery,
+  useResendMemberInvitationMutation,
+  useRevokeMemberInvitationMutation,
   useSuspendMemberMutation,
 } from "../../application";
 import type { OrganizationMemberRecord } from "@/shared/domain";
@@ -36,6 +38,8 @@ export function TeamMembersPage() {
   // Queries & Mutations
   const membersQuery = useOrganizationMembersQuery(organizationId);
   const inviteMutation = useInviteMemberMutation(organizationId);
+  const resendInvitationMutation = useResendMemberInvitationMutation(organizationId);
+  const revokeInvitationMutation = useRevokeMemberInvitationMutation(organizationId);
   const changeRoleMutation = useChangeMemberRoleMutation(organizationId);
   const suspendMutation = useSuspendMemberMutation(organizationId);
 
@@ -81,6 +85,20 @@ export function TeamMembersPage() {
     });
   };
 
+  const handleResendInvitation = (member: OrganizationMemberRecord) => {
+    const invitationId = member.invitationId ?? member.id;
+    if (invitationId) {
+      resendInvitationMutation.mutate(invitationId);
+    }
+  };
+
+  const handleRevokeInvitation = (member: OrganizationMemberRecord) => {
+    const invitationId = member.invitationId ?? member.id;
+    if (invitationId) {
+      revokeInvitationMutation.mutate(invitationId);
+    }
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 w-full">
       {/* Page Title & Action Bar */}
@@ -113,7 +131,10 @@ export function TeamMembersPage() {
         onOpenRoleDialog={(member) => setRoleTargetMember(member)}
         onOpenSuspendDialog={(member) => setSuspendTargetMember(member)}
         onActivateMember={handleActivateMember}
+        onResendInvitation={handleResendInvitation}
+        onRevokeInvitation={handleRevokeInvitation}
         canManage={canManage || permissions.length === 0}
+        canInvite={canInvite || permissions.length === 0}
         currentUserId={currentUser?.id}
         emptyAction={
           <Button

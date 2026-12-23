@@ -55,6 +55,14 @@ export interface IOrganizationRepository {
     organizationId: string,
     payload: SendInvitationDto,
   ): Promise<unknown>;
+  resendInvitation(
+    organizationId: string,
+    invitationId: string,
+  ): Promise<{ id: string; rawToken: string; expiresAt: string }>;
+  revokeInvitation(
+    organizationId: string,
+    invitationId: string,
+  ): Promise<{ id: string; status: string }>;
   changeMemberRole(
     organizationId: string,
     memberId: string,

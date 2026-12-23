@@ -3,7 +3,12 @@ import type {
   OrganizationMemberUserDto,
 } from '@/shared/api/generated';
 
-export type OrganizationMemberProps = OrganizationMemberDto;
+export type OrganizationMemberProps = OrganizationMemberDto & {
+  isInvitation?: boolean;
+  invitationId?: string | null;
+  invitedAt?: string | null;
+  expiresAt?: string | null;
+};
 
 export class OrganizationMemberRecord {
   readonly id: string;
@@ -22,6 +27,10 @@ export class OrganizationMemberRecord {
   readonly image: string | null;
   readonly avatarUrl: string | null;
   readonly user: OrganizationMemberUserDto | null;
+  readonly isInvitation: boolean;
+  readonly invitationId: string | null;
+  readonly invitedAt: string | null;
+  readonly expiresAt: string | null;
 
   constructor(props: OrganizationMemberProps) {
     this.id = props.id;
@@ -34,6 +43,10 @@ export class OrganizationMemberRecord {
     this.joinedAt = props.joinedAt;
     this.updatedAt = props.updatedAt;
     this.user = props.user ?? null;
+    this.isInvitation = Boolean(props.isInvitation);
+    this.invitationId = props.invitationId ?? null;
+    this.invitedAt = props.invitedAt ?? null;
+    this.expiresAt = props.expiresAt ?? null;
     this.firstName = props.firstName ?? props.user?.firstName ?? null;
     this.lastName = props.lastName ?? props.user?.lastName ?? null;
     this.fullName =
@@ -47,7 +60,7 @@ export class OrganizationMemberRecord {
       props.avatarUrl ?? props.image ?? props.user?.avatarUrl ?? props.user?.image ?? null;
   }
 
-  static fromDto(dto: OrganizationMemberDto): OrganizationMemberRecord {
+  static fromDto(dto: OrganizationMemberProps): OrganizationMemberRecord {
     return new OrganizationMemberRecord(dto);
   }
 
@@ -61,6 +74,16 @@ export class OrganizationMemberRecord {
 
   isActive(): boolean {
     return this.status === 'active';
+  }
+
+  isPendingInvitation(): boolean {
+    return (
+      this.isInvitation ||
+      this.status === 'pending' ||
+      this.status === 'expired' ||
+      this.status === 'declined' ||
+      this.status === 'revoked'
+    );
   }
 
   get displayName(): string {

@@ -122,6 +122,55 @@ export const organizationApi = {
       .post<unknown>(`/organizations/${organizationId}/invitations`, payload)
       .then((r) => r.data),
 
+  getInvitationPreview: (token: string) =>
+    apiClient
+      .get<{
+        id: string;
+        status: string;
+        expiresAt: string;
+        inviteeEmail: string;
+        inviteeEmailMasked: string;
+        role: string;
+        subjects: string[];
+        accountExists: boolean;
+        organization: {
+          id: string;
+          name: string;
+          slug: string | null;
+          logoUrl: string | null;
+        };
+        inviterName: string | null;
+      }>(`/organizations/invitations/${encodeURIComponent(token)}`)
+      .then((r) => r.data),
+
+  acceptInvitation: (token: string) =>
+    apiClient
+      .post<{ id: string; orgId: string }>(
+        `/organizations/invitations/${encodeURIComponent(token)}/accept`,
+      )
+      .then((r) => r.data),
+
+  declineInvitation: (token: string) =>
+    apiClient
+      .post<{ id: string; status: string; orgId: string }>(
+        `/organizations/invitations/${encodeURIComponent(token)}/decline`,
+      )
+      .then((r) => r.data),
+
+  resendInvitation: (organizationId: string, invitationId: string) =>
+    apiClient
+      .post<{ id: string; rawToken: string; expiresAt: string }>(
+        `/organizations/${organizationId}/invitations/${invitationId}/resend`,
+      )
+      .then((r) => r.data),
+
+  revokeInvitation: (organizationId: string, invitationId: string) =>
+    apiClient
+      .post<{ id: string; status: string }>(
+        `/organizations/${organizationId}/invitations/${invitationId}/revoke`,
+      )
+      .then((r) => r.data),
+
   changeMemberRole: (
     organizationId: string,
     userId: string,

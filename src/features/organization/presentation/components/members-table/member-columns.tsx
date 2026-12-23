@@ -1,5 +1,13 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { MoreHorizontal, PauseCircle, ShieldAlert, UserCheck } from "lucide-react";
+import {
+  Ban,
+  MoreHorizontal,
+  PauseCircle,
+  RefreshCw,
+  ShieldAlert,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import type { OrganizationMemberRecord } from "@/shared/domain";
 import type { DataTableFeatures } from "@/shared/composites/data-table";
 import { Button } from "@/shared/ui/button";
@@ -42,10 +50,11 @@ export function formatRoleName(role: string): string {
   }
 }
 
-export function formatJoinedDate(dateStr?: string | Date): string {
-  if (!dateStr) return "Oct 14, 2026";
+export function formatJoinedDate(dateStr?: string | Date | null): string {
+  if (!dateStr) return "—";
   try {
     const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return "—";
     return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
@@ -74,7 +83,10 @@ interface MemberColumnsOptions {
   onOpenRoleDialog: (member: OrganizationMemberRecord) => void;
   onOpenSuspendDialog: (member: OrganizationMemberRecord) => void;
   onActivateMember: (member: OrganizationMemberRecord) => void;
+  onResendInvitation?: (member: OrganizationMemberRecord) => void;
+  onRevokeInvitation?: (member: OrganizationMemberRecord) => void;
   canManage: boolean;
+  canInvite?: boolean;
   currentUserId?: string;
 }
 
@@ -82,7 +94,10 @@ export function createMemberColumns({
   onOpenRoleDialog,
   onOpenSuspendDialog,
   onActivateMember,
+  onResendInvitation,
+  onRevokeInvitation,
   canManage,
+  canInvite,
   currentUserId,
 }: MemberColumnsOptions) {
   return columnHelper.columns([
@@ -151,23 +166,62 @@ export function createMemberColumns({
     columnHelper.accessor("joinedAt", {
       id: "joined",
       header: "Joined",
-      cell: ({ getValue }) => (
-        <span className="text-xs text-muted-foreground">
-          {formatJoinedDate(getValue())}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const member = row.original;
+        const formatted = formatJoinedDate(member.invitedAt ?? member.joinedAt);
+        return (
+          <span className="text-xs text-muted-foreground">
+            {member.isPendingInvitation() ? `Invited ${formatted}` : formatted}
+          </span>
+        );
+      },
     }),
     columnHelper.accessor("status", {
       id: "status",
       header: "Status",
       cell: ({ getValue }) => {
-        const isSuspended = getValue() === "suspended";
-        return isSuspended ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-muted-foreground shrink-0" />
-            Suspended
-          </span>
-        ) : (
+        const status = getValue();
+        if (status === "pending") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-500">
+              <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
+              Pending invite
+            </span>
+          );
+        }
+        if (status === "declined") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-0.5 text-xs font-medium text-orange-500">
+              <span className="size-1.5 rounded-full bg-orange-500 shrink-0" />
+              Declined
+            </span>
+          );
+        }
+        if (status === "expired") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
+              <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
+              Expired
+            </span>
+          );
+        }
+        if (status === "revoked") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-muted-foreground shrink-0" />
+              Revoked
+            </span>
+          );
+        }
+        if (status === "suspended") {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-muted-foreground shrink-0" />
+              Suspended
+            </span>
+          );
+        }
+        return (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
             <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" />
             Active
@@ -180,9 +234,60 @@ export function createMemberColumns({
       header: () => <div className="text-right pr-2">Actions</div>,
       cell: ({ row }) => {
         const member = row.original;
+        const isInvitation = member.isPendingInvitation();
         const isSuspended = member.status === "suspended";
-        const isSelf = member.userId === currentUserId;
+        const isSelf = Boolean(member.userId) && member.userId === currentUserId;
         const isOwner = member.role === "OrgOwner" || member.role === "owner";
+
+        if (isInvitation) {
+          const invId = member.invitationId ?? member.id;
+          const allowInviteActions = Boolean(canInvite || canManage);
+          return (
+            <div className="text-right pr-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="size-7 text-muted-foreground hover:text-foreground"
+                      aria-label="Invitation actions"
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 bg-popover border-border">
+                  {onResendInvitation ? (
+                    <DropdownMenuItem
+                      onClick={() => onResendInvitation(member)}
+                      disabled={!allowInviteActions || !invId}
+                    >
+                      <RefreshCw className="size-3.5 mr-2 text-muted-foreground" />
+                      <span>Resend invitation</span>
+                    </DropdownMenuItem>
+                  ) : null}
+                  {onRevokeInvitation && member.status !== "revoked" ? (
+                    <DropdownMenuItem
+                      onClick={() => onRevokeInvitation(member)}
+                      disabled={!allowInviteActions || !invId}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Ban className="size-3.5 mr-2" />
+                      <span>Revoke invitation</span>
+                    </DropdownMenuItem>
+                  ) : null}
+                  {!onResendInvitation && !onRevokeInvitation ? (
+                    <DropdownMenuItem disabled>
+                      <XCircle className="size-3.5 mr-2 text-muted-foreground" />
+                      <span>{member.status === "declined" ? "Declined" : "Invited"}</span>
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        }
 
         return (
           <div className="text-right pr-2">

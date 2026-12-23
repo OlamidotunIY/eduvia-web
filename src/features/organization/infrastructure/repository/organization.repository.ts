@@ -119,6 +119,20 @@ export class OrganizationRepository implements IOrganizationRepository {
     return organizationApi.inviteMember(organizationId, payload);
   }
 
+  async resendInvitation(
+    organizationId: string,
+    invitationId: string,
+  ): Promise<{ id: string; rawToken: string; expiresAt: string }> {
+    return organizationApi.resendInvitation(organizationId, invitationId);
+  }
+
+  async revokeInvitation(
+    organizationId: string,
+    invitationId: string,
+  ): Promise<{ id: string; status: string }> {
+    return organizationApi.revokeInvitation(organizationId, invitationId);
+  }
+
   async changeMemberRole(
     organizationId: string,
     memberId: string,

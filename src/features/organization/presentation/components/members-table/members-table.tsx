@@ -24,7 +24,10 @@ interface MembersTableProps {
   onOpenRoleDialog: (member: OrganizationMemberRecord) => void;
   onOpenSuspendDialog: (member: OrganizationMemberRecord) => void;
   onActivateMember: (member: OrganizationMemberRecord) => void;
+  onResendInvitation?: (member: OrganizationMemberRecord) => void;
+  onRevokeInvitation?: (member: OrganizationMemberRecord) => void;
   canManage: boolean;
+  canInvite?: boolean;
   currentUserId?: string;
   emptyAction?: React.ReactNode;
 }
@@ -37,7 +40,10 @@ export function MembersTable({
   onOpenRoleDialog,
   onOpenSuspendDialog,
   onActivateMember,
+  onResendInvitation,
+  onRevokeInvitation,
   canManage,
+  canInvite,
   currentUserId,
   emptyAction,
 }: MembersTableProps) {
@@ -54,14 +60,20 @@ export function MembersTable({
         onOpenRoleDialog,
         onOpenSuspendDialog,
         onActivateMember,
+        onResendInvitation,
+        onRevokeInvitation,
         canManage,
+        canInvite,
         currentUserId,
       }),
     [
       onOpenRoleDialog,
       onOpenSuspendDialog,
       onActivateMember,
+      onResendInvitation,
+      onRevokeInvitation,
       canManage,
+      canInvite,
       currentUserId,
     ],
   );
@@ -96,14 +108,20 @@ export function MembersTable({
                     <SelectValue>
                       {field.state.value === "all"
                         ? "All statuses"
-                        : field.state.value.charAt(0).toUpperCase() + field.state.value.slice(1)}
+                        : field.state.value === "pending"
+                          ? "Pending invite"
+                          : field.state.value.charAt(0).toUpperCase() +
+                            field.state.value.slice(1)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="bg-popover border-border">
                     <SelectItem value="all">All statuses</SelectItem>
                     <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="pending">Pending invite</SelectItem>
+                    <SelectItem value="declined">Declined</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                    <SelectItem value="revoked">Revoked</SelectItem>
                     <SelectItem value="suspended">Suspended</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
                   </SelectContent>
                 </Select>
               )}
