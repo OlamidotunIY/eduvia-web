@@ -31,7 +31,7 @@ interface InviteMemberDialogProps {
 
 const inviteSchema = z.object({
   inviteeEmail: z.email('Please provide a valid email format.'),
-  role: z.enum(['Teacher', 'TeachingAssistant', 'parent']),
+  role: z.enum(['Teacher', 'parent']),
 });
 
 export function InviteMemberDialog({
@@ -81,8 +81,8 @@ export function InviteMemberDialog({
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Send an invitation link to onboard a new teacher, assistant, or
-              parent to your organization.
+              Send an invitation link to onboard a new teacher or parent to your
+              organization.
             </DialogDescription>
           </DialogHeader>
 
@@ -138,9 +138,6 @@ export function InviteMemberDialog({
                     </SelectTrigger>
                     <SelectContent className="bg-popover border-border">
                       <SelectItem value="Teacher">Teacher</SelectItem>
-                      <SelectItem value="TeachingAssistant">
-                        Teaching assistant
-                      </SelectItem>
                       <SelectItem value="parent">Parent</SelectItem>
                     </SelectContent>
                   </Select>

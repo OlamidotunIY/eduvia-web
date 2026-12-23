@@ -194,6 +194,7 @@ export function ClassroomsPage() {
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         subjects={subjects.data ?? []}
+        teachers={membersQuery.data ?? []}
         isSubmitting={createClassroom.isPending}
         error={
           createClassroom.error instanceof Error ? createClassroom.error : null
@@ -202,7 +203,7 @@ export function ClassroomsPage() {
           createClassroom.mutate(
             {
               ...input,
-              primaryTeacherId: currentUser!.user.id,
+              primaryTeacherId: input.primaryTeacherId || undefined,
               recurrenceTimezone:
                 Intl.DateTimeFormat().resolvedOptions().timeZone,
             },

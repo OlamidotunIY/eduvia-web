@@ -26,12 +26,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/ui/select";
-import type { OrganizationSubject } from "@/shared/domain";
+import type {
+  OrganizationMemberRecord,
+  OrganizationSubject,
+} from "@/shared/domain";
 import { CalendarDays } from "lucide-react";
+
+const ORG_OWNER_DEFAULT_VALUE = "__org_owner__";
+const TEACHER_ELIGIBLE_ROLES = new Set([
+  "OrgOwner",
+  "owner",
+  "OrgAdmin",
+  "LeadTeacher",
+  "Teacher",
+  "TeachingAssistant",
+]);
 
 const schema = z.object({
   name: z.string().trim().min(2, "Enter a classroom name."),
   subjectId: z.string().min(1, "Choose a subject."),
+  primaryTeacherId: z.string().optional(),
   lessonDurationMins: z.coerce.number().int().min(15).max(480),
   maxStudents: z.coerce
     .number()
@@ -54,6 +68,7 @@ interface CreateClassroomDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   subjects: OrganizationSubject[];
+  teachers?: OrganizationMemberRecord[];
   initialSchedule?: { scheduledAt: string; durationMins: number } | null;
   isSubmitting: boolean;
   error?: Error | null;
@@ -71,6 +86,7 @@ export function CreateClassroomDialog({
   open,
   onOpenChange,
   subjects,
+  teachers = [],
   initialSchedule,
   isSubmitting,
   error,
@@ -81,6 +97,7 @@ export function CreateClassroomDialog({
     defaultValues: {
       name: "",
       subjectId: "",
+      primaryTeacherId: "",
       lessonDurationMins: 60,
       maxStudents: 1,
       recurrenceDaysOfWeek: [1],
@@ -99,6 +116,7 @@ export function CreateClassroomDialog({
     form.reset({
       name: "",
       subjectId: "",
+      primaryTeacherId: "",
       lessonDurationMins: initialSchedule.durationMins,
       maxStudents: 1,
       recurrenceDaysOfWeek: [scheduledAt.getDay()],
@@ -111,9 +129,19 @@ export function CreateClassroomDialog({
   const selectedSubject = subjects.find(
     (subject) => subject.id === form.watch("subjectId"),
   );
+  const eligibleTeachers = teachers.filter(
+    (member) =>
+      member.isActive() &&
+      !member.isInvitation &&
+      TEACHER_ELIGIBLE_ROLES.has(member.role),
+  );
+  const selectedTeacher = eligibleTeachers.find(
+    (member) => member.userId === form.watch("primaryTeacherId"),
+  );
   const submit = form.handleSubmit((value) =>
     onSubmit({
       ...value,
+      primaryTeacherId: value.primaryTeacherId?.trim() || undefined,
       recurrenceEffectiveUntil: value.recurrenceEffectiveUntil || undefined,
     }),
   );
@@ -182,6 +210,45 @@ export function CreateClassroomDialog({
               </Select>
             </Field>
           </div>
+          {eligibleTeachers.length > 0 ? (
+            <Field
+              label="Lead teacher"
+              hint="Optional — defaults to organization owner"
+              error={form.formState.errors.primaryTeacherId?.message}
+            >
+              <Select
+                value={
+                  form.watch("primaryTeacherId") || ORG_OWNER_DEFAULT_VALUE
+                }
+                onValueChange={(value) =>
+                  form.setValue(
+                    "primaryTeacherId",
+                    value === ORG_OWNER_DEFAULT_VALUE ? "" : (value ?? ""),
+                    { shouldValidate: true },
+                  )
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <span className="flex-1 truncate text-left">
+                    {selectedTeacher
+                      ? `${selectedTeacher.getDisplayName()}${selectedTeacher.isOwner() ? " (Owner)" : ""}`
+                      : "Organization owner (default)"}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ORG_OWNER_DEFAULT_VALUE}>
+                    Organization owner (default)
+                  </SelectItem>
+                  {eligibleTeachers.map((member) => (
+                    <SelectItem key={member.userId} value={member.userId}>
+                      {member.getDisplayName()}
+                      {member.isOwner() ? " (Owner)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
           <section className="rounded-xl border bg-muted/20 p-4 sm:p-5">
             <div className="mb-5">
               <h3 className="text-sm font-semibold">Weekly schedule</h3>

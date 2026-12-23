@@ -57,6 +57,7 @@ import { CalendarLessonSheet } from "../components/calendar-lesson-sheet";
 import { ScheduleLessonDialog } from "../components/classroom-action-dialogs";
 import { CreateClassroomDialog } from "../components/create-classroom-dialog";
 import { useParentChildrenQuery } from "@/features/parent-workspace";
+import { useOrganizationMembersQuery } from "@/features/organization";
 
 type CalendarView = "week" | "month" | "schedule";
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
@@ -101,6 +102,10 @@ export function CalendarPage() {
   const range = useMemo(() => getRange(anchorDate, view), [anchorDate, view]);
   const classrooms = useClassroomsQuery(organizationId);
   const subjects = useOrganizationSubjectsQuery(organizationId);
+  const canReadMembers = permissions.includes("members:read");
+  const membersQuery = useOrganizationMembersQuery(
+    canReadMembers ? organizationId : undefined,
+  );
   const lessons = useOrganizationCalendarLessonsQuery(organizationId, range);
   const createClassroom = useCreateClassroomMutation(organizationId);
   const scheduleLesson = useScheduleLessonMutation(
@@ -663,6 +668,7 @@ export function CalendarPage() {
           open={Boolean(recurringScheduleDraft)}
           onOpenChange={(open) => !open && setRecurringScheduleDraft(null)}
           subjects={subjects.data ?? []}
+          teachers={membersQuery.data ?? []}
           initialSchedule={recurringScheduleDraft}
           isSubmitting={createClassroom.isPending}
           error={createClassroom.error}
@@ -670,7 +676,7 @@ export function CalendarPage() {
             createClassroom.mutate(
               {
                 ...input,
-                primaryTeacherId: currentUser!.user.id,
+                primaryTeacherId: input.primaryTeacherId || undefined,
                 recurrenceTimezone:
                   Intl.DateTimeFormat().resolvedOptions().timeZone,
               },

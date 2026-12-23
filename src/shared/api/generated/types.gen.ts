@@ -50,6 +50,8 @@ export type RegisterEmailDto = {
     firstName: string;
     lastName: string;
     timezone?: string;
+    inviteToken?: string;
+    inviteKind?: 'organization' | 'parent';
 };
 
 export type LoginDto = {
@@ -601,7 +603,7 @@ export type MarketplaceOrganizationDetailDto = {
 export type CreateClassroomDto = {
     name: string;
     subjectId: string;
-    primaryTeacherId: string;
+    primaryTeacherId?: string;
     lessonDurationMins: number;
     maxStudents?: number;
     recurrenceDaysOfWeek?: Array<number>;
