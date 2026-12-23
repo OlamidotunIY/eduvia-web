@@ -86,7 +86,14 @@ export function OrganizationInviteAcceptPage() {
 
   const handleAuthRedirect = (targetPath: string) => {
     saveAuthReturnTo(returnTo);
-    navigate(`${targetPath}?returnTo=${encodeURIComponent(returnTo)}`);
+    const params = new URLSearchParams({ returnTo });
+    if (preview?.role) {
+      params.set(
+        "role",
+        preview.role.toLowerCase() === "parent" ? "parent" : "teacher",
+      );
+    }
+    navigate(`${targetPath}?${params.toString()}`);
   };
 
   const handleAccept = async () => {

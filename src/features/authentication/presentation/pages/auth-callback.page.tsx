@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { APP_ROUTES } from '@/shared/constant/routes.constants';
 import { authStore, globalLoadingStore } from '@/shared/store';
 import {
   refreshCurrentUser,
@@ -139,8 +138,11 @@ export function AuthCallbackPage() {
       refreshExpiresAt: session.props.refreshTokenExpiresAt,
       sessionId: session.props.sessionId,
     });
-    globalLoadingStore.getState().hide();
-    navigate(APP_ROUTES.ONBOARDING, { replace: true });
+    void (async () => {
+      const currentUser = await refreshCurrentUser().catch(() => null);
+      globalLoadingStore.getState().hide();
+      navigate(resolvePostAuthDestination(currentUser), { replace: true });
+    })();
   }, [navigate, registration.data?.session]);
 
   return (

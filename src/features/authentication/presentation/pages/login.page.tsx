@@ -10,6 +10,7 @@ import {
 } from "../../application";
 import { GoogleAuthSection } from "../components/google-auth-section";
 import { LoginForm } from "../components/login-form";
+import { PendingInviteBanner } from "../components/pending-invite-banner";
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
@@ -39,6 +40,7 @@ export function LoginPage() {
         </h1>
 
         <div className="mt-6 w-full">
+          <PendingInviteBanner explicitReturnTo={searchParams.get("returnTo")} />
           <LoginForm />
 
           <FieldSeparator className="my-5">or</FieldSeparator>
@@ -49,7 +51,11 @@ export function LoginPage() {
         <p className="mt-6 text-center text-sm text-muted-foreground">
           New to Eduvia?{" "}
           <Link
-            to={APP_ROUTES.SIGNUP}
+            to={
+              searchParams.get("returnTo")
+                ? `${APP_ROUTES.SIGNUP}?returnTo=${encodeURIComponent(searchParams.get("returnTo")!)}`
+                : APP_ROUTES.SIGNUP
+            }
             className="font-medium text-primary hover:underline"
           >
             Create an account

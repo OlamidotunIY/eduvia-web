@@ -1,6 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { Building2, Eye, EyeOff, Loader2, Users } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import { COUNTRY_OPTIONS, type CountryOption } from "@/shared/lib/countries";
@@ -33,6 +33,10 @@ import {
 } from "../../application";
 import { signupSchema } from "../schemas/auth.schemas";
 import { AuthErrorBanner } from "./auth-error-banner";
+import {
+  parsePendingInviteContext,
+  type ResolvedInviteContext,
+} from "./pending-invite-banner";
 
 const ROLE_OPTIONS = [
   {
@@ -49,7 +53,11 @@ const ROLE_OPTIONS = [
   },
 ];
 
-export function SignupForm() {
+interface SignupFormProps {
+  inviteContext?: ResolvedInviteContext | null;
+}
+
+export function SignupForm({ inviteContext }: SignupFormProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const registrationMutation = useEmailRegistrationMutation();
@@ -59,12 +67,23 @@ export function SignupForm() {
   const roleParam = searchParams.get("role");
   const modeParam = searchParams.get("mode");
   const returnToParam = searchParams.get("returnTo");
+  const parsedInvite = parsePendingInviteContext(returnToParam);
+  const lockedInviteRole: "teacher" | "parent" | null =
+    inviteContext?.role ??
+    (parsedInvite?.kind === "parent"
+      ? "parent"
+      : roleParam === "parent"
+        ? "parent"
+        : roleParam === "teacher" && parsedInvite
+          ? "teacher"
+          : null);
   const initialRole: "teacher" | "parent" =
-    roleParam === "parent"
+    lockedInviteRole ??
+    (roleParam === "parent"
       ? "parent"
       : roleParam === "teacher" || modeParam === "create_org"
         ? "teacher"
-        : "teacher";
+        : "teacher");
 
   const form = useForm({
     defaultValues: {
@@ -79,8 +98,9 @@ export function SignupForm() {
       onSubmit: signupSchema,
     },
     onSubmit: async ({ value }) => {
+      const effectiveRole = lockedInviteRole ?? value.role;
       setErrorMessage(null);
-      savePreferredOnboardingRole(value.role);
+      savePreferredOnboardingRole(effectiveRole);
       saveSignupCountry(value.country);
       if (returnToParam) {
         saveAuthReturnTo(returnToParam);
@@ -96,6 +116,12 @@ export function SignupForm() {
           email: value.email.trim(),
           password: value.password,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          ...(parsedInvite
+            ? {
+                inviteToken: parsedInvite.token,
+                inviteKind: parsedInvite.kind,
+              }
+            : {}),
         });
 
         navigate(
@@ -111,6 +137,12 @@ export function SignupForm() {
       }
     },
   });
+
+  useEffect(() => {
+    if (lockedInviteRole) {
+      form.setFieldValue("role", lockedInviteRole);
+    }
+  }, [form, lockedInviteRole]);
 
   return (
     <form
@@ -304,54 +336,56 @@ export function SignupForm() {
           }}
         </form.Field>
 
-        <form.Field name="role">
-          {(field) => {
-            const isInvalid =
-              field.state.meta.isTouched && field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel>
-                  Your role<span className="text-destructive">*</span>
-                </FieldLabel>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {ROLE_OPTIONS.map((option) => {
-                    const Icon = option.icon;
-                    const selected = field.state.value === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => field.handleChange(option.value)}
-                        className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "border-border bg-card hover:bg-muted/40"
-                        }`}
-                      >
-                        <div className="flex w-full items-center gap-2">
-                          <Icon
-                            className={`size-4 ${
-                              selected
-                                ? "text-primary"
-                                : "text-muted-foreground"
-                            }`}
-                          />
-                          <span className="text-sm font-medium text-foreground">
-                            {option.title}
+        {!lockedInviteRole && (
+          <form.Field name="role">
+            {(field) => {
+              const isInvalid =
+                field.state.meta.isTouched && field.state.meta.errors.length > 0;
+              return (
+                <Field data-invalid={isInvalid}>
+                  <FieldLabel>
+                    Your role<span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {ROLE_OPTIONS.map((option) => {
+                      const Icon = option.icon;
+                      const selected = field.state.value === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => field.handleChange(option.value)}
+                          className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors cursor-pointer ${
+                            selected
+                              ? "border-primary bg-primary/5 ring-1 ring-primary"
+                              : "border-border bg-card hover:bg-muted/40"
+                          }`}
+                        >
+                          <div className="flex w-full items-center gap-2">
+                            <Icon
+                              className={`size-4 ${
+                                selected
+                                  ? "text-primary"
+                                  : "text-muted-foreground"
+                              }`}
+                            />
+                            <span className="text-sm font-medium text-foreground">
+                              {option.title}
+                            </span>
+                          </div>
+                          <span className="text-xs leading-snug text-muted-foreground">
+                            {option.description}
                           </span>
-                        </div>
-                        <span className="text-xs leading-snug text-muted-foreground">
-                          {option.description}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
-            );
-          }}
-        </form.Field>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <FieldError errors={field.state.meta.errors} />
+                </Field>
+              );
+            }}
+          </form.Field>
+        )}
 
         <Button
           type="submit"

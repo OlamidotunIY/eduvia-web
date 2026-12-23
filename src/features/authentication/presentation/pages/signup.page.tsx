@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import { FieldSeparator } from "@/shared/ui/field";
@@ -11,11 +11,17 @@ import {
   savePreferredOnboardingRole,
 } from "../../application";
 import { GoogleAuthSection } from "../components/google-auth-section";
+import {
+  PendingInviteBanner,
+  type ResolvedInviteContext,
+} from "../components/pending-invite-banner";
 import { SignupBenefitsPanel } from "../components/signup-benefits-panel";
 import { SignupForm } from "../components/signup-form";
 
 export function SignupPage() {
   const [searchParams] = useSearchParams();
+  const [inviteContext, setInviteContext] =
+    useState<ResolvedInviteContext | null>(null);
 
   useEffect(() => {
     const returnTo = searchParams.get("returnTo");
@@ -47,7 +53,11 @@ export function SignupPage() {
           <p className="ml-auto text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
-              to={APP_ROUTES.LOGIN}
+              to={
+                searchParams.get("returnTo")
+                  ? `${APP_ROUTES.LOGIN}?returnTo=${encodeURIComponent(searchParams.get("returnTo")!)}`
+                  : APP_ROUTES.LOGIN
+              }
               className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 hover:text-primary"
             >
               <span>Sign in</span>
@@ -61,13 +71,20 @@ export function SignupPage() {
             Sign up for Eduvia
           </h1>
 
-          <div className="mt-6">
+          <div className="mt-4">
+            <PendingInviteBanner
+              explicitReturnTo={searchParams.get("returnTo")}
+              onResolved={setInviteContext}
+            />
+          </div>
+
+          <div className="mt-4">
             <GoogleAuthSection intent="signup" />
           </div>
 
           <FieldSeparator className="my-5">or</FieldSeparator>
 
-          <SignupForm />
+          <SignupForm inviteContext={inviteContext} />
         </div>
       </div>
     </div>

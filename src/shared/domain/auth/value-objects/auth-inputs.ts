@@ -7,6 +7,8 @@ export interface EmailRegistration extends LoginCredentials {
   firstName: string
   lastName: string
   timezone: string
+  inviteToken?: string
+  inviteKind?: 'organization' | 'parent'
 }
 
 export interface VerifyEmailCode {
