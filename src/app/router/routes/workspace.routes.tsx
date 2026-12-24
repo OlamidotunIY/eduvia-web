@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from "react-router-dom";
 import { AuthGuard, CommandCenterGuard, RoleGuard } from "@/app/guard";
 import { RoleLayout } from "@/app/shell";
+import { FeatureRouteGuard } from "@/shared/composites/rbac";
 import { CommandCenterPage } from "@/features/command-center";
 import { PlaceholderPage } from "@/features/dashboard";
 import {
@@ -55,7 +56,9 @@ export const workspaceRoutes: RouteObject[] = [
         path: APP_ROUTES.COMMAND_CENTER,
         element: (
           <CommandCenterGuard>
-            <CommandCenterPage />
+            <FeatureRouteGuard feature="ai.commandCenter">
+              <CommandCenterPage />
+            </FeatureRouteGuard>
           </CommandCenterGuard>
         ),
       },
@@ -63,7 +66,9 @@ export const workspaceRoutes: RouteObject[] = [
         path: `${APP_ROUTES.COMMAND_CENTER}/:conversationId`,
         element: (
           <CommandCenterGuard>
-            <CommandCenterPage />
+            <FeatureRouteGuard feature="ai.commandCenter">
+              <CommandCenterPage />
+            </FeatureRouteGuard>
           </CommandCenterGuard>
         ),
       },
@@ -75,52 +80,182 @@ export const workspaceRoutes: RouteObject[] = [
           </CommandCenterGuard>
         ),
       },
-      { path: APP_ROUTES.CLASSROOMS, element: <ClassroomsPage /> },
+      {
+        path: APP_ROUTES.CLASSROOMS,
+        element: (
+          <FeatureRouteGuard feature="teaching.classrooms">
+            <ClassroomsPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: `${APP_ROUTES.CLASSROOMS}/:classroomId`,
-        element: <ClassroomDetailPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.classrooms">
+            <ClassroomDetailPage />
+          </FeatureRouteGuard>
+        ),
       },
       {
         path: `${APP_ROUTES.LESSONS}/:lessonId`,
-        element: <LessonDetailPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.lessons">
+            <LessonDetailPage />
+          </FeatureRouteGuard>
+        ),
       },
       {
         path: `${APP_ROUTES.LESSONS}/:lessonId/board`,
-        element: <LessonBoardPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.lessons">
+            <LessonBoardPage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.CALENDAR, element: <CalendarPage /> },
-      { path: APP_ROUTES.CURRICULUM, element: <CurriculumPage /> },
+      {
+        path: APP_ROUTES.CALENDAR,
+        element: (
+          <FeatureRouteGuard feature="teaching.lessons">
+            <CalendarPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.CURRICULUM,
+        element: (
+          <FeatureRouteGuard feature="teaching.curriculum">
+            <CurriculumPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: `${APP_ROUTES.CURRICULUM}/:curriculumId`,
-        element: <CurriculumDetailPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.curriculum">
+            <CurriculumDetailPage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.SUBJECTS, element: <SubjectsPage /> },
-      { path: APP_ROUTES.MEMBERS, element: <TeamMembersPage /> },
-      { path: APP_ROUTES.PARENTS, element: <OrganizationParentsPage /> },
-      { path: APP_ROUTES.ROLES, element: <RolesPermissionsPage /> },
-      { path: APP_ROUTES.APPLICATIONS, element: <ApplicationsPage /> },
+      {
+        path: APP_ROUTES.SUBJECTS,
+        element: (
+          <FeatureRouteGuard feature="org.subjects">
+            <SubjectsPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.MEMBERS,
+        element: (
+          <FeatureRouteGuard feature="org.members">
+            <TeamMembersPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.PARENTS,
+        element: (
+          <FeatureRouteGuard feature="org.parents">
+            <OrganizationParentsPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.ROLES,
+        element: (
+          <FeatureRouteGuard feature="org.roles">
+            <RolesPermissionsPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.APPLICATIONS,
+        element: (
+          <FeatureRouteGuard feature="org.applications">
+            <ApplicationsPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS,
-        element: <OrganizationMarketplaceSettingsPage />,
+        element: (
+          <FeatureRouteGuard feature="org.profileMarketplace">
+            <OrganizationMarketplaceSettingsPage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.ANALYTICS, element: <AnalyticsPage /> },
-      { path: APP_ROUTES.STUDENT_PROGRESS, element: <StudentProgressHubPage /> },
+      {
+        path: APP_ROUTES.ANALYTICS,
+        element: (
+          <FeatureRouteGuard feature="org.analytics">
+            <AnalyticsPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.STUDENT_PROGRESS,
+        element: (
+          <FeatureRouteGuard feature="learners.progress">
+            <StudentProgressHubPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: `${APP_ROUTES.STUDENT_PROGRESS}/:studentId`,
-        element: <StudentProgressProfilePage />,
+        element: (
+          <FeatureRouteGuard feature="learners.progress">
+            <StudentProgressProfilePage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.LESSON_REPORTS, element: <LessonReportsHubPage /> },
+      {
+        path: APP_ROUTES.LESSON_REPORTS,
+        element: (
+          <FeatureRouteGuard feature="teaching.reports">
+            <LessonReportsHubPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: `${APP_ROUTES.LESSON_REPORTS}/:reportId`,
-        element: <LessonReportDetailPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.reports">
+            <LessonReportDetailPage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.QUESTIONS, element: <QuestionsPage /> },
+      {
+        path: APP_ROUTES.QUESTIONS,
+        element: (
+          <FeatureRouteGuard feature="teaching.questions">
+            <QuestionsPage />
+          </FeatureRouteGuard>
+        ),
+      },
       {
         path: `${APP_ROUTES.QUESTIONS}/:questionId`,
-        element: <QuestionDetailPage />,
+        element: (
+          <FeatureRouteGuard feature="teaching.questions">
+            <QuestionDetailPage />
+          </FeatureRouteGuard>
+        ),
       },
-      { path: APP_ROUTES.MESSAGES, element: <MessagesPage /> },
-      { path: `${APP_ROUTES.MESSAGES}/:conversationId`, element: <MessagesPage /> },
+      {
+        path: APP_ROUTES.MESSAGES,
+        element: (
+          <FeatureRouteGuard feature="communication.messages">
+            <MessagesPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: `${APP_ROUTES.MESSAGES}/:conversationId`,
+        element: (
+          <FeatureRouteGuard feature="communication.messages">
+            <MessagesPage />
+          </FeatureRouteGuard>
+        ),
+      },
       { path: APP_ROUTES.NOTIFICATIONS, element: <NotificationsPage /> },
       { path: APP_ROUTES.CHILDREN, element: <MyChildrenPage /> },
       { path: APP_ROUTES.CHILDREN_PROGRESS, element: <ChildrenProgressPage /> },

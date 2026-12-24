@@ -1,6 +1,7 @@
 import { Plus, Settings2, Sparkles, X } from "lucide-react";
 import type { AiConversation } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
+import { useFeature } from "@/shared/composites/rbac";
 import { DrawerConversationSelector } from "./drawer-conversation-selector";
 
 interface DrawerHeaderProps {
@@ -22,6 +23,8 @@ export function DrawerHeader({
   onTogglePolicies,
   onClose,
 }: DrawerHeaderProps) {
+  const delegationAccess = useFeature("ai.delegation");
+
   return (
     <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -57,15 +60,17 @@ export function DrawerHeader({
         >
           <Plus className="size-4" />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Delegation policies"
-          onClick={onTogglePolicies}
-        >
-          <Settings2 className="size-4" />
-        </Button>
+        {delegationAccess.canManage && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Delegation policies"
+            onClick={onTogglePolicies}
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

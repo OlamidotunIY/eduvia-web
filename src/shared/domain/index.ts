@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./rbac";
 export * from "./billing";
 export * from "./organization";
 export * from "./marketplace";

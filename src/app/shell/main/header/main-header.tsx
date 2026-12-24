@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
 import { aiDrawerStore, sessionStore } from "@/shared/store";
+import { useFeature } from "@/shared/composites/rbac";
 import { useUnreadNotificationCountQuery } from "@/features/notifications";
 import { useMainHeaderSlot } from "./main-header-slot";
 import { GlobalBreadcrumbs } from "./global-breadcrumbs";
@@ -22,6 +23,7 @@ export function MainHeader() {
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
   const userType = sessionStore((state) => state.currentUser?.user.userType);
   const toggleAiDrawer = aiDrawerStore((state) => state.toggle);
+  const aiAccess = useFeature("ai.commandCenter");
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-background/95 backdrop-blur-xs pr-4 md:pr-6 pl-0">
@@ -50,7 +52,7 @@ export function MainHeader() {
           </Button>
         )}
 
-        {userType === "teacher" && !isCommandCenterPage && (
+        {userType === "teacher" && aiAccess.canView && !isCommandCenterPage && (
           <Button
             type="button"
             variant="outline"

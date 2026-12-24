@@ -3,6 +3,8 @@ export type EduviaRole = 'pending' | 'teacher' | 'parent' | 'student' | 'admin'
 export type OrganizationPermission =
   | 'organization:read'
   | 'organization:update'
+  | 'organization:scheduling:manage'
+  | 'organization:policy:read'
   | 'organization:policy:update'
   | 'organization:marketplace:manage'
   | 'roles:read'
@@ -10,6 +12,8 @@ export type OrganizationPermission =
   | 'members:read'
   | 'members:invite'
   | 'members:manage'
+  | 'parents:read'
+  | 'parents:manage'
   | 'applications:read'
   | 'applications:review'
   | 'subjects:read'
@@ -44,6 +48,8 @@ export type OrganizationPermission =
   | 'conversations:manage'
   | 'billing:read'
   | 'billing:manage'
+  | 'ai:assistant:use'
+  | 'ai:delegation:manage'
 
 export interface OrganizationMembership {
   id: string

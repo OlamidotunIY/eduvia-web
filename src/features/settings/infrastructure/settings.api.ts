@@ -1,4 +1,11 @@
 import { apiClient } from '@/shared/api';
+import type {
+  OrganizationPolicyResponseDto,
+  OrganizationSettingsResponseDto,
+  SetTeacherAvailabilityDto,
+  UpdateOrganizationSettingsDto,
+  UpdatePolicyDto,
+} from '@/shared/api/generated';
 
 export interface CatalogOption {
   value: string;
@@ -44,7 +51,14 @@ export interface UserSettingsPayload {
     instantBooking?: boolean;
     aiReportDrafts?: boolean;
     payoutSchedule?: string;
-    bankAccount?: string;
+    bankAccount?: string | null;
+    bookingPolicy?: {
+      maxLessonsPerDay?: number;
+      maxAdvanceBookingDays?: number;
+      personalBufferMins?: number;
+      requireManualConfirmation?: boolean;
+      bookingInstructions?: string;
+    };
   };
   family: {
     requireApproval?: boolean;
@@ -166,4 +180,54 @@ export const settingsApi = {
 
   revokeSession: (sessionId: string) =>
     apiClient.delete(`/auth/sessions/${sessionId}`).then((r) => r.data),
+
+  getOrgSettings: (orgId: string) =>
+    apiClient
+      .get<OrganizationSettingsResponseDto>(`/organizations/${orgId}/settings`)
+      .then((r) => r.data),
+
+  updateOrgSettings: (orgId: string, body: UpdateOrganizationSettingsDto) =>
+    apiClient
+      .patch<OrganizationSettingsResponseDto>(
+        `/organizations/${orgId}/settings`,
+        body,
+      )
+      .then((r) => r.data),
+
+  getOrgPolicy: (orgId: string) =>
+    apiClient
+      .get<OrganizationPolicyResponseDto>(`/organizations/${orgId}/policy`)
+      .then((r) => r.data),
+
+  updateOrgPolicy: (orgId: string, body: UpdatePolicyDto) =>
+    apiClient
+      .patch<OrganizationPolicyResponseDto>(
+        `/organizations/${orgId}/policy`,
+        body,
+      )
+      .then((r) => r.data),
+
+  getTeacherAvailability: (orgId: string, teacherId: string) =>
+    apiClient
+      .get<{
+        slots?: Array<{
+          dayOfWeek: number;
+          startTime: string;
+          endTime: string;
+        }>;
+      }>(`/teachers/${teacherId}/availability`, {
+        headers: { 'x-organization-id': orgId },
+      })
+      .then((r) => r.data),
+
+  setTeacherAvailability: (
+    orgId: string,
+    teacherId: string,
+    body: SetTeacherAvailabilityDto,
+  ) =>
+    apiClient
+      .put(`/teachers/${teacherId}/availability`, body, {
+        headers: { 'x-organization-id': orgId },
+      })
+      .then((r) => r.data),
 };

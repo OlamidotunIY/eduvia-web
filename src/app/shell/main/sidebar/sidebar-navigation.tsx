@@ -22,7 +22,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
-import type { EduviaRole, OrganizationPermission } from '@/shared/domain'
+import type { AppFeatureId, EduviaRole, OrganizationPermission } from '@/shared/domain'
+import { useFeatureAccess } from '@/shared/composites/rbac'
 import { APP_ROUTES } from '@/shared/constant/routes.constants'
 import {
   sessionStore,
@@ -39,31 +40,31 @@ import {
 } from '@/shared/ui/sidebar'
 
 type WorkspaceRole = Exclude<EduviaRole, 'pending'>
-type NavigationItem = { label: string; to: string; icon: LucideIcon; requiredPermission?: OrganizationPermission }
+type NavigationItem = { label: string; to: string; icon: LucideIcon; featureId?: AppFeatureId }
 type NavigationGroup = { label?: string; items: NavigationItem[] }
 
 const teacherGroups: NavigationGroup[] = [
   {
     items: [
-      { label: 'Command Center', to: APP_ROUTES.DASHBOARD, icon: Command },
-      { label: 'Marketplace & Listing', to: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS, icon: Compass, requiredPermission: 'organization:update' },
+      { label: 'Command Center', to: APP_ROUTES.DASHBOARD, icon: Command, featureId: 'ai.commandCenter' },
+      { label: 'Marketplace & Listing', to: APP_ROUTES.ORGANIZATION_MARKETPLACE_SETTINGS, icon: Compass, featureId: 'org.profileMarketplace' },
     ],
   },
   {
     label: 'Teaching',
     items: [
-      { label: 'Classrooms', to: '/classrooms', icon: School, requiredPermission: 'classrooms:read' },
-      { label: 'Calendar', to: '/calendar', icon: CalendarDays, requiredPermission: 'lessons:read' },
-      { label: 'Curriculum', to: '/curriculum', icon: BookOpen, requiredPermission: 'curriculum:read' },
-      { label: 'Question Bank', to: '/questions', icon: LibraryBig, requiredPermission: 'questions:read' },
-      { label: 'Lesson Reports', to: '/lesson-reports', icon: FileText, requiredPermission: 'reports:read' },
+      { label: 'Classrooms', to: '/classrooms', icon: School, featureId: 'teaching.classrooms' },
+      { label: 'Calendar', to: '/calendar', icon: CalendarDays, featureId: 'teaching.lessons' },
+      { label: 'Curriculum', to: '/curriculum', icon: BookOpen, featureId: 'teaching.curriculum' },
+      { label: 'Question Bank', to: '/questions', icon: LibraryBig, featureId: 'teaching.questions' },
+      { label: 'Lesson Reports', to: '/lesson-reports', icon: FileText, featureId: 'teaching.reports' },
     ],
   },
-  { label: 'Learners', items: [{ label: 'Student Progress', to: '/student-progress', icon: BarChart3, requiredPermission: 'progress:read' }] },
+  { label: 'Learners', items: [{ label: 'Student Progress', to: '/student-progress', icon: BarChart3, featureId: 'learners.progress' }] },
   {
     label: 'Communication',
     items: [
-      { label: 'Messages', to: '/messages', icon: MessageSquare, requiredPermission: 'conversations:read' },
+      { label: 'Messages', to: '/messages', icon: MessageSquare, featureId: 'communication.messages' },
     ],
   },
 ]
@@ -71,12 +72,12 @@ const teacherGroups: NavigationGroup[] = [
 const organizationManagementGroup: NavigationGroup = {
   label: 'Organization',
   items: [
-    { label: 'Parents', to: APP_ROUTES.PARENTS, icon: HeartHandshake },
-    { label: 'Team & Members', to: '/organization/members', icon: UsersRound, requiredPermission: 'members:read' },
-    { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, requiredPermission: 'roles:read' },
-    { label: 'Applications', to: '/organization/applications', icon: UserCheck, requiredPermission: 'applications:read' },
-    { label: 'Subjects', to: '/organization/subjects', icon: BookOpen, requiredPermission: 'subjects:read' },
-    { label: 'Analytics', to: '/organization/analytics', icon: BarChart3, requiredPermission: 'analytics:read' },
+    { label: 'Parents', to: APP_ROUTES.PARENTS, icon: HeartHandshake, featureId: 'org.parents' },
+    { label: 'Team & Members', to: '/organization/members', icon: UsersRound, featureId: 'org.members' },
+    { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, featureId: 'org.roles' },
+    { label: 'Applications', to: '/organization/applications', icon: UserCheck, featureId: 'org.applications' },
+    { label: 'Subjects', to: '/organization/subjects', icon: BookOpen, featureId: 'org.subjects' },
+    { label: 'Analytics', to: '/organization/analytics', icon: BarChart3, featureId: 'org.analytics' },
   ],
 }
 
@@ -149,9 +150,17 @@ const adminGroups: NavigationGroup[] = [
   },
 ]
 
-function groupsForRole(role: WorkspaceRole, permissions: OrganizationPermission[] = []): NavigationGroup[] {
+function useGroupsForRole(role: WorkspaceRole): NavigationGroup[] {
+  const access = useFeatureAccess()
   if (role === 'teacher') {
-    return filterByPermissions([...teacherGroups, organizationManagementGroup], permissions)
+    return [...teacherGroups, organizationManagementGroup]
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => !item.featureId || access.canView(item.featureId),
+        ),
+      }))
+      .filter((group) => group.items.length > 0)
   }
   if (role === 'parent') return parentGroups
   if (role === 'student') return studentGroups
@@ -184,20 +193,17 @@ function SidebarNavigationItem({ item }: { item: NavigationItem }) {
   )
 }
 
-export function SidebarNavigation({ role, permissions }: { role: WorkspaceRole; permissions?: OrganizationPermission[] }) {
-  const [mainGroup] = groupsForRole(role, permissions)
+export function SidebarNavigation({ role }: { role: WorkspaceRole; permissions?: OrganizationPermission[] }) {
+  const groups = useGroupsForRole(role)
+  const mainGroup = groups[0]
+  if (!mainGroup || mainGroup.label) return null
   return <NavigationGroup group={mainGroup} />
 }
 
-export function SidebarProductNavigation({ role, permissions }: { role: WorkspaceRole; permissions?: OrganizationPermission[] }) {
-  return <>{groupsForRole(role, permissions).slice(1).map((group) => <NavigationGroup key={group.label} group={group} />)}</>
-}
-
-function filterByPermissions(groups: NavigationGroup[], permissions: OrganizationPermission[]): NavigationGroup[] {
-  const effectivePermissions = new Set(permissions)
-  return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => !item.requiredPermission || effectivePermissions.has(item.requiredPermission)) }))
-    .filter((group) => group.items.length > 0)
+export function SidebarProductNavigation({ role }: { role: WorkspaceRole; permissions?: OrganizationPermission[] }) {
+  const groups = useGroupsForRole(role)
+  const rest = groups[0] && !groups[0].label ? groups.slice(1) : groups
+  return <>{rest.map((group) => <NavigationGroup key={group.label ?? group.items[0]?.to} group={group} />)}</>
 }
 
 function NavigationGroup({ group }: { group: NavigationGroup }) {

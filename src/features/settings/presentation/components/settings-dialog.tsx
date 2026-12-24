@@ -2,21 +2,28 @@ import { useState, useMemo, useEffect } from "react";
 import {
   Award,
   Bell,
-  BookOpen,
+  CalendarCheck2,
+  CalendarClock,
   Camera,
   ChevronRight,
+  Clock,
   Cpu,
   CreditCard,
   Grid,
   KeyRound,
+  Landmark,
   Palette,
   Receipt,
   Search,
+  ShieldCheck,
+  Tag,
   User,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "cn";
 import { sessionStore } from "@/shared/store";
+import { useFeatureAccess } from "@/shared/composites/rbac";
 import {
   Dialog,
   DialogContent,
@@ -31,8 +38,6 @@ import type { SettingsSectionId } from "../../domain/settings.types";
 import { GeneralProfilePanel } from "./panels/general-profile-panel";
 import { EducatorProfilePanel } from "./panels/educator-profile-panel";
 import { SecurityPanel } from "./panels/security-panel";
-import { AiTokensPanel } from "./panels/ai-tokens-panel";
-import { OrgBillingPanel } from "./panels/org-billing-panel";
 import { PaymentMethodsPanel } from "./panels/payment-methods-panel";
 import { BillingPanel } from "./panels/billing-panel";
 import { NotificationSettingsPanel } from "./panels/notifications-panel";
@@ -40,7 +45,16 @@ import { AppearancePanel } from "./panels/appearance-panel";
 import { LearningBoardPanel } from "./panels/learning-board-panel";
 import { AudioVideoPanel } from "./panels/audio-video-panel";
 import { FamilyPreferencesPanel } from "./panels/family-panel";
-import { TeachingPreferencesPanel } from "./panels/teaching-panel";
+import { TeacherPayoutsPanel } from "./panels/teacher-payouts-panel";
+import { TeacherAvailabilityPanel } from "./panels/teacher-availability-panel";
+import { TeacherBookingPolicyPanel } from "./panels/teacher-booking-policy-panel";
+import { OrgSchedulingPanel } from "./panels/org-scheduling-panel";
+import { OrgPoliciesPanel } from "./panels/org-policies-panel";
+import { OrgSubscriptionPanel } from "./panels/org-subscription-panel";
+import { OrgPaymentMethodsPanel } from "./panels/org-payment-methods-panel";
+import { OrgTuitionPlansPanel } from "./panels/org-tuition-plans-panel";
+import { OrgWalletPayoutsPanel } from "./panels/org-wallet-payouts-panel";
+import { OrgInvoicesRefundsPanel } from "./panels/org-invoices-refunds-panel";
 
 interface SettingsNavGroup {
   title: string;
@@ -53,14 +67,24 @@ interface SettingsNavGroup {
   }[];
 }
 
+function normalizeLegacySection(section: SettingsSectionId): SettingsSectionId {
+  if (section === "teaching") return "teacher-payouts";
+  if (section === "ai-tokens" || section === "org-billing") {
+    return "org-subscription";
+  }
+  return section;
+}
+
 export function SettingsDialog() {
   const { isOpen, closeSettings, activeSection, setActiveSection } =
     useSettingsDialog();
   const currentUser = sessionStore((state) => state.currentUser);
+  const access = useFeatureAccess();
   const userRole = currentUser?.user?.userType ?? "parent";
   const activeOrg = currentUser?.activeOrganization ?? null;
 
   const [searchFilter, setSearchFilter] = useState("");
+  const normalizedSection = normalizeLegacySection(activeSection);
 
   const navigationGroups = useMemo<SettingsNavGroup[]>(() => {
     const groups: SettingsNavGroup[] = [
@@ -112,10 +136,22 @@ export function SettingsDialog() {
               "Personal bio, qualifications, accomplishments, and career record",
           },
           {
-            id: "teaching",
-            label: "Lesson Availability",
-            icon: BookOpen,
-            description: "Session durations, buffers, and AI note drafting",
+            id: "teacher-availability",
+            label: "My Availability",
+            icon: CalendarClock,
+            description: "Weekly teaching hours and open booking slots",
+          },
+          {
+            id: "teacher-booking-policy",
+            label: "Booking Policy",
+            icon: CalendarCheck2,
+            description: "Personal lesson caps, prep buffer, and approval rules",
+          },
+          {
+            id: "teacher-payouts",
+            label: "Payouts",
+            icon: Landmark,
+            description: "Educator settlement schedule and payout reference",
           },
           {
             id: "learning-board",
@@ -135,36 +171,77 @@ export function SettingsDialog() {
     }
 
     if (activeOrg && (userRole === "teacher" || userRole === "admin")) {
-      const permissions = activeOrg.permissions ?? [];
-      const isOwnerOrAdmin =
-        activeOrg.role === "owner" ||
-        activeOrg.role === "admin" ||
-        activeOrg.role === "OrgOwner" ||
-        activeOrg.role === "OrgAdmin";
-      const canManageOrgBilling =
-        permissions.includes("billing:manage") ||
-        permissions.includes("billing:read") ||
-        permissions.includes("organization:update") ||
-        isOwnerOrAdmin;
+      const orgItems: SettingsNavGroup["items"] = [];
 
-      if (canManageOrgBilling) {
+      if (access.canView("org.schedulingAutomation")) {
+        orgItems.push({
+          id: "org-scheduling",
+          label: "Scheduling & Automation",
+          icon: Clock,
+          description:
+            "Default lesson duration, buffer time, and booking automations",
+        });
+      }
+
+      if (access.canView("org.policies")) {
+        orgItems.push({
+          id: "org-policies",
+          label: "Policies",
+          icon: ShieldCheck,
+          description:
+            "Booking notice, cancellation windows, no-show, and report SLAs",
+        });
+      }
+
+      if (access.canView("org.billing.subscription")) {
+        orgItems.push({
+          id: "org-subscription",
+          label: "Subscription & AI Quota",
+          icon: Cpu,
+          description: "Organization SaaS tier, seats, AI quota, and top-ups",
+        });
+      }
+
+      if (access.canView("org.billing.paymentMethods")) {
+        orgItems.push({
+          id: "org-payment-methods",
+          label: "Billing & Payment Methods",
+          icon: CreditCard,
+          description: "Organization saved cards and Stripe billing portal",
+        });
+      }
+
+      if (access.canView("org.billing.tuitionPlans")) {
+        orgItems.push({
+          id: "org-tuition-plans",
+          label: "Tuition Plans",
+          icon: Tag,
+          description: "Parent tuition packages and pricing tiers",
+        });
+      }
+
+      if (access.canView("org.billing.walletPayouts")) {
+        orgItems.push({
+          id: "org-wallet-payouts",
+          label: "Wallet & Payouts",
+          icon: Wallet,
+          description: "Tuition wallet balance, escrow holds, and withdrawals",
+        });
+      }
+
+      if (access.canView("org.billing.invoicesRefunds")) {
+        orgItems.push({
+          id: "org-invoices-refunds",
+          label: "Invoices & Refunds",
+          icon: Receipt,
+          description: "Organization billing invoices, receipts, and refunds",
+        });
+      }
+
+      if (orgItems.length > 0) {
         groups.push({
-          title: `Organization (${activeOrg.name})`,
-          items: [
-            {
-              id: "ai-tokens",
-              label: "AI & Tokens",
-              icon: Cpu,
-              description:
-                "Token balance, top-up packs, and assistant preferences",
-            },
-            {
-              id: "org-billing",
-              label: "Organization Plan",
-              icon: Receipt,
-              description: "Active organization tier, seats, and plan upgrades",
-            },
-          ],
+          title: "Organization",
+          items: orgItems,
         });
       }
     }
@@ -224,9 +301,8 @@ export function SettingsDialog() {
     }
 
     return groups;
-  }, [activeOrg, userRole]);
+  }, [activeOrg, userRole, access]);
 
-  // Filter items if searching in sidebar
   const filteredGroups = useMemo(() => {
     if (!searchFilter.trim()) return navigationGroups;
     const query = searchFilter.toLowerCase();
@@ -252,11 +328,11 @@ export function SettingsDialog() {
 
   const activeItem = useMemo(() => {
     for (const group of navigationGroups) {
-      const found = group.items.find((i) => i.id === activeSection);
+      const found = group.items.find((i) => i.id === normalizedSection);
       if (found) return found;
     }
     return null;
-  }, [navigationGroups, activeSection]);
+  }, [navigationGroups, normalizedSection]);
 
   useEffect(() => {
     if (isOpen && !activeItem) {
@@ -264,20 +340,35 @@ export function SettingsDialog() {
     }
   }, [isOpen, activeItem, setActiveSection]);
 
-  // Render the active panel
   const renderPanel = () => {
-    const safeSection = activeItem ? activeSection : "profile";
+    const safeSection = activeItem ? normalizedSection : "profile";
     switch (safeSection) {
       case "profile":
         return <GeneralProfilePanel />;
       case "teacher-profile":
         return <EducatorProfilePanel />;
+      case "teacher-availability":
+        return <TeacherAvailabilityPanel />;
+      case "teacher-booking-policy":
+        return <TeacherBookingPolicyPanel />;
+      case "teacher-payouts":
+        return <TeacherPayoutsPanel />;
       case "security":
         return <SecurityPanel />;
-      case "ai-tokens":
-        return <AiTokensPanel />;
-      case "org-billing":
-        return <OrgBillingPanel />;
+      case "org-scheduling":
+        return <OrgSchedulingPanel />;
+      case "org-policies":
+        return <OrgPoliciesPanel />;
+      case "org-subscription":
+        return <OrgSubscriptionPanel />;
+      case "org-payment-methods":
+        return <OrgPaymentMethodsPanel />;
+      case "org-tuition-plans":
+        return <OrgTuitionPlansPanel />;
+      case "org-wallet-payouts":
+        return <OrgWalletPayoutsPanel />;
+      case "org-invoices-refunds":
+        return <OrgInvoicesRefundsPanel />;
       case "payment-methods":
         return <PaymentMethodsPanel />;
       case "billing":
@@ -292,8 +383,6 @@ export function SettingsDialog() {
         return <AudioVideoPanel />;
       case "family":
         return <FamilyPreferencesPanel />;
-      case "teaching":
-        return <TeachingPreferencesPanel />;
       default:
         return <GeneralProfilePanel />;
     }
@@ -305,25 +394,20 @@ export function SettingsDialog() {
         showCloseButton={false}
         className="w-full max-w-full h-full max-h-full sm:w-[90%]  sm:max-w-[90%] sm:h-[90%] sm:max-h-[90%] top-0 left-0 translate-x-0 translate-y-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 p-0! gap-0 overflow-hidden flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-border/80 bg-background shadow-2xl"
       >
-        {/* Accessible Dialog Title for Screen Readers */}
         <div className="sr-only">
           <DialogTitle>Account Settings</DialogTitle>
           <DialogDescription>
-            Manage profile, security, payment methods, notifications, and
-            classroom preferences.
+            Manage profile, security, teaching preferences, and organization settings.
           </DialogDescription>
         </div>
 
-        {/* Dialog Body (Two-Column Sidebar Layout on Desktop, Master-Detail on Mobile) */}
         <div className="flex flex-1 min-h-0 overflow-hidden">
-          {/* Sidebar Navigation */}
           <aside
             className={cn(
               "w-full md:w-64 lg:w-72 shrink-0 border-r border-border/60 bg-muted/10 flex flex-col h-full overflow-hidden transition-all",
               mobileView === "content" ? "hidden md:flex" : "flex",
             )}
           >
-            {/* Quick search input */}
             <div className="p-3.5 border-b border-border/40 shrink-0">
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
@@ -336,7 +420,6 @@ export function SettingsDialog() {
               </div>
             </div>
 
-            {/* Scrollable nav list (Enabled independent vertical scrolling as requested) */}
             <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-thin">
               {filteredGroups.map((group) => (
                 <div key={group.title} className="space-y-1">
@@ -346,7 +429,7 @@ export function SettingsDialog() {
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = activeSection === item.id;
+                      const isActive = normalizedSection === item.id;
                       return (
                         <button
                           key={item.id}
@@ -388,7 +471,6 @@ export function SettingsDialog() {
             </div>
           </aside>
 
-          {/* Main Content Area (Scrollable vertical container) */}
           <main
             className={cn(
               "flex-1 min-w-0 h-full overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10 scrollbar-thin bg-background",

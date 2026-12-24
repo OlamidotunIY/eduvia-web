@@ -193,6 +193,45 @@ export type UpdatePolicyDto = {
     reportRequiredWithinHours?: number;
 };
 
+export type OrganizationPolicyResponseDto = {
+    id: string;
+    orgId: string;
+    minimumBookingNoticeHours: number;
+    cancellationWindowHours: number;
+    noShowWaitMinutes: number;
+    autoRescheduleOnNoShow: boolean;
+    lessonPlanRequired: boolean;
+    reportRequiredWithinHours: number;
+};
+
+export type OrganizationSettingsCatalogOptionDto = {
+    value: string;
+    label: string;
+};
+
+export type OrganizationSettingsCatalogDto = {
+    lessonDurations: Array<OrganizationSettingsCatalogOptionDto>;
+    bufferTimes: Array<OrganizationSettingsCatalogOptionDto>;
+};
+
+export type OrganizationSettingsResponseDto = {
+    orgId: string;
+    defaultLessonDurationMins: number;
+    lessonBufferMins: number;
+    aiLessonNoteDrafting: boolean;
+    autoRecordLiveLessons: boolean;
+    instantStudentBooking: boolean;
+    catalog: OrganizationSettingsCatalogDto;
+};
+
+export type UpdateOrganizationSettingsDto = {
+    defaultLessonDurationMins?: number;
+    lessonBufferMins?: number;
+    aiLessonNoteDrafting?: boolean;
+    autoRecordLiveLessons?: boolean;
+    instantStudentBooking?: boolean;
+};
+
 export type CreateSubjectDto = {
     name: string;
     platformSubjectId?: string;
@@ -374,7 +413,7 @@ export type OrganizationRoleResponseDto = {
     /**
      * Role permissions
      */
-    permissions: Array<'organization:read' | 'organization:update' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
+    permissions: Array<'organization:read' | 'organization:update' | 'organization:scheduling:manage' | 'organization:policy:read' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'parents:read' | 'parents:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
     /**
      * Whether the role is a system-defined role
      */
@@ -397,7 +436,7 @@ export type OrganizationPermissionResponseDto = {
     /**
      * Permission key
      */
-    id: 'organization:read' | 'organization:update' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage';
+    id: 'organization:read' | 'organization:update' | 'organization:scheduling:manage' | 'organization:policy:read' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'parents:read' | 'parents:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage';
     /**
      * Human-readable permission name
      */
@@ -424,7 +463,7 @@ export type CreateOrganizationRoleDto = {
     /**
      * Role permissions
      */
-    permissions: Array<'organization:read' | 'organization:update' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
+    permissions: Array<'organization:read' | 'organization:update' | 'organization:scheduling:manage' | 'organization:policy:read' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'parents:read' | 'parents:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
 };
 
 export type UpdateOrganizationRoleDto = {
@@ -439,7 +478,7 @@ export type UpdateOrganizationRoleDto = {
     /**
      * Role permissions
      */
-    permissions: Array<'organization:read' | 'organization:update' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
+    permissions: Array<'organization:read' | 'organization:update' | 'organization:scheduling:manage' | 'organization:policy:read' | 'organization:policy:update' | 'organization:marketplace:manage' | 'roles:read' | 'roles:manage' | 'members:read' | 'members:invite' | 'members:manage' | 'parents:read' | 'parents:manage' | 'applications:read' | 'applications:review' | 'subjects:read' | 'subjects:create' | 'subjects:update' | 'classrooms:read' | 'classrooms:create' | 'classrooms:update' | 'classrooms:manage_students' | 'lessons:read' | 'lessons:schedule' | 'lessons:manage' | 'curriculum:read' | 'curriculum:manage' | 'questions:read' | 'questions:create' | 'questions:update' | 'questions:delete' | 'questions:publish' | 'assessments:read' | 'assessments:create' | 'assessments:mark' | 'assessments:finalize' | 'reports:read' | 'reports:create' | 'reports:update' | 'reports:submit' | 'reports:approve_ai' | 'progress:read' | 'analytics:read' | 'conversations:read' | 'conversations:manage' | 'billing:read' | 'billing:manage' | 'ai:assistant:use' | 'ai:delegation:manage'>;
 };
 
 export type ChangeMemberRoleDto = {
@@ -2454,6 +2493,21 @@ export type OrganizationListOnMarketplaceResponses = {
 
 export type OrganizationListOnMarketplaceResponse = OrganizationListOnMarketplaceResponses[keyof OrganizationListOnMarketplaceResponses];
 
+export type OrganizationGetPolicyData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/organizations/{organizationId}/policy';
+};
+
+export type OrganizationGetPolicyResponses = {
+    200: OrganizationPolicyResponseDto;
+};
+
+export type OrganizationGetPolicyResponse = OrganizationGetPolicyResponses[keyof OrganizationGetPolicyResponses];
+
 export type OrganizationUpdatePolicyData = {
     body: UpdatePolicyDto;
     path: {
@@ -2464,12 +2518,40 @@ export type OrganizationUpdatePolicyData = {
 };
 
 export type OrganizationUpdatePolicyResponses = {
-    200: {
-        [key: string]: unknown;
-    };
+    200: OrganizationPolicyResponseDto;
 };
 
 export type OrganizationUpdatePolicyResponse = OrganizationUpdatePolicyResponses[keyof OrganizationUpdatePolicyResponses];
+
+export type OrganizationGetSettingsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/organizations/{organizationId}/settings';
+};
+
+export type OrganizationGetSettingsResponses = {
+    200: OrganizationSettingsResponseDto;
+};
+
+export type OrganizationGetSettingsResponse = OrganizationGetSettingsResponses[keyof OrganizationGetSettingsResponses];
+
+export type OrganizationUpdateSettingsData = {
+    body: UpdateOrganizationSettingsDto;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/organizations/{organizationId}/settings';
+};
+
+export type OrganizationUpdateSettingsResponses = {
+    200: OrganizationSettingsResponseDto;
+};
+
+export type OrganizationUpdateSettingsResponse = OrganizationUpdateSettingsResponses[keyof OrganizationUpdateSettingsResponses];
 
 export type OrganizationGetSubjectsData = {
     body?: never;

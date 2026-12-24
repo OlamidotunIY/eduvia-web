@@ -3,6 +3,10 @@ import { Info, Plus } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { sessionStore } from "@/shared/store";
 import {
+  ReadOnlyPermissionBanner,
+  useFeature,
+} from "@/shared/composites/rbac";
+import {
   useCreateRoleMutation,
   useOrganizationPermissionsQuery,
   useOrganizationRolesQuery,
@@ -21,9 +25,9 @@ import {
 export function RolesPermissionsPage() {
   const currentUserBootstrap = sessionStore((state) => state.currentUser);
   const organizationId = currentUserBootstrap?.activeOrganization?.id;
-  const userPermissions = currentUserBootstrap?.activeOrganization?.permissions ?? [];
+  const rolesAccess = useFeature("org.roles");
 
-  const canManage = userPermissions.includes("roles:manage");
+  const canManage = rolesAccess.canManage;
 
   // State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -97,13 +101,17 @@ export function RolesPermissionsPage() {
 
         <Button
           onClick={handleOpenCreate}
-          disabled={!canManage && userPermissions.length > 0}
+          disabled={!canManage}
           className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium shadow-xs gap-1.5 h-9 px-4 rounded-lg self-start sm:self-auto text-xs"
         >
           <Plus className="size-4" />
           <span>Create custom role</span>
         </Button>
       </div>
+
+      {!canManage ? (
+        <ReadOnlyPermissionBanner featureLabel="Roles & Permissions" />
+      ) : null}
 
       {/* Roles Reusable DataTable / DataCard */}
       <div className="flex min-h-0 flex-1 flex-col gap-4">

@@ -5,7 +5,7 @@ import { MainSidebar } from "./sidebar";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { LayoutProvider, useLayout } from "@/app/providers/layout-provider";
 import { boardUiStore, sessionStore } from "@/shared/store";
-import { GlobalAiDrawer } from "@/shared/composites";
+import { GlobalAiDrawer, useFeature } from "@/shared/composites";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
 import { CreateOrganizationModal } from "@/features/organization";
 import { SettingsDialog, useSettingsDialog } from "@/features/settings";
@@ -13,6 +13,7 @@ import { SettingsDialog, useSettingsDialog } from "@/features/settings";
 function MainLayoutContent() {
   const { pathname } = useLocation();
   const userType = sessionStore((state) => state.currentUser?.user.userType);
+  const aiAccess = useFeature("ai.commandCenter");
   const { isSidebarOpen, setSidebarOpen } = useLayout();
   const isBoardFullscreen = boardUiStore((state) => state.isBoardFullscreen);
   const isCalendarPage = pathname.endsWith("/calendar");
@@ -80,7 +81,7 @@ function MainLayoutContent() {
         {/* Global Full-Screen Create Organization Modal */}
         <CreateOrganizationModal />
         {/* Global Teacher AI Assistant Drawer */}
-        {userType !== "parent" ? <GlobalAiDrawer /> : null}
+        {userType !== "parent" && aiAccess.canView ? <GlobalAiDrawer /> : null}
       </MainHeaderSlotProvider>
     </SidebarProvider>
   );

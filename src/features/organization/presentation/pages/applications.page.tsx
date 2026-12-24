@@ -4,6 +4,7 @@ import type { ApproveApplicationDto } from '@/shared/api/generated';
 import type { TeacherApplicationRecord } from '@/shared/domain';
 import { extractErrorMessage } from '@/shared/lib/errors';
 import { sessionStore } from '@/shared/store';
+import { useFeature } from '@/shared/composites/rbac';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
   useApproveApplicationMutation,
@@ -24,10 +25,9 @@ import {
 export function ApplicationsPage() {
   const currentUser = sessionStore((state) => state.currentUser);
   const organizationId = currentUser?.activeOrganization?.id;
-  const permissions = currentUser?.activeOrganization?.permissions ?? [];
+  const applicationsAccess = useFeature('org.applications');
 
-  const canReview =
-    permissions.length === 0 || permissions.includes('applications:review');
+  const canReview = applicationsAccess.canManage;
 
   const applicationsQuery = useTeacherApplicationsQuery(organizationId);
   const approveMutation = useApproveApplicationMutation(organizationId);

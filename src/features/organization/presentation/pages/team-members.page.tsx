@@ -3,6 +3,10 @@ import { Plus } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { sessionStore } from "@/shared/store";
 import {
+  ReadOnlyPermissionBanner,
+  useFeature,
+} from "@/shared/composites/rbac";
+import {
   useChangeMemberRoleMutation,
   useInviteMemberMutation,
   useOrganizationMembersQuery,
@@ -23,10 +27,11 @@ export function TeamMembersPage() {
   const currentUserBootstrap = sessionStore((state) => state.currentUser);
   const currentUser = currentUserBootstrap?.user;
   const organizationId = currentUserBootstrap?.activeOrganization?.id;
-  const permissions = currentUserBootstrap?.activeOrganization?.permissions ?? [];
+  const membersAccess = useFeature("org.members");
+  const inviteAccess = useFeature("org.members.invite");
 
-  const canInvite = permissions.includes("members:invite");
-  const canManage = permissions.includes("members:manage");
+  const canInvite = inviteAccess.canManage;
+  const canManage = membersAccess.canManage;
 
   // Dialogs state
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -114,13 +119,17 @@ export function TeamMembersPage() {
 
         <Button
           onClick={() => setIsInviteOpen(true)}
-          disabled={!canInvite && permissions.length > 0}
+          disabled={!canInvite}
           className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium shadow-xs gap-1.5 h-9 px-4 rounded-lg self-start sm:self-auto text-xs"
         >
           <Plus className="size-4" />
           <span>Invite member</span>
         </Button>
       </div>
+
+      {!canManage && !canInvite ? (
+        <ReadOnlyPermissionBanner featureLabel="Team & Members" />
+      ) : null}
 
       {/* Members Reusable DataTable */}
       <MembersTable
@@ -133,18 +142,20 @@ export function TeamMembersPage() {
         onActivateMember={handleActivateMember}
         onResendInvitation={handleResendInvitation}
         onRevokeInvitation={handleRevokeInvitation}
-        canManage={canManage || permissions.length === 0}
-        canInvite={canInvite || permissions.length === 0}
+        canManage={canManage}
+        canInvite={canInvite}
         currentUserId={currentUser?.id}
         emptyAction={
-          <Button
-            size="sm"
-            onClick={() => setIsInviteOpen(true)}
-            className="bg-emerald-500 hover:bg-emerald-600 text-white mt-4"
-          >
-            <Plus className="size-4 mr-1.5" />
-            Invite member
-          </Button>
+          canInvite ? (
+            <Button
+              size="sm"
+              onClick={() => setIsInviteOpen(true)}
+              className="bg-emerald-500 hover:bg-emerald-600 text-white mt-4"
+            >
+              <Plus className="size-4 mr-1.5" />
+              Invite member
+            </Button>
+          ) : undefined
         }
       />
 

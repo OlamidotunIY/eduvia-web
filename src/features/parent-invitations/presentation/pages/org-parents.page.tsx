@@ -15,6 +15,10 @@ import {
 } from "@/shared/composites/data-table";
 import { DataViewToggle } from "@/shared/composites/data-view";
 import {
+  ReadOnlyPermissionBanner,
+  useFeature,
+} from "@/shared/composites/rbac";
+import {
   sessionStore,
   systemSettingsStore,
   workspaceRouteMemoryStore,
@@ -51,6 +55,8 @@ export function OrganizationParentsPage() {
   const navigate = useNavigate();
   const currentUserBootstrap = sessionStore((s) => s.currentUser);
   const organizationId = currentUserBootstrap?.activeOrganization?.id;
+  const parentsAccess = useFeature("org.parents");
+  const canManageParents = parentsAccess.canManage;
 
   const [activeTab, setActiveTab] = useState<"parents" | "invitations">(
     "parents",
@@ -264,6 +270,7 @@ export function OrganizationParentsPage() {
         {organizationId && (
           <Button
             onClick={() => setIsInviteOpen(true)}
+            disabled={!canManageParents}
             className="h-9 gap-1.5 self-start rounded-lg bg-emerald-500 px-4 text-xs font-medium text-white shadow-xs hover:bg-emerald-600 sm:self-auto"
           >
             <MailPlus className="size-4" />
@@ -271,6 +278,10 @@ export function OrganizationParentsPage() {
           </Button>
         )}
       </div>
+
+      {!canManageParents ? (
+        <ReadOnlyPermissionBanner featureLabel="Parents & Invitations" />
+      ) : null}
 
       {/* Tabs: Enrolled Parents vs Invitations */}
       <Tabs
