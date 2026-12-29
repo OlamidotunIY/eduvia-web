@@ -1,11 +1,37 @@
 import { apiClient } from '@/shared/api';
 import type {
-  OrganizationPolicyResponseDto,
-  OrganizationSettingsResponseDto,
   SetTeacherAvailabilityDto,
-  UpdateOrganizationSettingsDto,
   UpdatePolicyDto,
 } from '@/shared/api/generated';
+
+export interface OrganizationSettingsResponseDto {
+  defaultLessonDurationMins?: number;
+  lessonBufferMins?: number;
+  aiLessonNoteDrafting?: boolean;
+  autoRecordLiveLessons?: boolean;
+  instantStudentBooking?: boolean;
+  catalog?: {
+    lessonDurations?: CatalogOption[];
+    bufferTimes?: CatalogOption[];
+  };
+}
+
+export interface UpdateOrganizationSettingsDto {
+  defaultLessonDurationMins?: number;
+  lessonBufferMins?: number;
+  aiLessonNoteDrafting?: boolean;
+  autoRecordLiveLessons?: boolean;
+  instantStudentBooking?: boolean;
+}
+
+export interface OrganizationPolicyResponseDto {
+  minimumBookingNoticeHours?: number;
+  cancellationWindowHours?: number;
+  noShowWaitMinutes?: number;
+  autoRescheduleOnNoShow?: boolean;
+  lessonPlanRequired?: boolean;
+  reportRequiredWithinHours?: number;
+}
 
 export interface CatalogOption {
   value: string;

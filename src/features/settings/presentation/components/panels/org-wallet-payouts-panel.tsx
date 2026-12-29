@@ -27,14 +27,14 @@ export function OrgWalletPayoutsPanel() {
 
       {orgId ? (
         access.canManage ? (
-          <OrgConnectPayoutsSection orgId={orgId} />
+          <OrgConnectPayoutsSection organizationId={orgId} />
         ) : (
           <FeatureGate
             feature="org.billing.walletPayouts"
             action="manage"
             mode="disable"
           >
-            <OrgConnectPayoutsSection orgId={orgId} />
+            <OrgConnectPayoutsSection organizationId={orgId} />
           </FeatureGate>
         )
       ) : null}

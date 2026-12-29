@@ -101,7 +101,7 @@ export function OrgTuitionPlansPanel() {
                 {formatPrice(plan.priceAmount, plan.currency)}
                 <span className="text-xs font-normal text-muted-foreground">
                   {" "}
-                  / {plan.billingCycle}
+                  / {plan.billingInterval}
                 </span>
               </p>
               {plan.description ? (

@@ -1,5 +1,5 @@
 import { API_BASE_URL, API_TIMEOUT_MS } from "@/shared/constant/api-constant";
-import axios, { type AxiosInstance } from "axios";
+import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import { AuthSession } from "@/shared/domain";
 import { authStore, sessionStore } from "@/shared/store";
 import { applyAuthInterceptor } from "./interceptor/auth.interceptor";
@@ -22,7 +22,7 @@ const refreshClient = createBaseClient();
 refreshClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const request = error?.config as (Record<string, unknown> & { _eduviaWakeRetried?: boolean }) | undefined;
+    const request = error?.config as (InternalAxiosRequestConfig & { _eduviaWakeRetried?: boolean }) | undefined;
     const wakingPayload = extractWakingPayload(error);
     if (wakingPayload && request && !request._eduviaWakeRetried) {
       request._eduviaWakeRetried = true;

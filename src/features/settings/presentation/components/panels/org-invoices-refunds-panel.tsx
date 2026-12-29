@@ -63,28 +63,28 @@ export function OrgInvoicesRefundsPanel() {
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs sm:text-sm font-semibold text-foreground">
-                    {inv.number ?? inv.id}
+                    {inv.invoiceNumber ?? inv.id}
                   </span>
                   <Badge variant="secondary" className="text-[10px] capitalize">
                     {inv.status}
                   </Badge>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  {inv.description ?? "Organization billing invoice"} •{" "}
+                  {inv.kind ? `${inv.kind} invoice` : "Organization billing invoice"} •{" "}
                   {new Date(inv.createdAt).toLocaleDateString()}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-xs sm:text-sm font-bold text-foreground">
-                  {formatCurrency(inv.amountPaid ?? inv.amountDue ?? 0, inv.currency)}
+                  {formatCurrency(inv.amountPaid ?? inv.total ?? 0, inv.currency)}
                 </span>
-                {inv.invoicePdf ? (
+                {inv.invoicePdfUrl ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     onClick={() =>
-                      window.open(inv.invoicePdf!, "_blank", "noopener,noreferrer")
+                      window.open(inv.invoicePdfUrl!, "_blank", "noopener,noreferrer")
                     }
                     className="h-8 gap-1 text-xs"
                   >

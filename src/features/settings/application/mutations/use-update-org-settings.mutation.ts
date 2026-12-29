@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { UpdateOrganizationSettingsDto } from "@/shared/api/generated";
-import { settingsApi } from "../../infrastructure/settings.api";
+import {
+  settingsApi,
+  type UpdateOrganizationSettingsDto,
+} from "../../infrastructure/settings.api";
 
 export function useUpdateOrgSettingsMutation(orgId?: string) {
   const queryClient = useQueryClient();

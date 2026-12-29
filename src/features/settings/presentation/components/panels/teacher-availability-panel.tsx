@@ -81,9 +81,10 @@ export function TeacherAvailabilityPanel() {
         dayOfWeek: d.dayOfWeek,
         startTime: days[d.dayOfWeek].startTime,
         endTime: days[d.dayOfWeek].endTime,
+        timezone,
       }),
     );
-    await saveMutation.mutateAsync({ timezone, slots });
+    await saveMutation.mutateAsync({ slots });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };

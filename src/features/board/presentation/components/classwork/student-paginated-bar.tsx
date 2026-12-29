@@ -8,11 +8,11 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import type { BoardQuestionItem } from "@/features/board/domain";
+import type { BoardQuestion } from "@/shared/domain";
 
 export interface StudentPaginatedBarProps {
   mode: "classwork" | "assignment";
-  questions: BoardQuestionItem[];
+  questions: BoardQuestion[];
   pageIndex: number;
   onPageChange: (nextIndex: number) => void;
   canUploadAnswer: boolean;
@@ -139,7 +139,7 @@ export function StudentPaginatedBar({
                 )}
               </div>
               <p className="text-sm font-medium leading-snug text-foreground">
-                {currentQuestion.stem || currentQuestion.title || "Answer this question below or upload a photo of your handwritten work."}
+                {currentQuestion.question?.stem || "Answer this question below or upload a photo of your handwritten work."}
               </p>
             </div>
             {canUploadAnswer && (

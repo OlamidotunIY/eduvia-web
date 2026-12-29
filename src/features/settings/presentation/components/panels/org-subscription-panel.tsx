@@ -18,6 +18,13 @@ import { extractErrorMessage } from "@/shared/lib/errors";
 import { sessionStore, useTeacherPlansDialog } from "@/shared/store";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/ui/dialog";
 
 function formatCurrency(minor: number, currency = "USD"): string {
   try {
@@ -177,7 +184,7 @@ export function OrgSubscriptionPanel() {
             </div>
             <p className="text-xs text-muted-foreground">
               Billing model: {account?.billingModel ?? "subscription"} • Active seats:{" "}
-              {account?.activeSeatCount ?? 1}
+              {account?.seatCount ?? 1}
             </p>
           </div>
 
@@ -258,7 +265,7 @@ export function OrgSubscriptionPanel() {
               >
                 <div>
                   <p className="text-sm font-semibold text-foreground">
-                    {pack.name}
+                    {pack.label}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {pack.tokens.toLocaleString()} bonus tokens
@@ -266,14 +273,14 @@ export function OrgSubscriptionPanel() {
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-border/40">
                   <span className="text-sm font-bold text-foreground">
-                    {formatCurrency(pack.priceMinor, pack.currency)}
+                    {formatCurrency(pack.priceUsdCents, "USD")}
                   </span>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     disabled={!canManage || tokenCheckoutMutation.isPending}
-                    onClick={() => void handleBuyTokenPack(pack.id, pack.name)}
+                    onClick={() => void handleBuyTokenPack(pack.id, pack.label)}
                     className="h-8 text-xs"
                   >
                     Buy Pack
@@ -285,28 +292,45 @@ export function OrgSubscriptionPanel() {
         </div>
       ) : null}
 
-      {pendingTokenCheckout ? (
-        <StripePaymentSheet
-          open={Boolean(pendingTokenCheckout)}
-          onOpenChange={(open) => !open && setPendingTokenCheckout(null)}
-          clientSecret={pendingTokenCheckout.clientSecret}
-          title={`Purchase ${pendingTokenCheckout.label}`}
-          description={`Add ${pendingTokenCheckout.tokens.toLocaleString()} bonus AI tokens to your organization balance.`}
-          amountLabel={formatCurrency(
-            pendingTokenCheckout.amount,
-            pendingTokenCheckout.currency,
-          )}
-          onSucceeded={() => {
-            setPendingTokenCheckout(null);
-            setNotice(
-              `${pendingTokenCheckout.label} purchased! Tokens are added automatically.`,
-            );
-            void queryClient.invalidateQueries({
-              queryKey: ["org-ai-quota", org?.id],
-            });
-          }}
-        />
-      ) : null}
+      <Dialog
+        open={Boolean(pendingTokenCheckout)}
+        onOpenChange={(open) => !open && setPendingTokenCheckout(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          {pendingTokenCheckout ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Purchase {pendingTokenCheckout.label}</DialogTitle>
+                <DialogDescription>
+                  Add {pendingTokenCheckout.tokens.toLocaleString()} bonus AI
+                  tokens to your organization balance.
+                </DialogDescription>
+              </DialogHeader>
+              <StripePaymentSheet
+                clientSecret={pendingTokenCheckout.clientSecret}
+                submitLabel="Complete Purchase"
+                summaryTitle={pendingTokenCheckout.label}
+                summarySubtitle={`${pendingTokenCheckout.tokens.toLocaleString()} bonus AI tokens`}
+                amountLabel={formatCurrency(
+                  pendingTokenCheckout.amount,
+                  pendingTokenCheckout.currency,
+                )}
+                onBack={() => setPendingTokenCheckout(null)}
+                onSuccess={() => {
+                  const purchasedLabel = pendingTokenCheckout.label;
+                  setPendingTokenCheckout(null);
+                  setNotice(
+                    `${purchasedLabel} purchased! Tokens are added automatically.`,
+                  );
+                  void queryClient.invalidateQueries({
+                    queryKey: ["org-ai-quota", org?.id],
+                  });
+                }}
+              />
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
