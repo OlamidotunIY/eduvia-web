@@ -1,5 +1,4 @@
-import { Check, Copy, Lock } from "lucide-react";
-import { useState } from "react";
+import { Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   classroomRoute,
@@ -8,7 +7,6 @@ import {
 import type { ClassroomLesson, ClassroomStudent } from "@/shared/domain";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
-import { Button } from "@/shared/ui/button";
 
 const BOARD_MODE_LABEL: Record<string, string> = {
   teach: "Teach",
@@ -53,8 +51,6 @@ export function LessonContextRail({
   coverTeacherName,
   activeStudents,
 }: LessonContextRailProps) {
-  const [copiedMeetLink, setCopiedMeetLink] = useState(false);
-
   return (
     <aside className="space-y-8 lg:col-span-4 lg:border-l lg:border-border/70 lg:pl-8">
       <div className="space-y-2.5">
@@ -157,45 +153,6 @@ export function LessonContextRail({
       </div>
 
       <div className="space-y-4 border-t border-border/70 pt-6">
-        {lesson.meetLink ? (
-          <div className="space-y-1.5">
-            <h2 className="text-xs font-medium text-muted-foreground">
-              Video call link
-            </h2>
-            <div className="flex items-center gap-2">
-              <a
-                href={lesson.meetLink}
-                target="_blank"
-                rel="noreferrer"
-                className="min-w-0 flex-1 truncate text-xs text-primary hover:underline"
-              >
-                {lesson.meetLink}
-              </a>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  void navigator.clipboard.writeText(lesson.meetLink ?? "");
-                  setCopiedMeetLink(true);
-                  setTimeout(() => setCopiedMeetLink(false), 2000);
-                }}
-              >
-                {copiedMeetLink ? (
-                  <>
-                    <Check className="size-3.5 text-emerald-600" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3.5" /> Copy
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
         <div className="space-y-2">
           <h2 className="text-xs font-medium text-muted-foreground">
             Timeline

@@ -1,5 +1,6 @@
 import {
   Check,
+  CheckCircle2,
   Copy,
   CopyPlus,
   LineChart,
@@ -40,6 +41,8 @@ interface SelectionActionBarProps {
   onUpdateDiagramVariables: (variables: Record<string, string>) => void;
   onToggleDiagramLabels: (show: boolean) => void;
   onPlotGraph: (expression: string) => Promise<void>;
+  canWriteSolution?: boolean;
+  onWriteSolution?: () => void;
   onDelete: () => void;
 }
 
@@ -76,6 +79,8 @@ export function SelectionActionBar({
   onUpdateDiagramVariables,
   onToggleDiagramLabels,
   onPlotGraph,
+  canWriteSolution = false,
+  onWriteSolution,
   onDelete,
 }: SelectionActionBarProps) {
   const [openSubPanel, setOpenSubPanel] = useState<
@@ -192,6 +197,20 @@ export function SelectionActionBar({
               <span>Cut</span>
             </Button>
 
+            {canWriteSolution && onWriteSolution ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="xs"
+                onClick={onWriteSolution}
+                title="Write step-by-step solution to board"
+                className="h-7 gap-1 rounded-lg px-2 text-xs font-medium text-primary"
+              >
+                <CheckCircle2 className="size-3.5" />
+                <span>Write Solution</span>
+              </Button>
+            ) : null}
+
             <div className="mx-0.5 h-4 w-px bg-border/70" />
 
             <Button
@@ -263,6 +282,20 @@ export function SelectionActionBar({
                 ) : (
                   <LineChart className="size-3.5" />
                 )}
+              </Button>
+            ) : null}
+
+            {canWriteSolution && onWriteSolution ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="xs"
+                onClick={onWriteSolution}
+                title="Write step-by-step solution to board"
+                className="h-7 gap-1 rounded-lg px-2 text-xs font-medium text-primary"
+              >
+                <CheckCircle2 className="size-3.5" />
+                <span>Write Solution</span>
               </Button>
             ) : null}
 

@@ -102,6 +102,8 @@ interface BoardCanvasStageProps {
   onRedo: () => void;
   onSurfaceStyleChange: (style: BoardSurfaceStyle) => void;
   onUpsertBoardObject?: (object: WhiteboardObject) => void;
+  getRecognizedQuestionId?: (selectedStrokes: BoardCanvasStroke[]) => string | null;
+  onWriteSolutionForQuestion?: (questionId: string) => void;
   children?: React.ReactNode;
 }
 
@@ -118,6 +120,8 @@ export function BoardCanvasStage({
   onUndo,
   onRedo,
   onUpsertBoardObject,
+  getRecognizedQuestionId,
+  onWriteSolutionForQuestion,
   children,
 }: BoardCanvasStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -503,6 +507,12 @@ export function BoardCanvasStage({
     () => Array.from(selectedIds).sort().join(","),
     [selectedIds],
   );
+
+  const selectedQuestionId = useMemo(() => {
+    if (!getRecognizedQuestionId || selectedIds.size === 0) return null;
+    const selectedStrokes = strokes.filter((s) => selectedIds.has(s.id));
+    return getRecognizedQuestionId(selectedStrokes);
+  }, [getRecognizedQuestionId, selectedIds, strokes]);
 
   const hasRecognizableSelection = useMemo(() => {
     if (selectedIds.size === 0) return false;
@@ -1056,6 +1066,14 @@ export function BoardCanvasStage({
           onUpdateDiagramVariables={handleUpdateDiagramVariables}
           onToggleDiagramLabels={handleToggleDiagramLabels}
           onPlotGraph={handlePlotSelectedGraph}
+          canWriteSolution={Boolean(
+            selectedQuestionId && onWriteSolutionForQuestion,
+          )}
+          onWriteSolution={
+            selectedQuestionId && onWriteSolutionForQuestion
+              ? () => onWriteSolutionForQuestion(selectedQuestionId)
+              : undefined
+          }
           onDelete={handleDeleteSelection}
         />
       ) : null}

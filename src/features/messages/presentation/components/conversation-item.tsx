@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { Conversation } from "@/shared/domain";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
+import { stripRichTextToPlainText } from "@/shared/ui/rich-text-editor/rich-text.utils";
 
 interface ConversationItemProps {
   conversation: Conversation;
@@ -113,7 +114,9 @@ export function ConversationItem({
 
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <span className="truncate text-[11px] text-muted-foreground group-hover:text-foreground/80 transition-colors">
-            {conversation.lastMessage ?? "No messages yet"}
+            {conversation.lastMessage
+              ? stripRichTextToPlainText(conversation.lastMessage) || "Attachment"
+              : "No messages yet"}
           </span>
 
           {conversation.unreadCount > 0 && (

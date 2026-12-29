@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Logo } from '@/shared/ui/logo';
 import type { LoadingStep } from '@/shared/store/loading-state';
 
@@ -10,11 +10,14 @@ export interface SplashScreenProps {
 }
 
 export function SplashScreen({
-  message = 'Loading Eduvia…',
+  message = 'Loading Eduvia',
   subtitle,
   steps = [],
   overlay = false,
 }: SplashScreenProps) {
+  const activeStep = steps.find((s) => s.status === 'active');
+  const description = activeStep?.label ?? subtitle;
+
   return (
     <div
       role="status"
@@ -25,54 +28,26 @@ export function SplashScreen({
           : 'flex min-h-svh w-full items-center justify-center bg-background p-6'
       }
     >
-      <div className="w-full max-w-sm space-y-6 text-center">
+      <div className="w-full max-w-xs space-y-5 text-center">
         <div className="flex justify-center">
           <Logo size="lg" />
         </div>
 
-        <div className="flex flex-col items-center gap-3">
-          <div className="relative flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Loader2 className="size-6 animate-spin" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="font-heading text-lg font-semibold tracking-tight text-foreground">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center justify-center gap-2 text-foreground">
+            <Sparkles className="size-4 shrink-0 text-primary animate-pulse" />
+            <h2 className="font-heading text-base font-semibold tracking-tight">
               {message}
             </h2>
-            {subtitle && (
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {subtitle}
-              </p>
-            )}
           </div>
+          {description && (
+            <p className="text-xs text-muted-foreground">{description}</p>
+          )}
         </div>
 
-        {steps.length > 0 && (
-          <ul className="space-y-2.5 border-t pt-4 text-left">
-            {steps.map((step) => (
-              <li
-                key={step.label}
-                className="flex items-center gap-2.5 text-xs font-medium"
-              >
-                {step.status === 'done' ? (
-                  <CheckCircle2 className="size-4 shrink-0 text-primary" />
-                ) : step.status === 'active' ? (
-                  <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
-                ) : (
-                  <span className="mx-1 size-2 shrink-0 rounded-full bg-muted-foreground/30" />
-                )}
-                <span
-                  className={
-                    step.status === 'pending'
-                      ? 'text-muted-foreground'
-                      : 'text-foreground'
-                  }
-                >
-                  {step.label}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mx-auto h-1 w-44 overflow-hidden rounded-full bg-muted">
+          <div className="h-full w-1/2 rounded-full bg-primary animate-pulse" />
+        </div>
       </div>
     </div>
   );

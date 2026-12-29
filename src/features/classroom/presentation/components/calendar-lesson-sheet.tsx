@@ -3,11 +3,9 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   CheckCircle2,
-  ExternalLink,
   PenTool,
   Play,
   RotateCcw,
-  Video,
   XCircle,
 } from "lucide-react";
 import { lessonBoardRoute, lessonRoute } from "@/shared/constant/routes.constants";
@@ -187,23 +185,6 @@ export function CalendarLessonSheet({
                   >
                     <PenTool className="size-4" /> {openBoardLabel}
                   </Button>
-
-                  {lesson.meetLink ? (
-                    <Button
-                      className="w-full"
-                      variant="outline"
-                      render={
-                        <a
-                          href={lesson.meetLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                      }
-                    >
-                      <Video className="size-4" /> Join video call
-                      <ExternalLink className="size-3.5" />
-                    </Button>
-                  ) : null}
                 </div>
 
                 {canLead && (isScheduled || isLive) ? (
