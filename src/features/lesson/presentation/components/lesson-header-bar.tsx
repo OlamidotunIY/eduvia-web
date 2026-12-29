@@ -112,7 +112,9 @@ export function LessonHeaderBar({
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             {classroomName || "Lesson Session"}
           </h1>
-          <LessonStatusBadge status={lesson.status} />
+          <LessonStatusBadge
+            status={isLive ? lesson.status : (lesson.status.toUpperCase() === "LIVE" ? "SCHEDULED" : lesson.status)}
+          />
           {isLessonSocketConnected ? (
             <Badge
               variant="outline"

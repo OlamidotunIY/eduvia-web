@@ -167,7 +167,10 @@ export function LessonContextRail({
             <div>
               <dt className="text-muted-foreground">Started</dt>
               <dd className="font-medium text-foreground">
-                {formatDateTimeStamp(lesson.startedAt) ?? "—"}
+                {lesson.startedAt &&
+                new Date(lesson.startedAt).getTime() <= Date.now()
+                  ? (formatDateTimeStamp(lesson.startedAt) ?? "—")
+                  : "—"}
               </dd>
             </div>
             <div>

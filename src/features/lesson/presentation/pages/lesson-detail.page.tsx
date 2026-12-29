@@ -21,6 +21,7 @@ import {
   CancelLessonDialog,
   ConfirmLessonActionDialog,
 } from "@/features/classroom/presentation/components/lesson-lifecycle-dialogs";
+import { isLessonLiveNow } from "@/features/classroom/presentation/utils/lesson-schedule.utils";
 import { useOrganizationMembersQuery } from "@/features/organization";
 import { lessonWsConnection, useScopedWsConnection } from "@/shared/api";
 import { APP_ROUTES } from "@/shared/constant/routes.constants";
@@ -231,8 +232,8 @@ export function LessonDetailPage() {
       permissions.includes("reports:create"));
 
   const statusUpper = lesson.status.toUpperCase();
-  const isScheduled = lesson.isScheduled();
-  const isLive = lesson.isLive();
+  const isLive = isLessonLiveNow(lesson);
+  const isScheduled = lesson.isScheduled() || (lesson.isLive() && !isLive);
   const isEnded = lesson.isEnded() || statusUpper === "NOT_HELD";
   const isCancelled = lesson.isCancelled();
   const isNoShow =
