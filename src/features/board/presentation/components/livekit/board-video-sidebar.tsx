@@ -202,18 +202,36 @@ export function BoardVideoSidebar({
             .switchActiveDevice("audiooutput", latestAv.speakers)
             .catch(() => {});
         }
-        // Audio-first: try enabling microphone automatically with user's chosen device & DSP prefs
-        try {
-          await room.localParticipant.setMicrophoneEnabled(true, {
-            ...(latestAv.microphone && latestAv.microphone !== "default"
-              ? { deviceId: latestAv.microphone }
-              : {}),
-            echoCancellation: latestAv.echoCancellation,
-            noiseSuppression: latestAv.noiseSuppression,
-            autoGainControl: latestAv.autoGain,
-          });
-        } catch {
-          // User can click Mic button to grant permission
+        // Respect DB-persisted A/V preferences: mic & camera start OFF by default on join
+        // unless the user explicitly enabled autoJoinAudio / autoJoinVideo in Settings.
+        const avWithJoin = latestAv as typeof latestAv & {
+          autoJoinAudio?: boolean;
+          autoJoinVideo?: boolean;
+        };
+        if (avWithJoin.autoJoinAudio === true) {
+          try {
+            await room.localParticipant.setMicrophoneEnabled(true, {
+              ...(latestAv.microphone && latestAv.microphone !== "default"
+                ? { deviceId: latestAv.microphone }
+                : {}),
+              echoCancellation: latestAv.echoCancellation,
+              noiseSuppression: latestAv.noiseSuppression,
+              autoGainControl: latestAv.autoGain,
+            });
+          } catch {
+            // User can click Mic button to grant permission
+          }
+        }
+        if (avWithJoin.autoJoinVideo === true) {
+          try {
+            await room.localParticipant.setCameraEnabled(true, {
+              ...(latestAv.camera && latestAv.camera !== "default"
+                ? { deviceId: latestAv.camera }
+                : {}),
+            });
+          } catch {
+            // User can click Camera button to grant permission
+          }
         }
         syncParticipants(room);
       } catch {

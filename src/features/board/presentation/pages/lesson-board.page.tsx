@@ -31,6 +31,7 @@ import type {
   WhiteboardObject,
 } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
+import { useUserSettingsQuery } from "@/features/settings/application/use-user-settings";
 import { sessionStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
@@ -206,6 +207,7 @@ function LessonBoardContent() {
   const orgId = currentUser?.activeOrganization?.id;
 
   const boardQuery = useBoardByLessonQuery(lessonId);
+  const userSettingsQuery = useUserSettingsQuery();
   const board = boardQuery.data;
   const boardId = board?.id;
 
@@ -322,7 +324,8 @@ function LessonBoardContent() {
       serverObjects !== undefined
         ? serverObjects
         : readCachedBoardObjects(board.id);
-    const rawSurface = board.canvasState?.surfaceStyle as
+    const rawSurface = (board.canvasState?.surfaceStyle ??
+      userSettingsQuery.data?.learningBoard?.defaultSurface) as
       | BoardSurfaceStyle
       | undefined;
     const initialSurface: BoardSurfaceStyle =
