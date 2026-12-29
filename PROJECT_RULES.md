@@ -101,7 +101,36 @@ src/features/<feature-name>/
 
 ---
 
-## 7. Git Commit Workflow Rule
+## 7. Detailed Header Comments, File Size & Parity Rules
+
+### 7.1 Detailed Header Comments (MANDATORY)
+Every new or modified file must start with a header comment covering:
+- **Purpose:** why the file exists.
+- **Responsibilities:** what it owns.
+- **Non-responsibilities:** what belongs elsewhere.
+- **Collaborators:** key hooks, repositories, stores, or child components.
+
+```typescript
+/**
+ * Purpose: ...
+ * Responsibilities: ...
+ * Non-responsibilities: ...
+ * Collaborators: ...
+ */
+```
+
+Existing comments must never be deleted unless the code they describe is removed.
+
+### 7.2 File Size Cap (No God Files)
+- Target **≤ 250 lines** per file; hard cap **~400 lines**. Split any touched oversized file into a coordinator + focused sibling files in the same phase.
+
+### 7.3 No Hardcoded Values & Parity Source of Truth
+- Never hardcode pagination limits, URLs, country codes, roles, or labels that come from backend APIs.
+- **Eduvia Web is the source of truth** for UI layout and behaviour; any behavioural change must be reflected in `eduvia-backend/docs/12-web-mobile-parity.md`.
+
+---
+
+## 8. Git Commit Workflow Rule
 
 - **All completed code and rule edits must be committed immediately in mini chunks before running any test, build, or typecheck script whatsoever.**
 - Do not defer `git commit` until after test scripts run; commit the completed changes first, then execute verification scripts afterward.
