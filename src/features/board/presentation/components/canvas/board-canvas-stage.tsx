@@ -92,6 +92,7 @@ interface BoardCanvasStageProps {
   strokes: BoardCanvasStroke[];
   surfaceStyle: BoardSurfaceStyle;
   canEdit: boolean;
+  hideControls?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onStrokeCommitted: (stroke: BoardCanvasStroke) => void;
@@ -108,6 +109,7 @@ export function BoardCanvasStage({
   strokes,
   surfaceStyle,
   canEdit,
+  hideControls = false,
   canUndo,
   canRedo,
   onStrokeCommitted,
@@ -1136,38 +1138,40 @@ export function BoardCanvasStage({
         onCancel={() => setTextDraft(null)}
       />
 
-      {/* Vertical Left-Edge Drawing Toolbar */}
-      <div className="pointer-events-auto absolute top-1/2 left-3 z-20 -translate-y-1/2">
-        <BoardFloatingToolbar
-          activeTool={effectiveTool}
-          penVariant={penVariant}
-          inkColor={inkColor}
-          recentColors={recentColors}
-          strokeWidth={strokeWidth}
-          eraserMode={eraserMode}
-          eraserWidth={eraserWidth}
-          activeShape={activeShape}
-          activeSymbol={activeSymbol}
-          shapeFill={shapeFill}
-          shapeShowLabels={shapeShowLabels}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          canEdit={canEdit}
-          onSelectTool={handleSelectTool}
-          onSelectPenVariant={setPenVariant}
-          onSelectColor={setInkColor}
-          onSelectWidth={setStrokeWidth}
-          onSelectEraserMode={setEraserMode}
-          onSelectEraserWidth={setEraserWidth}
-          onSelectShape={setActiveShape}
-          onSelectSymbol={setActiveSymbol}
-          onToggleShapeFill={setShapeFill}
-          onToggleShapeLabels={setShapeShowLabels}
-          onUndo={onUndo}
-          onRedo={onRedo}
-          onClear={onClearCanvas}
-        />
-      </div>
+      {/* Vertical Left-Edge Drawing Toolbar (hidden completely when student is viewing Teach mode) */}
+      {!hideControls ? (
+        <div className="pointer-events-auto absolute top-1/2 left-3 z-20 -translate-y-1/2">
+          <BoardFloatingToolbar
+            activeTool={effectiveTool}
+            penVariant={penVariant}
+            inkColor={inkColor}
+            recentColors={recentColors}
+            strokeWidth={strokeWidth}
+            eraserMode={eraserMode}
+            eraserWidth={eraserWidth}
+            activeShape={activeShape}
+            activeSymbol={activeSymbol}
+            shapeFill={shapeFill}
+            shapeShowLabels={shapeShowLabels}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            canEdit={canEdit}
+            onSelectTool={handleSelectTool}
+            onSelectPenVariant={setPenVariant}
+            onSelectColor={setInkColor}
+            onSelectWidth={setStrokeWidth}
+            onSelectEraserMode={setEraserMode}
+            onSelectEraserWidth={setEraserWidth}
+            onSelectShape={setActiveShape}
+            onSelectSymbol={setActiveSymbol}
+            onToggleShapeFill={setShapeFill}
+            onToggleShapeLabels={setShapeShowLabels}
+            onUndo={onUndo}
+            onRedo={onRedo}
+            onClear={onClearCanvas}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

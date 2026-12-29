@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
   Check,
   Copy,
+  CreditCard,
   Link2,
   Loader2,
   Mail,
@@ -16,7 +20,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
@@ -72,6 +75,12 @@ const FORMAT_LABELS: Record<string, string> = {
   group: "Group Class",
 };
 
+const STEPS = [
+  { id: 1, label: "Parent", icon: Mail },
+  { id: 2, label: "Classroom", icon: BookOpen },
+  { id: 3, label: "Tuition", icon: CreditCard },
+] as const;
+
 export interface InviteParentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -105,12 +114,15 @@ export function InviteParentDialog({
   );
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
 
-  // Parent details
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+
+  // Step 1 — Parent details
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [inviteeName, setInviteeName] = useState("");
-  const [classroomId, setClassroomId] = useState(defaultClassroomId ?? "");
+  const [personalNote, setPersonalNote] = useState("");
 
-  // Inline create classroom state
+  // Step 2 — Classroom
+  const [classroomId, setClassroomId] = useState(defaultClassroomId ?? "");
   const [showNewClassroom, setShowNewClassroom] = useState(false);
   const [newClassName, setNewClassName] = useState("");
   const [newClassSubjectId, setNewClassSubjectId] = useState("");
@@ -119,7 +131,7 @@ export function InviteParentDialog({
   const [newClassDays, setNewClassDays] = useState<number[]>([2, 4]);
   const [newClassStartTime, setNewClassStartTime] = useState("16:00");
 
-  // Pricing fields
+  // Step 3 — Tuition
   const [pricingMode, setPricingMode] =
     useState<ParentInvitationPricingMode>("custom_price");
   const [planId, setPlanId] = useState("");
@@ -130,7 +142,6 @@ export function InviteParentDialog({
   const [lessonsPerWeek, setLessonsPerWeek] = useState("2");
   const [selectedFormat, setSelectedFormat] = useState("one_on_one");
   const [expiresInDays, setExpiresInDays] = useState("7");
-  const [personalNote, setPersonalNote] = useState("");
 
   // Result state
   const [sentResult, setSentResult] =
@@ -146,12 +157,10 @@ export function InviteParentDialog({
   const selectedClassroom = activeClassrooms.find(
     (c) => c.id === effectiveClassroomId,
   );
-  const selectedNewSubject = subjects.find(
-    (s) => s.id === effectiveNewClassSubjectId,
-  );
   const selectedPlan = plans.find((p) => p.id === effectivePlanId);
 
   const resetForAnother = () => {
+    setStep(1);
     setSentResult(null);
     setCopied(false);
     setErrorMessage(null);
@@ -224,9 +233,29 @@ export function InviteParentDialog({
         type: "success",
       });
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to create classroom.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to create classroom.",
+      );
+    }
+  };
+
+  const handleNextStep = () => {
+    setErrorMessage(null);
+    if (step === 1) {
+      const trimmed = inviteeEmail.trim();
+      if (!trimmed || !trimmed.includes("@")) {
+        setErrorMessage("Please enter a valid parent email address.");
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      if (!effectiveClassroomId) {
+        setErrorMessage("Select an existing classroom or create a new one.");
+        return;
+      }
+      setStep(3);
     }
   };
 
@@ -236,12 +265,12 @@ export function InviteParentDialog({
 
     if (!inviteeEmail.trim()) {
       setErrorMessage("Please enter the parent's email address.");
+      setStep(1);
       return;
     }
     if (!effectiveClassroomId) {
-      setErrorMessage(
-        "Please select an existing classroom or create a new one.",
-      );
+      setErrorMessage("Please select a classroom.");
+      setStep(2);
       return;
     }
     if (pricingMode === "existing_plan" && !effectivePlanId) {
@@ -255,7 +284,7 @@ export function InviteParentDialog({
         : 0;
     if (pricingMode === "custom_price" && minorAmount < 50) {
       setErrorMessage(
-        "Custom price must be at least 0.50. Choose 'Free / Billed Offline' for $0 enrollments.",
+        "Custom price must be at least 0.50. Choose 'Waived / Offline' for free enrollments.",
       );
       return;
     }
@@ -285,11 +314,9 @@ export function InviteParentDialog({
         type: "success",
       });
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Could not send parent invitation.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not send parent invitation.",
+      );
     }
   };
 
@@ -313,542 +340,606 @@ export function InviteParentDialog({
     }
   };
 
+  const summaryPriceLabel = useMemo(() => {
+    if (pricingMode === "waived_offline") return "Free / Billed Offline";
+    if (pricingMode === "existing_plan" && selectedPlan) {
+      return `${formatMinorPrice(selectedPlan.priceAmount, selectedPlan.currency)} / ${selectedPlan.billingInterval}`;
+    }
+    const minor = Math.round((Number(customAmountMajor) || 0) * 100);
+    return `${formatMinorPrice(minor, currency)} / ${BILLING_INTERVAL_LABELS[billingInterval].toLowerCase()}`;
+  }, [billingInterval, currency, customAmountMajor, pricingMode, selectedPlan]);
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="size-5 text-primary" />
-            Invite Parent to Enroll
-          </DialogTitle>
-          <DialogDescription>
-            Send a direct enrollment offer with pre-set classroom placement and
-            tuition terms (1 child per invite).
-          </DialogDescription>
-        </DialogHeader>
-
-        {sentResult ? (
-          <div className="space-y-5 py-2">
-            <div className="flex items-start gap-3 rounded-lg bg-emerald-500/10 px-4 py-3 text-emerald-700 dark:text-emerald-300">
-              <Check className="mt-0.5 size-4 shrink-0" />
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold">
-                  Invitation ready for {sentResult.invitation.inviteeEmail}
-                </p>
-                <p className="text-xs opacity-90">
-                  {sentResult.emailSent
-                    ? "We emailed the parent a branded invitation link. You can also copy the direct link below."
-                    : "Copy and share the direct invitation link below with the parent."}
-                </p>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-0 sm:max-w-lg border-border/80 bg-card">
+        {/* Clean Branded Header */}
+        <div className="border-b border-border/70 px-6 pt-6 pb-4">
+          <DialogHeader className="gap-1.5 text-left">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                <UserPlus className="size-4" />
+              </div>
+              <div>
+                <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
+                  Invite Parent to Enroll
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Create a direct enrollment link with classroom placement and tuition terms.
+                </DialogDescription>
               </div>
             </div>
+          </DialogHeader>
 
-            <div className="divide-y divide-border/60 border-y border-border/60 text-sm">
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-muted-foreground">Classroom</span>
-                <span className="font-medium">
-                  {sentResult.invitation.classroomName}
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-muted-foreground">Subject</span>
-                <span className="font-medium">
-                  {sentResult.invitation.subjectName}
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-muted-foreground">Tuition Offer</span>
-                <span className="font-semibold text-primary">
-                  {formatMinorPrice(
-                    sentResult.invitation.priceAmount,
-                    sentResult.invitation.currency,
-                    sentResult.invitation.billingInterval,
-                    sentResult.invitation.pricingMode,
-                  )}
-                </span>
-              </div>
+          {/* 3-Step Pill Stepper */}
+          {!sentResult && (
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {STEPS.map((s) => {
+                const Icon = s.icon;
+                const isActive = step === s.id;
+                const isCompleted = step > s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      if (s.id < step) {
+                        setErrorMessage(null);
+                        setStep(s.id as 1 | 2 | 3);
+                      }
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : isCompleted
+                          ? "border-border bg-muted/50 text-foreground hover:bg-muted cursor-pointer"
+                          : "border-border/60 bg-background/40 text-muted-foreground cursor-default"
+                    }`}
+                  >
+                    {isCompleted ? (
+                      <Check className="size-3.5 text-primary" />
+                    ) : (
+                      <Icon className="size-3.5" />
+                    )}
+                    <span>{s.label}</span>
+                  </button>
+                );
+              })}
             </div>
+          )}
+        </div>
 
-            <div className="space-y-1.5">
-              <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Link2 className="size-3.5" />
-                Direct Enrollment Link
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  readOnly
-                  value={sentResult.inviteUrl}
-                  className="font-mono text-xs"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCopyLink}
-                  className="shrink-0 gap-1.5"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="size-4 text-emerald-500" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-4" />
-                      Copy Link
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-
-            <DialogFooter className="flex-col gap-2 sm:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={resetForAnother}
-                className="gap-1.5"
-              >
-                <Plus className="size-4" />
-                Send Another Invite
-              </Button>
-              <Button type="button" onClick={() => handleClose(false)}>
-                Done
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {errorMessage && (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
-                {errorMessage}
-              </div>
-            )}
-
-            {/* Section 1: Parent Details */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-parent-email">
-                  Parent Email <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="invite-parent-email"
-                    type="email"
-                    required
-                    placeholder="parent@example.com"
-                    value={inviteeEmail}
-                    onChange={(e) => setInviteeEmail(e.target.value)}
-                    className="pl-9"
-                  />
+        {/* Body */}
+        <div className="px-6 py-5">
+          {sentResult ? (
+            <div className="space-y-5">
+              <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/10 px-4 py-3.5 text-foreground">
+                <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-3.5" />
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold">
+                    Invitation ready for {sentResult.invitation.inviteeEmail}
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {sentResult.emailSent
+                      ? "We emailed the parent their enrollment link. You can also copy and share it directly below."
+                      : "Share the direct enrollment link below with the parent."}
+                  </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="invite-parent-name">
-                  Parent Name (Optional)
+                <Label className="text-xs font-medium text-muted-foreground">
+                  Direct enrollment link
                 </Label>
-                <Input
-                  id="invite-parent-name"
-                  placeholder="e.g., Mrs. Ade"
-                  value={inviteeName}
-                  onChange={(e) => setInviteeName(e.target.value)}
-                />
+                <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-mono text-foreground">
+                    <Link2 className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{sentResult.inviteUrl}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopyLink}
+                    className="shrink-0 gap-1.5"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="size-3.5 text-primary" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-3.5" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
 
-            {/* Section 2: Target Classroom (Cardless) */}
-            <div className="space-y-3 border-t border-border/60 pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <Label className="text-sm font-semibold">
-                  Target Classroom <span className="text-destructive">*</span>
-                </Label>
+              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-4">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setShowNewClassroom((v) => !v)}
-                  className="h-7 gap-1 px-2 text-xs text-primary"
+                  onClick={resetForAnother}
                 >
-                  {showNewClassroom ? (
-                    <>
-                      <X className="size-3.5" />
-                      Choose Existing
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="size-3.5" />
-                      Create New Classroom
-                    </>
-                  )}
+                  Invite another parent
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleClose(false)}
+                >
+                  Done
                 </Button>
               </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {errorMessage && (
+                <div className="flex items-start justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                  <span>{errorMessage}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage(null)}
+                    className="shrink-0 opacity-70 hover:opacity-100"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              )}
 
-              {showNewClassroom ? (
-                <div className="space-y-3 pl-0.5">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label className="text-xs">Classroom Name</Label>
+              {/* STEP 1: Parent Details */}
+              {step === 1 && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="parent-email" className="text-xs font-medium">
+                      Parent email address <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
-                        placeholder="e.g., Grade 10 Math (1-on-1)"
-                        value={newClassName}
-                        onChange={(e) => setNewClassName(e.target.value)}
+                        id="parent-email"
+                        type="email"
+                        placeholder="parent@example.com"
+                        value={inviteeEmail}
+                        onChange={(e) => setInviteeEmail(e.target.value)}
+                        className="pl-9"
+                        autoFocus
                       />
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Subject</Label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="parent-name" className="text-xs font-medium">
+                      Parent name <span className="text-muted-foreground font-normal">(optional)</span>
+                    </Label>
+                    <Input
+                      id="parent-name"
+                      type="text"
+                      placeholder="e.g. Sarah Johnson"
+                      value={inviteeName}
+                      onChange={(e) => setInviteeName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="parent-note" className="text-xs font-medium">
+                      Personal note <span className="text-muted-foreground font-normal">(optional)</span>
+                    </Label>
+                    <Textarea
+                      id="parent-note"
+                      rows={3}
+                      placeholder="Welcome! Here is your enrollment link for this term..."
+                      value={personalNote}
+                      onChange={(e) => setPersonalNote(e.target.value)}
+                      className="resize-none text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 2: Classroom Placement */}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-medium">
+                      Select classroom <span className="text-destructive">*</span>
+                    </Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs text-primary"
+                      onClick={() => setShowNewClassroom((v) => !v)}
+                    >
+                      {showNewClassroom ? (
+                        <>
+                          <X className="size-3.5" />
+                          Cancel new classroom
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="size-3.5" />
+                          Create new classroom
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  {!showNewClassroom ? (
+                    <div className="space-y-3">
                       <Select
-                        value={effectiveNewClassSubjectId}
-                        onValueChange={(v) => setNewClassSubjectId(v ?? "")}
+                        value={effectiveClassroomId}
+                        onValueChange={(v) => v && setClassroomId(v)}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select subject">
-                            {selectedNewSubject
-                              ? selectedNewSubject.name
-                              : "Select subject"}
-                          </SelectValue>
+                          <SelectValue placeholder="Choose an active classroom" />
                         </SelectTrigger>
                         <SelectContent>
-                          {subjects.map((subj) => (
-                            <SelectItem key={subj.id} value={subj.id}>
-                              {subj.name}
+                          {activeClassrooms.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {activeClassrooms.length === 0 && (
+                        <p className="rounded-lg border border-dashed border-border bg-muted/30 p-3 text-center text-xs text-muted-foreground">
+                          No active classrooms yet. Click <strong>Create new classroom</strong> above to set one up right here.
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Class format</Label>
+                          <Select
+                            value={selectedFormat}
+                            onValueChange={(v) => v && setSelectedFormat(v)}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(FORMAT_LABELS).map(([k, label]) => (
+                                <SelectItem key={k} value={k}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Lessons / week</Label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={14}
+                            value={lessonsPerWeek}
+                            onChange={(e) => setLessonsPerWeek(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5 rounded-xl border border-border bg-muted/30 p-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Classroom name</Label>
+                        <Input
+                          placeholder="e.g. Grade 10 Math — Evening"
+                          value={newClassName}
+                          onChange={(e) => setNewClassName(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Subject</Label>
+                          <Select
+                            value={effectiveNewClassSubjectId}
+                            onValueChange={(v) => v && setNewClassSubjectId(v)}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Subject" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {subjects.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Start time</Label>
+                          <Input
+                            type="time"
+                            value={newClassStartTime}
+                            onChange={(e) => setNewClassStartTime(e.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Duration (mins)</Label>
+                          <Input
+                            type="number"
+                            min={15}
+                            step={15}
+                            value={newClassDuration}
+                            onChange={(e) => setNewClassDuration(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">Max students</Label>
+                          <Input
+                            type="number"
+                            min={1}
+                            value={newClassMaxStudents}
+                            onChange={(e) => setNewClassMaxStudents(e.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Class days</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEEKDAYS.map((day) => {
+                            const active = newClassDays.includes(day.value);
+                            return (
+                              <button
+                                key={day.value}
+                                type="button"
+                                onClick={() => toggleNewClassDay(day.value)}
+                                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                  active
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border bg-background text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                {day.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleCreateInlineClassroom}
+                        disabled={createClassroom.isPending}
+                      >
+                        {createClassroom.isPending ? (
+                          <Loader2 className="mr-2 size-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="mr-2 size-3.5" />
+                        )}
+                        Save &amp; select classroom
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* STEP 3: Tuition & Review */}
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          value: "custom_price",
+                          label: "Custom Price",
+                          sub: "Set custom rate",
+                        },
+                        {
+                          value: "existing_plan",
+                          label: "Tuition Plan",
+                          sub: "Use saved plan",
+                        },
+                        {
+                          value: "waived_offline",
+                          label: "Waived",
+                          sub: "Free / offline",
+                        },
+                      ] as const
+                    ).map((mode) => {
+                      const active = pricingMode === mode.value;
+                      return (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          onClick={() => setPricingMode(mode.value)}
+                          className={`rounded-xl border p-3 text-left transition-colors ${
+                            active
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border bg-background/50 text-muted-foreground hover:border-border/90 hover:text-foreground"
+                          }`}
+                        >
+                          <div className="text-xs font-semibold">{mode.label}</div>
+                          <div className="mt-0.5 text-[11px] opacity-80">{mode.sub}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {pricingMode === "custom_price" && (
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Amount</Label>
+                        <Input
+                          type="number"
+                          min="0.50"
+                          step="0.50"
+                          value={customAmountMajor}
+                          onChange={(e) => setCustomAmountMajor(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Currency</Label>
+                        <Select
+                          value={currency}
+                          onValueChange={(v) => v && setCurrency(v)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CURRENCIES.map((c) => (
+                              <SelectItem key={c} value={c}>
+                                {c}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Cycle</Label>
+                        <Select
+                          value={billingInterval}
+                          onValueChange={(v) =>
+                            v &&
+                            setBillingInterval(v as ParentInvitationBillingInterval)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(BILLING_INTERVAL_LABELS).map(
+                              ([k, label]) => (
+                                <SelectItem key={k} value={k}>
+                                  {label}
+                                </SelectItem>
+                              ),
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+
+                  {pricingMode === "existing_plan" && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">Select tuition plan</Label>
+                      <Select
+                        value={effectivePlanId}
+                        onValueChange={(v) => v && setPlanId(v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose a plan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {plans.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name} — {formatMinorPrice(p.priceAmount, p.currency)} / {p.billingInterval}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs">Days of Week</Label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WEEKDAYS.map((day) => {
-                        const active = newClassDays.includes(day.value);
-                        return (
-                          <button
-                            key={day.value}
-                            type="button"
-                            onClick={() => toggleNewClassDay(day.value)}
-                            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                              active
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-transparent text-muted-foreground hover:bg-muted"
-                            }`}
-                          >
-                            {day.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div className="space-y-1">
-                      <Label className="text-xs">Start Time</Label>
-                      <Input
-                        type="time"
-                        value={newClassStartTime}
-                        onChange={(e) => setNewClassStartTime(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Duration (min)</Label>
-                      <Input
-                        type="number"
-                        min={15}
-                        max={240}
-                        value={newClassDuration}
-                        onChange={(e) => setNewClassDuration(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Max Students</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={newClassMaxStudents}
-                        onChange={(e) => setNewClassMaxStudents(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleCreateInlineClassroom}
-                      disabled={createClassroom.isPending}
-                      className="gap-1.5"
-                    >
-                      {createClassroom.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="size-3.5" />
-                      )}
-                      Create & Select Classroom
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Select
-                    value={effectiveClassroomId}
-                    onValueChange={(v) => setClassroomId(v ?? "")}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select an active classroom...">
-                        {selectedClassroom
-                          ? `${selectedClassroom.name} (${selectedClassroom.lessonDurationMins} min • cap ${selectedClassroom.maxStudents})`
-                          : "Select an active classroom..."}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {activeClassrooms.map((cls) => (
-                        <SelectItem key={cls.id} value={cls.id}>
-                          {cls.name} ({cls.lessonDurationMins} min • cap{" "}
-                          {cls.maxStudents})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {activeClassrooms.length === 0 && (
-                    <p className="text-xs text-amber-600 dark:text-amber-400">
-                      No active classrooms yet. Click{" "}
-                      <strong>+ Create New Classroom</strong> above to create
-                      one inline.
-                    </p>
                   )}
-                </div>
-              )}
-            </div>
 
-            {/* Section 3: Tuition & Pricing (Cardless) */}
-            <div className="space-y-3 border-t border-border/60 pt-4">
-              <Label className="text-sm font-semibold">Tuition & Pricing</Label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    {
-                      id: "custom_price",
-                      label: "Custom Price",
-                      hint: "Bespoke rate",
-                    },
-                    {
-                      id: "existing_plan",
-                      label: "Existing Plan",
-                      hint: "From catalog",
-                    },
-                    {
-                      id: "waived_offline",
-                      label: "Free / Offline",
-                      hint: "$0 online",
-                    },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setPricingMode(mode.id)}
-                    className={`rounded-lg border p-2.5 text-left transition-all ${
-                      pricingMode === mode.id
-                        ? "border-primary bg-primary/10 ring-1 ring-primary"
-                        : "border-border bg-transparent hover:bg-muted/40"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-foreground">
-                      {mode.label}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {mode.hint}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
-              {pricingMode === "existing_plan" && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Tuition Plan</Label>
-                  <Select
-                    value={effectivePlanId}
-                    onValueChange={(v) => setPlanId(v ?? "")}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Choose a tuition plan...">
-                        {selectedPlan
-                          ? `${selectedPlan.name} — ${formatMinorPrice(
-                              selectedPlan.priceAmount,
-                              selectedPlan.currency,
-                              selectedPlan.billingInterval,
-                            )}`
-                          : "Choose a tuition plan..."}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {plans.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name} —{" "}
-                          {formatMinorPrice(
-                            p.priceAmount,
-                            p.currency,
-                            p.billingInterval,
-                          )}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {plans.length === 0 && !plansQuery.isLoading && (
-                    <p className="text-xs text-muted-foreground">
-                      No active tuition plans found. Switch to{" "}
-                      <strong>Custom Price</strong> or{" "}
-                      <strong>Free / Offline</strong>.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {pricingMode === "custom_price" && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Amount</Label>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Link expires in (days)</Label>
                     <Input
                       type="number"
-                      min="1"
-                      step="0.01"
-                      value={customAmountMajor}
-                      onChange={(e) => setCustomAmountMajor(e.target.value)}
-                      placeholder="150.00"
+                      min={1}
+                      max={60}
+                      value={expiresInDays}
+                      onChange={(e) => setExpiresInDays(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Currency</Label>
-                    <Select
-                      value={currency}
-                      onValueChange={(v) => setCurrency(v ?? "USD")}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>{currency}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Billing Cycle</Label>
-                    <Select
-                      value={billingInterval}
-                      onValueChange={(v) =>
-                        setBillingInterval(
-                          (v as ParentInvitationBillingInterval) ?? "monthly",
-                        )
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>
-                          {BILLING_INTERVAL_LABELS[billingInterval]}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                        <SelectItem value="quarterly">Quarterly</SelectItem>
-                        <SelectItem value="annually">Annually</SelectItem>
-                      </SelectContent>
-                    </Select>
+
+                  {/* Clean Offer Summary Card */}
+                  <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                      <Sparkles className="size-3.5 text-primary" />
+                      Offer summary
+                    </div>
+                    <div className="grid grid-cols-2 gap-y-1 text-muted-foreground">
+                      <span>Parent:</span>
+                      <span className="truncate text-right font-medium text-foreground">
+                        {inviteeEmail}
+                      </span>
+                      <span>Classroom:</span>
+                      <span className="truncate text-right font-medium text-foreground">
+                        {selectedClassroom?.name ?? "Selected"}
+                      </span>
+                      <span>Tuition:</span>
+                      <span className="text-right font-medium text-foreground">
+                        {summaryPriceLabel}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
 
-              {pricingMode === "waived_offline" && (
-                <p className="text-xs text-muted-foreground">
-                  The parent will confirm enrollment online with{" "}
-                  <strong>$0 due</strong>. Use this for scholarships or families
-                  billed offline.
-                </p>
-              )}
-
-              <div className="grid grid-cols-3 gap-2.5 pt-1">
-                <div className="space-y-1">
-                  <Label className="text-xs">Format</Label>
-                  <Select
-                    value={selectedFormat}
-                    onValueChange={(v) => setSelectedFormat(v ?? "one_on_one")}
+              {/* Footer Controls */}
+              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-4">
+                {step > 1 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      setStep((s) => (s - 1) as 1 | 2 | 3);
+                    }}
+                    className="gap-1.5"
                   >
-                    <SelectTrigger className="w-full">
-                      <SelectValue>
-                        {FORMAT_LABELS[selectedFormat] ?? selectedFormat}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="one_on_one">1-on-1 Private</SelectItem>
-                      <SelectItem value="group">Group Class</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Lessons / Week</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={14}
-                    value={lessonsPerWeek}
-                    onChange={(e) => setLessonsPerWeek(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Expires (Days)</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={expiresInDays}
-                    onChange={(e) => setExpiresInDays(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Section 4: Personal Note */}
-            <div className="space-y-1.5 border-t border-border/60 pt-4">
-              <Label htmlFor="invite-personal-note">
-                Personal Note (Optional)
-              </Label>
-              <Textarea
-                id="invite-personal-note"
-                rows={2}
-                placeholder="e.g., Excited to welcome your family to our Grade 10 Math program!"
-                value={personalNote}
-                onChange={(e) => setPersonalNote(e.target.value)}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleClose(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={createInvitation.isPending}
-                className="gap-1.5"
-              >
-                {createInvitation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
+                    <ArrowLeft className="size-3.5" />
+                    Back
+                  </Button>
                 ) : (
-                  <Send className="size-4" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleClose(false)}
+                  >
+                    Cancel
+                  </Button>
                 )}
-                Send Parent Invitation
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
+
+                {step < 3 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleNextStep}
+                    className="gap-1.5"
+                  >
+                    Continue
+                    <ArrowRight className="size-3.5" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={createInvitation.isPending}
+                    className="gap-1.5"
+                  >
+                    {createInvitation.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Send className="size-3.5" />
+                    )}
+                    Send parent invite
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

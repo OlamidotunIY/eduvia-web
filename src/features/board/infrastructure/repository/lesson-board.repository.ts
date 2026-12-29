@@ -135,7 +135,10 @@ export class LessonBoardRepository {
         .sort((a, b) => a.position - b.position),
       createdAt: asOptionalString(row.createdAt) ?? undefined,
       updatedAt: asOptionalString(row.updatedAt) ?? undefined,
-    };
+      ...(row.permissions && typeof row.permissions === "object"
+        ? { permissions: row.permissions as Record<string, boolean> }
+        : {}),
+    } as LessonBoard;
   }
 
   private toCanvasState(value: unknown): BoardCanvasState | null {
@@ -183,6 +186,7 @@ export class LessonBoardRepository {
           !Array.isArray(item.diagramMeta)
             ? (item.diagramMeta as BoardCanvasStroke["diagramMeta"])
             : undefined,
+        workspaceKey: asOptionalString(item.workspaceKey) ?? undefined,
       }));
 
     const surfaceStyle: BoardSurfaceStyle | undefined =

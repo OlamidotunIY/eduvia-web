@@ -29,9 +29,32 @@ interface InviteMemberDialogProps {
   onSubmit: (input: SendInvitationDto) => void;
 }
 
+const TEAM_ROLE_OPTIONS = [
+  {
+    value: 'OrgAdmin',
+    label: 'Organization Admin',
+    hint: 'Full access to manage team, classrooms, billing, and settings.',
+  },
+  {
+    value: 'LeadTeacher',
+    label: 'Lead Teacher',
+    hint: 'Leads classes and oversees curriculum and teaching operations.',
+  },
+  {
+    value: 'Teacher',
+    label: 'Teacher',
+    hint: 'Teaches assigned classrooms, lessons, and student assessments.',
+  },
+  {
+    value: 'TeachingAssistant',
+    label: 'Teaching Assistant',
+    hint: 'Supports lessons, classroom materials, and student guidance.',
+  },
+] as const;
+
 const inviteSchema = z.object({
   inviteeEmail: z.email('Please provide a valid email format.'),
-  role: z.enum(['Teacher', 'parent']),
+  role: z.enum(['OrgAdmin', 'LeadTeacher', 'Teacher', 'TeachingAssistant']),
 });
 
 export function InviteMemberDialog({
@@ -43,7 +66,7 @@ export function InviteMemberDialog({
   const form = useForm({
     defaultValues: {
       inviteeEmail: '',
-      role: 'Teacher' as SendInvitationDto['role'],
+      role: 'Teacher' as 'OrgAdmin' | 'LeadTeacher' | 'Teacher' | 'TeachingAssistant',
     },
     validators: {
       onSubmit: inviteSchema,
@@ -51,7 +74,7 @@ export function InviteMemberDialog({
     onSubmit: async ({ value }) => {
       onSubmit({
         inviteeEmail: value.inviteeEmail.trim(),
-        role: value.role,
+        role: value.role as SendInvitationDto['role'],
       });
     },
   });
@@ -81,8 +104,8 @@ export function InviteMemberDialog({
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Send an invitation link to onboard a new teacher or parent to your
-              organization.
+              Send an invitation link to onboard a team member to your
+              organization. To invite parents, use the Parents section.
             </DialogDescription>
           </DialogHeader>
 
@@ -127,23 +150,30 @@ export function InviteMemberDialog({
                   <Select
                     value={field.state.value}
                     onValueChange={(val) =>
-                      val && field.handleChange(val as SendInvitationDto['role'])
+                      val &&
+                      field.handleChange(
+                        val as 'OrgAdmin' | 'LeadTeacher' | 'Teacher' | 'TeachingAssistant',
+                      )
                     }
                   >
                     <SelectTrigger
                       id="member-role"
                       className="w-full bg-background/50 border-border/70"
                     >
-                      <SelectValue placeholder="Select role" />
+                      <SelectValue placeholder="Select team role" />
                     </SelectTrigger>
                     <SelectContent className="bg-popover border-border">
-                      <SelectItem value="Teacher">Teacher</SelectItem>
-                      <SelectItem value="parent">Parent</SelectItem>
+                      {TEAM_ROLE_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <p className="text-[11px] text-muted-foreground">
-                    Members receive permissions matching their assigned role
-                    upon accepting the invitation.
+                    {TEAM_ROLE_OPTIONS.find((o) => o.value === field.state.value)
+                      ?.hint ??
+                      'Members receive permissions matching their assigned role upon accepting the invitation.'}
                   </p>
                 </Field>
               )}

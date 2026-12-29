@@ -380,7 +380,7 @@ export function MessagesPage() {
         {/* Left Column: Chat List */}
         <div
           className={cn(
-            "h-full overflow-hidden flex-col bg-background/60",
+            "h-full min-h-0 overflow-hidden flex-col bg-background/60",
             // Mobile visibility:
             isChatListOpen ? "flex w-full" : "hidden",
             // Desktop visibility:
@@ -410,7 +410,7 @@ export function MessagesPage() {
         {/* Right Column: Chat Room or Empty State Card */}
         <div
           className={cn(
-            "h-full overflow-hidden flex-col flex-1 min-w-0 bg-background",
+            "h-full min-h-0 overflow-hidden flex-col flex-1 min-w-0 bg-background",
             // Mobile visibility:
             !isChatListOpen ? "flex w-full" : "hidden",
             // Desktop visibility:

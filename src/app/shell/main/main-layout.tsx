@@ -41,15 +41,15 @@ function MainLayoutContent() {
     <SidebarProvider
       open={isSidebarOpen}
       onOpenChange={setSidebarOpen}
-      className="fixed inset-0 h-screen w-screen min-h-0! overflow-hidden"
+      className="fixed inset-0 h-dvh w-full min-h-0! overflow-hidden"
     >
       <MainHeaderSlotProvider>
         {!hideChrome ? <MainSidebar /> : null}
         <SidebarInset
           className={
             hideChrome
-              ? "h-screen min-h-0 w-0 min-w-0 overflow-hidden m-0 rounded-none border-0"
-              : "h-screen min-h-0 w-0 min-w-0 overflow-hidden md:h-[calc(100vh-1rem)]"
+              ? "h-dvh min-h-0 w-0 min-w-0 overflow-hidden m-0 rounded-none border-0"
+              : "h-dvh min-h-0 w-0 min-w-0 overflow-hidden md:h-[calc(100dvh-1rem)]"
           }
         >
           {!hideChrome ? <MainHeader /> : null}

@@ -88,7 +88,12 @@ import { BoardPlanDrawerContent } from "../components/board-plan-panel";
 import { BoardSideDrawer } from "../components/board-side-drawer";
 import { BoardCanvasStage } from "../components/canvas/board-canvas-stage";
 import { StudentBoardsGrid } from "../components/classwork/student-boards-grid";
+import { StudentPaginatedBar } from "../components/classwork/student-paginated-bar";
 import { TeacherClassworkView } from "../components/classwork/teacher-classwork-view";
+import {
+  isMobileOrTabletWebDevice,
+  MobileBoardBlockedView,
+} from "../components/mobile-board-blocked";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
 import { BoardParticipantsFloatingDock } from "../components/livekit/board-participants-panel";
@@ -185,6 +190,13 @@ function normalizeUiMode(rawMode?: string): BoardUiMode {
 }
 
 export function LessonBoardPage() {
+  if (isMobileOrTabletWebDevice()) {
+    return <MobileBoardBlockedView />;
+  }
+  return <LessonBoardContent />;
+}
+
+function LessonBoardContent() {
   const { lessonId = "" } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -192,11 +204,27 @@ export function LessonBoardPage() {
   const userType = currentUser?.user?.userType;
   const currentUserId = currentUser?.user?.id ?? "";
   const orgId = currentUser?.activeOrganization?.id;
-  const canManageBoard = userType !== "student" && userType !== "parent";
 
   const boardQuery = useBoardByLessonQuery(lessonId);
   const board = boardQuery.data;
   const boardId = board?.id;
+
+  const serverPermissions = (
+    board as
+      | (LessonBoard & {
+          permissions?: {
+            canManageBoard?: boolean;
+            canWriteTeach?: boolean;
+            isStudent?: boolean;
+          };
+        })
+      | undefined
+  )?.permissions;
+
+  const canManageBoard =
+    serverPermissions?.canManageBoard !== undefined
+      ? Boolean(serverPermissions.canManageBoard)
+      : userType !== "student" && userType !== "parent";
 
   const lessonQuery = useLessonQuery(orgId, lessonId);
   const classroomId = lessonQuery.data?.classroomId;
@@ -210,7 +238,7 @@ export function LessonBoardPage() {
   );
 
   useScopedWsConnection(boardWsConnection, "/board", Boolean(boardId));
-  useScopedWsConnection(lessonWsConnection, "/lessons", Boolean(lessonId));
+  useScopedWsConnection(lessonWsConnection, "/lesson", Boolean(lessonId));
 
   const isBoardWsConnected = useSyncExternalStore(
     boardWsConnection.subscribeStatus,
@@ -246,6 +274,7 @@ export function LessonBoardPage() {
 
   // Selected student board when expanded from the Classwork / Assignment student grid
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
+  const [studentPageIndex, setStudentPageIndex] = useState(0);
   const [isAttachQuestionOpen, setIsAttachQuestionOpen] = useState(false);
   const [isInsertGraphOpen, setIsInsertGraphOpen] = useState(false);
   const [graphEquationDraft, setGraphEquationDraft] = useState("y = x");
@@ -444,19 +473,22 @@ export function LessonBoardPage() {
   );
 
   // Determine active stroke bucket:
-  // - Teach mode: always "shared"
-  // - Classwork / Assignment: students write on their own isolated board; teachers open any student's board from the grid
+  // - Teach mode: always "shared" (one unified board across all teachers & students)
+  // - Classwork / Assignment: isolated per student and per question page
   const activeWorkspaceKey = useMemo(() => {
     if (activeUiMode === "teach") {
       return "shared";
     }
-    if (!canManageBoard) {
-      return `${activeUiMode}:${currentUserId || "student"}`;
+    const targetStudentId = !canManageBoard
+      ? currentUserId || "student"
+      : expandedStudentId;
+    if (!targetStudentId) {
+      return "shared";
     }
-    return expandedStudentId
-      ? `${activeUiMode}:${expandedStudentId}`
-      : "shared";
-  }, [activeUiMode, canManageBoard, currentUserId, expandedStudentId]);
+    return studentPageIndex > 0
+      ? `${activeUiMode}:${targetStudentId}:page:${studentPageIndex}`
+      : `${activeUiMode}:${targetStudentId}`;
+  }, [activeUiMode, canManageBoard, currentUserId, expandedStudentId, studentPageIndex]);
 
   const visibleStrokes = useMemo(
     () =>
@@ -466,12 +498,12 @@ export function LessonBoardPage() {
 
   const visibleObjects = useMemo(
     () =>
-      objects.filter(
-        (obj) =>
-          obj.type !== "code_runner" ||
-          !obj.workspaceKey ||
-          obj.workspaceKey === activeWorkspaceKey,
-      ),
+      objects.filter((obj) => {
+        const objWorkspace =
+          (obj as WhiteboardObject & { workspaceKey?: string }).workspaceKey ??
+          "shared";
+        return objWorkspace === activeWorkspaceKey;
+      }),
     [activeWorkspaceKey, objects],
   );
 
@@ -491,6 +523,7 @@ export function LessonBoardPage() {
 
   const handleModeChange = (nextMode: BoardUiMode) => {
     setExpandedStudentId(null);
+    setStudentPageIndex(0);
     switchModeMutation.mutate({ mode: nextMode as BoardMode });
   };
 
@@ -733,25 +766,26 @@ export function LessonBoardPage() {
             reader.readAsDataURL(file);
           });
         }
-        const mediaObj: MediaObject = {
+        const mediaObj = {
           id: crypto.randomUUID(),
           type: "media",
           mediaKind: kind,
           url,
           filename: file.name,
+          workspaceKey: activeWorkspaceKey,
           position: { x: 160 + objectsRef.current.length * 24, y: 120 },
           dimensions:
             kind === "pdf"
               ? { width: 520, height: 420 }
               : { width: 420, height: 320 },
           createdAt: new Date().toISOString(),
-        };
+        } as MediaObject & { workspaceKey?: string };
         handleUpsertBoardObject(mediaObj);
       } finally {
         setIsUploadingMedia(false);
       }
     },
-    [boardId, handleUpsertBoardObject],
+    [activeWorkspaceKey, boardId, handleUpsertBoardObject],
   );
 
   const handleInsertCodeBlock = useCallback(() => {
@@ -943,14 +977,38 @@ export function LessonBoardPage() {
               {surfaceView === "board" || surfaceView === "split" ? (
                 <div
                   className={cn(
-                    "relative flex min-h-0 min-w-0 flex-1 overflow-hidden",
+                    "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
                     surfaceView === "split" && "border-r border-border/70",
                   )}
                 >
+                  {(activeUiMode === "classwork" ||
+                    activeUiMode === "assignment") &&
+                  !isShowingStudentGrid ? (
+                    <StudentPaginatedBar
+                      mode={activeUiMode}
+                      questions={board?.questions ?? []}
+                      pageIndex={studentPageIndex}
+                      onPageChange={setStudentPageIndex}
+                      canUploadAnswer={canEditCanvas}
+                      isUploadingAnswer={isUploadingMedia}
+                      onUploadAnswerFile={(file) =>
+                        void handleAttachMediaFile(
+                          file,
+                          file.type === "application/pdf" ||
+                            file.name.toLowerCase().endsWith(".pdf")
+                            ? "pdf"
+                            : "image",
+                        )
+                      }
+                    />
+                  ) : null}
+
+                  <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
                   <BoardCanvasStage
                     strokes={visibleStrokes}
                     surfaceStyle={surfaceStyle}
                     canEdit={canEditCanvas}
+                    hideControls={!canManageBoard && activeUiMode === "teach"}
                     canUndo={canUndo(history)}
                     canRedo={canRedo(history)}
                     onStrokeCommitted={handleStrokeCommitted}
@@ -969,6 +1027,7 @@ export function LessonBoardPage() {
                       onDeleteObject={handleDeleteObject}
                     />
                   </BoardCanvasStage>
+                  </div>
 
                   {/* 1-Click Write Solution HUD for questions written on this board */}
                   {canManageBoard && writtenQuestions.length > 0 ? (
@@ -1101,7 +1160,7 @@ export function LessonBoardPage() {
             canManageBoard={canManageBoard}
           />
 
-          {/* Bottom Dock: Left = 3-Mode Tabs, Right = Primary Classroom Action Bar */}
+          {/* Bottom Dock: Left = 3-Mode Tabs, Right = Primary Classroom Action Bar (hidden for students in Teach mode) */}
           <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex items-end justify-between gap-3">
             <BoardModeSwitcher
               mode={activeUiMode}
@@ -1109,6 +1168,7 @@ export function LessonBoardPage() {
               onModeChange={handleModeChange}
             />
 
+            {!(!canManageBoard && activeUiMode === "teach") ? (
             <div className="flex flex-1 justify-end">
               <BoardBottomActionBar
                 canManageBoard={canManageBoard}
@@ -1135,6 +1195,7 @@ export function LessonBoardPage() {
                 onLeaveSession={handleLeaveSession}
               />
             </div>
+            ) : null}
           </div>
         </div>
 
