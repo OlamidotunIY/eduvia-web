@@ -1,8 +1,10 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 import { normalizeApiError } from '../errors'
+import { extractWakingPayload, waitForServerReady } from '@/shared/store/server-wake-state'
 
 interface RetryConfig extends InternalAxiosRequestConfig {
   _eduviaRetried?: boolean
+  _eduviaWakeRetried?: boolean
 }
 
 export function applyErrorInterceptor(
@@ -18,6 +20,16 @@ export function applyErrorInterceptor(
     (response) => response,
     async (error: AxiosError) => {
       const request = error.config as RetryConfig | undefined
+      const wakingPayload = extractWakingPayload(error)
+
+      if (wakingPayload && request && !request._eduviaWakeRetried) {
+        request._eduviaWakeRetried = true
+        const ready = await waitForServerReady(wakingPayload)
+        if (ready) {
+          return instance(request)
+        }
+      }
+
       const isRefreshRequest = request?.url?.includes('/auth/refresh')
 
       if (error.response?.status !== 401 || !request || request._eduviaRetried || isRefreshRequest) {

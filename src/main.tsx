@@ -9,6 +9,7 @@ import { RbacProvider } from "@/app/providers/rbac-provider";
 import { BoardSettingsProvider } from "@/app/providers/board-settings-provider";
 import { router } from "@/app/router/route";
 import { queryClient } from "@/shared/api";
+import { ServerWakingOverlay } from "@/shared/composites/server-waking-overlay";
 import { Toaster } from "@/shared/ui/toast";
 
 createRoot(document.getElementById("root")!).render(
@@ -20,6 +21,7 @@ createRoot(document.getElementById("root")!).render(
             <BoardSettingsProvider>
               <Toaster>
                 <RouterProvider router={router} />
+                <ServerWakingOverlay />
               </Toaster>
             </BoardSettingsProvider>
           </UserSocketProvider>

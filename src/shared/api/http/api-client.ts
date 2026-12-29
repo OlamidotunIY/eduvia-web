@@ -4,6 +4,7 @@ import { AuthSession } from "@/shared/domain";
 import { authStore, sessionStore } from "@/shared/store";
 import { applyAuthInterceptor } from "./interceptor/auth.interceptor";
 import { applyErrorInterceptor } from "./interceptor/error.interceptor";
+import { extractWakingPayload, waitForServerReady } from "@/shared/store/server-wake-state";
 
 function createBaseClient(): AxiosInstance {
   return axios.create({
@@ -18,6 +19,21 @@ function createBaseClient(): AxiosInstance {
 }
 
 const refreshClient = createBaseClient();
+refreshClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const request = error?.config as (Record<string, unknown> & { _eduviaWakeRetried?: boolean }) | undefined;
+    const wakingPayload = extractWakingPayload(error);
+    if (wakingPayload && request && !request._eduviaWakeRetried) {
+      request._eduviaWakeRetried = true;
+      const ready = await waitForServerReady(wakingPayload);
+      if (ready) {
+        return refreshClient(request);
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 export const apiClient = createBaseClient();
 let sessionRefreshPromise: Promise<string | null> | null = null;
 
