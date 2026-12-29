@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -254,7 +254,7 @@ export function ClassroomDetailPage() {
   const formattedStartTime = formatClockTime(
     classroom.data.recurrence.startTime,
   );
-  const schedule = `${daysLabel} · ${formattedStartTime}`;
+  const schedule = `${daysLabel} Â· ${formattedStartTime}`;
 
   const teacherName =
     classroom.data.primaryTeacherId &&
@@ -392,7 +392,7 @@ export function ClassroomDetailPage() {
               </Badge>
             </div>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {subjectName} ·{" "}
+              {subjectName} Â·{" "}
               {classroom.data.primaryTeacherId === ""
                 ? "No teacher assigned"
                 : "Teacher-led classroom"}
@@ -588,7 +588,7 @@ export function ClassroomDetailPage() {
                           <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
                           <div>
                             <p className="text-sm font-bold text-foreground">
-                              {formatLongDate(lesson.scheduledAt)} ·{" "}
+                              {formatLongDate(lesson.scheduledAt)} Â·{" "}
                               {formatDateTimeClock(lesson.scheduledAt)}
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -744,7 +744,7 @@ export function ClassroomDetailPage() {
                           <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
                           <div>
                             <p className="text-sm font-bold text-foreground">
-                              {formatLongDate(lesson.scheduledAt)} ·{" "}
+                              {formatLongDate(lesson.scheduledAt)} Â·{" "}
                               {formatDateTimeClock(lesson.scheduledAt)}
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -900,195 +900,6 @@ export function ClassroomDetailPage() {
                 )}
               </CardContent>
             </Card>
-
-            <Card
-              size="sm"
-              className="gap-3 bg-card/60 py-4 shadow-none xl:col-span-2"
-            >
-              <CardHeader>
-                <div className="flex items-start gap-3">
-                  <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" />
-                  <div>
-                    <CardTitle className="font-sans text-base font-bold">
-                      Lesson schedule
-                    </CardTitle>
-                    <CardDescription className="mt-0.5 text-xs">
-                      All scheduled sessions for this classroom.
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="gap-2">
-                <div className="border-b border-border/80">
-                  <Table>
-                    <TableHeader className="[&_th]:px-4 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_tr]:border-0 [&_tr]:bg-muted/50 [&_tr]:hover:bg-muted/50">
-                      <TableRow className="hover:bg-muted/50">
-                        <TableHead>Date</TableHead>
-                        <TableHead>Topic</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody className="[&_td]:px-4 [&_td]:py-3 [&_tr]:hover:bg-transparent">
-                      {paginatedLessons.length ? (
-                        paginatedLessons.map((lesson) => (
-                          <TableRow
-                            key={lesson.id}
-                            className="hover:bg-transparent"
-                          >
-                            <TableCell className="text-xs font-medium text-foreground">
-                              {formatShortDate(lesson.scheduledAt)} ·{" "}
-                              {formatDateTimeClock(lesson.scheduledAt)}
-                            </TableCell>
-                            <TableCell className="text-xs text-foreground">
-                              {subjectName} lesson
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="secondary"
-                                className="rounded-md bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-                              >
-                                {lesson.origin === "ONE_OFF"
-                                  ? "Extra lesson"
-                                  : "Lesson"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
-                              {lesson.durationMins} min
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={`rounded-full px-3 py-0.5 text-[11px] font-medium capitalize ${getLessonStatusClass(lesson.status)}`}
-                              >
-                                {lesson.status.toLowerCase()}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  className="size-7 text-muted-foreground hover:text-foreground"
-                                  title="View lesson"
-                                  aria-label="View lesson"
-                                  onClick={() => navigate(lessonRoute(lesson.id))}
-                                >
-                                  <Eye className="size-4" />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  disabled={!canManageLessons}
-                                  title="Reschedule lesson"
-                                  aria-label="Reschedule lesson"
-                                  onClick={() => setReschedulingLesson(lesson)}
-                                >
-                                  <Trash2 className="size-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={6}>
-                            <Empty className="min-h-32 flex-none border-0 bg-transparent px-4 py-5">
-                              <EmptyHeader className="gap-1">
-                                <EmptyMedia
-                                  variant="icon"
-                                  className="mb-1 size-9"
-                                >
-                                  <CalendarDays className="size-4" />
-                                </EmptyMedia>
-                                <EmptyTitle className="text-base">
-                                  No scheduled lessons
-                                </EmptyTitle>
-                                <EmptyDescription className="max-w-xs text-xs">
-                                  The weekly classroom schedule will appear here
-                                  once lessons are available.
-                                </EmptyDescription>
-                              </EmptyHeader>
-                              <EmptyContent className="mt-0">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canScheduleLessons}
-                                  onClick={() => setIsScheduleOpen(true)}
-                                >
-                                  Schedule lesson
-                                </Button>
-                              </EmptyContent>
-                            </Empty>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-                <div className="flex items-center justify-between px-2 pt-2 text-xs">
-                  <span className="flex-1 text-muted-foreground">
-                    {allLessons.length} total item(s)
-                  </span>
-                  <div className="flex items-center gap-4">
-                    <span className="font-medium">
-                      Page {currentSchedulePage + 1} of {totalSchedulePages}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => setSchedulePage(0)}
-                        disabled={currentSchedulePage === 0}
-                        aria-label="First page"
-                      >
-                        <ChevronsLeft />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() =>
-                          setSchedulePage((prev) => Math.max(0, prev - 1))
-                        }
-                        disabled={currentSchedulePage === 0}
-                        aria-label="Previous page"
-                      >
-                        <ChevronLeft />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() =>
-                          setSchedulePage((prev) =>
-                            Math.min(totalSchedulePages - 1, prev + 1),
-                          )
-                        }
-                        disabled={currentSchedulePage >= totalSchedulePages - 1}
-                        aria-label="Next page"
-                      >
-                        <ChevronRight />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() =>
-                          setSchedulePage(totalSchedulePages - 1)
-                        }
-                        disabled={currentSchedulePage >= totalSchedulePages - 1}
-                        aria-label="Last page"
-                      >
-                        <ChevronsRight />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </TabsContent>
 
@@ -1227,7 +1038,7 @@ export function ClassroomDetailPage() {
                         <TableCell>
                           <div className="flex flex-col py-0.5">
                             <span className="text-xs font-bold text-foreground">
-                              {formatShortDate(lesson.scheduledAt)} ·{" "}
+                              {formatShortDate(lesson.scheduledAt)} Â·{" "}
                               {formatDateTimeClock(lesson.scheduledAt)}
                             </span>
                             <span className="mt-0.5 text-[11px] text-muted-foreground">
@@ -2133,8 +1944,8 @@ export function ClassroomDetailPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {lifecycleConfirm === "delete"
-                ? `“${classroom.data.name}” and all of its lessons, boards, assignments, reports, and chat room will be removed permanently.`
-                : `“${classroom.data.name}” will be closed. Upcoming schedules will be cancelled while completed lessons and boards remain viewable.`}
+                ? `â€œ${classroom.data.name}â€ and all of its lessons, boards, assignments, reports, and chat room will be removed permanently.`
+                : `â€œ${classroom.data.name}â€ will be closed. Upcoming schedules will be cancelled while completed lessons and boards remain viewable.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
