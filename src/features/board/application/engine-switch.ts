@@ -31,9 +31,6 @@ import {
   getActiveBoardEngineMode,
   renderBoardFrame as renderSharedBoardFrame,
   renderStroke as renderSharedStroke,
-  renderSurfaceBackground,
-  setActiveBoardEngineMode,
-  type BoardEngineMode,
   type BoardQuestionInput,
   type Bounds2D,
   type HandwritingStyle,
@@ -264,12 +261,12 @@ export function findTopmostStrokeAt(
 }
 
 export function selectStrokesInLasso(
-  strokes: BoardCanvasStroke[],
   lasso: Point2D[],
+  strokes: BoardCanvasStroke[],
 ): string[] {
   return useRust()
     ? rust.selectStrokesInLasso(strokes, lasso)
-    : legacy.selectStrokesInLasso(strokes, lasso);
+    : legacy.selectStrokesInLasso(lasso, strokes);
 }
 
 export function selectStrokesInRect(
@@ -299,7 +296,14 @@ export function scaleStroke(
 ): BoardCanvasStroke {
   return useRust()
     ? rust.scaleStroke(stroke, anchor, scaleX, scaleY)
-    : legacy.scaleStroke(stroke, anchor, scaleX, scaleY);
+    : {
+        ...stroke,
+        points: stroke.points.map((pt) => ({
+          ...pt,
+          x: anchor.x + (pt.x - anchor.x) * scaleX,
+          y: anchor.y + (pt.y - anchor.y) * scaleY,
+        })),
+      };
 }
 
 export function eraseStrokesPartially(
@@ -320,12 +324,16 @@ export function recognizeSmartShape(points: Point2D[]): RecognizedSmartShape | n
 }
 
 export function recognizeHandwrittenSymbol(
-  strokesPoints: Point2D[][],
-  topK = 5,
+  strokes: BoardCanvasStroke[],
+  topK = 4,
 ): RecognizedSymbolCandidate[] {
-  return useRust()
-    ? rust.recognizeHandwrittenSymbol(strokesPoints, topK)
-    : legacy.recognizeHandwrittenSymbol(strokesPoints, topK);
+  if (useRust()) {
+    const polylines = strokes
+      .map((s) => s.points)
+      .filter((pts) => pts.length >= 2);
+    return rust.recognizeHandwrittenSymbol(polylines, topK);
+  }
+  return legacy.recognizeHandwrittenSymbol(strokes, topK);
 }
 
 export function evaluateInkGesture(
@@ -352,11 +360,12 @@ export function beautifyHandwritingStrokes(
 
 export function alignSmartLists(
   strokes: BoardCanvasStroke[],
+  focusIds?: ReadonlySet<string>,
   surfaceStyle?: BoardSurfaceStyle,
 ): BoardCanvasStroke[] {
   return useRust()
     ? rust.alignSmartLists(strokes, surfaceStyle)
-    : legacy.alignSmartLists(strokes, surfaceStyle);
+    : legacy.alignSmartLists(strokes, focusIds, surfaceStyle);
 }
 
 export function findOpenPlacementInViewport(
