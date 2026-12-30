@@ -73,7 +73,7 @@ export const studentProgressApi = {
   ): Promise<any> => {
     const response = await apiClient.post(
       `/students/${studentId}/mastery/${nodeId}/override`,
-      { score },
+      { score: Math.min(1, Math.max(0, score / 100)) },
       { params: { orgId } },
     );
     return response.data;

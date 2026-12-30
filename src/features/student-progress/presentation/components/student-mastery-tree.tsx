@@ -296,13 +296,15 @@ export function StudentMasteryTree({
         </div>
       )}
 
-      <TeacherOverrideDialog
-        open={isOverrideOpen}
-        onOpenChange={setIsOverrideOpen}
-        node={selectedNode}
-        studentId={studentId}
-        orgId={orgId}
-      />
+      {orgId ? (
+        <TeacherOverrideDialog
+          open={isOverrideOpen}
+          onOpenChange={setIsOverrideOpen}
+          node={selectedNode}
+          studentId={studentId}
+          orgId={orgId}
+        />
+      ) : null}
     </div>
   );
 }
