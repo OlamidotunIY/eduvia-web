@@ -70,7 +70,7 @@ export {
 
 export { preloadBoardEngine, isRustBoardEngineReady } from "./engine-rust/runtime";
 
-function useRust(): boolean {
+function shouldUseRust(): boolean {
   return getActiveBoardEngineMode() === "rust" && rust.isRustBoardEngineReady();
 }
 
@@ -79,7 +79,7 @@ export function resolveStrokeColor(
   isDarkTheme: boolean,
   surfaceStyle?: BoardSurfaceStyle,
 ): string {
-  return useRust()
+  return shouldUseRust()
     ? rust.resolveStrokeColor(stroke, isDarkTheme, surfaceStyle)
     : legacy.resolveStrokeColor(stroke, isDarkTheme, surfaceStyle);
 }
@@ -133,17 +133,17 @@ export function renderBoardFrame(
 }
 
 export function clampZoom(zoom: number): number {
-  return useRust() ? rust.clampZoom(zoom) : legacy.clampZoom(zoom);
+  return shouldUseRust() ? rust.clampZoom(zoom) : legacy.clampZoom(zoom);
 }
 
 export function screenToWorld(screenPoint: Point2D, viewport: ViewportState): Point2D {
-  return useRust()
+  return shouldUseRust()
     ? rust.screenToWorld(screenPoint, viewport)
     : legacy.screenToWorld(screenPoint, viewport);
 }
 
 export function worldToScreen(worldPoint: Point2D, viewport: ViewportState): Point2D {
-  return useRust()
+  return shouldUseRust()
     ? rust.worldToScreen(worldPoint, viewport)
     : legacy.worldToScreen(worldPoint, viewport);
 }
@@ -153,7 +153,7 @@ export function zoomAtPoint(
   anchorScreen: Point2D,
   nextZoomRaw: number,
 ): ViewportState {
-  return useRust()
+  return shouldUseRust()
     ? rust.zoomAtPoint(viewport, anchorScreen, nextZoomRaw)
     : legacy.zoomAtPoint(viewport, anchorScreen, nextZoomRaw);
 }
@@ -163,7 +163,7 @@ export function computeFitViewport(
   containerSize: { width: number; height: number },
   padding = 48,
 ): ViewportState {
-  return useRust()
+  return shouldUseRust()
     ? rust.computeFitViewport(contentBounds, containerSize, padding)
     : legacy.computeFitViewport(contentBounds, containerSize, padding);
 }
@@ -173,17 +173,17 @@ export const canUndo = legacy.canUndo;
 export const canRedo = legacy.canRedo;
 
 export function pushSnapshot<T>(stack: HistoryStack<T>, next: T): HistoryStack<T> {
-  return useRust()
+  return shouldUseRust()
     ? rust.pushSnapshot(stack, next)
     : legacy.pushSnapshot(stack, next);
 }
 
 export function undoSnapshot<T>(stack: HistoryStack<T>): HistoryStack<T> {
-  return useRust() ? rust.undoSnapshot(stack) : legacy.undoSnapshot(stack);
+  return shouldUseRust() ? rust.undoSnapshot(stack) : legacy.undoSnapshot(stack);
 }
 
 export function redoSnapshot<T>(stack: HistoryStack<T>): HistoryStack<T> {
-  return useRust() ? rust.redoSnapshot(stack) : legacy.redoSnapshot(stack);
+  return shouldUseRust() ? rust.redoSnapshot(stack) : legacy.redoSnapshot(stack);
 }
 
 export class OneEuroFilter2D {
@@ -192,13 +192,13 @@ export class OneEuroFilter2D {
 
   constructor(minCutoff = 5.5, beta = 0.08, dCutoff = 1.0) {
     this.legacyFilter = new legacy.OneEuroFilter2D(minCutoff, beta, dCutoff);
-    this.rustFilter = useRust()
+    this.rustFilter = shouldUseRust()
       ? new rust.RustOneEuroFilter2D(minCutoff, beta, dCutoff)
       : null;
   }
 
   filter(sample: LiveInkSample, timestampMs: number): LiveInkSample {
-    if (this.rustFilter && useRust()) {
+    if (this.rustFilter && shouldUseRust()) {
       return this.rustFilter.filter(sample, timestampMs);
     }
     return this.legacyFilter.filter(sample, timestampMs);
@@ -211,31 +211,31 @@ export class OneEuroFilter2D {
 }
 
 export function simplifyRdp(points: SmartPoint[], epsilon: number): SmartPoint[] {
-  return useRust()
+  return shouldUseRust()
     ? rust.simplifyRdp(points, epsilon)
     : legacy.simplifyRdp(points, epsilon);
 }
 
 export function optimizeCompletedStroke(stroke: BoardCanvasStroke): BoardCanvasStroke {
-  return useRust()
+  return shouldUseRust()
     ? rust.optimizeCompletedStroke(stroke)
     : legacy.optimizeCompletedStroke(stroke);
 }
 
 export function computeStrokeBounds(stroke: BoardCanvasStroke): Bounds2D | null {
-  return useRust()
+  return shouldUseRust()
     ? rust.computeStrokeBounds(stroke)
     : legacy.computeStrokeBounds(stroke);
 }
 
 export function computeAllBounds(strokes: BoardCanvasStroke[]): Bounds2D | null {
-  return useRust()
+  return shouldUseRust()
     ? rust.computeAllBounds(strokes)
     : legacy.computeAllBounds(strokes);
 }
 
 export function pointInPolygon(pt: Point2D, polygon: Point2D[]): boolean {
-  return useRust()
+  return shouldUseRust()
     ? rust.pointInPolygon(pt, polygon)
     : legacy.pointInPolygon(pt, polygon);
 }
@@ -245,7 +245,7 @@ export function hitTestStroke(
   stroke: BoardCanvasStroke,
   tolerance = 10,
 ): boolean {
-  return useRust()
+  return shouldUseRust()
     ? rust.hitTestStroke(worldPoint, stroke, tolerance)
     : legacy.hitTestStroke(worldPoint, stroke, tolerance);
 }
@@ -255,7 +255,7 @@ export function findTopmostStrokeAt(
   strokes: BoardCanvasStroke[],
   tolerance = 10,
 ): BoardCanvasStroke | null {
-  return useRust()
+  return shouldUseRust()
     ? rust.findTopmostStrokeAt(worldPoint, strokes, tolerance)
     : legacy.findTopmostStrokeAt(worldPoint, strokes, tolerance);
 }
@@ -264,7 +264,7 @@ export function selectStrokesInLasso(
   lasso: Point2D[],
   strokes: BoardCanvasStroke[],
 ): string[] {
-  return useRust()
+  return shouldUseRust()
     ? rust.selectStrokesInLasso(strokes, lasso)
     : legacy.selectStrokesInLasso(lasso, strokes);
 }
@@ -273,7 +273,7 @@ export function selectStrokesInRect(
   rect: Bounds2D,
   strokes: BoardCanvasStroke[],
 ): string[] {
-  return useRust()
+  return shouldUseRust()
     ? rust.selectStrokesInRect(rect, strokes)
     : legacy.selectStrokesInRect(rect, strokes);
 }
@@ -283,7 +283,7 @@ export function translateStroke(
   dx: number,
   dy: number,
 ): BoardCanvasStroke {
-  return useRust()
+  return shouldUseRust()
     ? rust.translateStroke(stroke, dx, dy)
     : legacy.translateStroke(stroke, dx, dy);
 }
@@ -294,7 +294,7 @@ export function scaleStroke(
   scaleX: number,
   scaleY: number,
 ): BoardCanvasStroke {
-  return useRust()
+  return shouldUseRust()
     ? rust.scaleStroke(stroke, anchor, scaleX, scaleY)
     : {
         ...stroke,
@@ -312,13 +312,13 @@ export function eraseStrokesPartially(
   radius: number,
   strokes: BoardCanvasStroke[],
 ): { changed: boolean; nextStrokes: BoardCanvasStroke[] } {
-  return useRust()
+  return shouldUseRust()
     ? rust.eraseStrokesPartially(segStart, segEnd, radius, strokes)
     : legacy.eraseStrokesPartially(segStart, segEnd, radius, strokes);
 }
 
 export function recognizeSmartShape(points: Point2D[]): RecognizedSmartShape | null {
-  return useRust()
+  return shouldUseRust()
     ? rust.recognizeSmartShape(points)
     : legacy.recognizeSmartShape(points);
 }
@@ -327,7 +327,7 @@ export function recognizeHandwrittenSymbol(
   strokes: BoardCanvasStroke[],
   topK = 4,
 ): RecognizedSymbolCandidate[] {
-  if (useRust()) {
+  if (shouldUseRust()) {
     const polylines = strokes
       .map((s) => s.points)
       .filter((pts) => pts.length >= 2);
@@ -342,7 +342,7 @@ export function evaluateInkGesture(
   pending: PendingStrikeState | null,
   nowMs = Date.now(),
 ): InkGestureResult {
-  return useRust()
+  return shouldUseRust()
     ? rust.evaluateInkGesture(newStroke, existing, pending, nowMs)
     : legacy.evaluateInkGesture(newStroke, existing, pending, nowMs);
 }
@@ -353,7 +353,7 @@ export function beautifyHandwritingStrokes(
   surfaceStyle?: BoardSurfaceStyle,
   blendStrength = 0.65,
 ): BoardCanvasStroke[] {
-  return useRust()
+  return shouldUseRust()
     ? rust.beautifyHandwritingStrokes(strokes, targetIds, surfaceStyle, blendStrength)
     : legacy.beautifyHandwritingStrokes(strokes, targetIds, surfaceStyle, blendStrength);
 }
@@ -363,7 +363,7 @@ export function alignSmartLists(
   focusIds?: ReadonlySet<string>,
   surfaceStyle?: BoardSurfaceStyle,
 ): BoardCanvasStroke[] {
-  return useRust()
+  return shouldUseRust()
     ? rust.alignSmartLists(strokes, surfaceStyle)
     : legacy.alignSmartLists(strokes, focusIds, surfaceStyle);
 }
@@ -375,7 +375,7 @@ export function findOpenPlacementInViewport(
   canvasSize: { width: number; height: number },
   estimatedHeight = 260,
 ): ViewportPlacementResult {
-  return useRust()
+  return shouldUseRust()
     ? rust.findOpenPlacementInViewport(
         existingStrokes,
         existingObjects,
@@ -403,7 +403,7 @@ export function composeQuestionBoardStrokes(
     questionNumber?: number;
   },
 ): { strokes: BoardCanvasStroke[]; nextAnchorY: number } {
-  return useRust()
+  return shouldUseRust()
     ? rust.composeQuestionBoardStrokes(question, options)
     : legacyHandwriting.composeQuestionBoardStrokes(question, options);
 }
@@ -422,7 +422,7 @@ export function composeSolutionBoardPayload(
   graphObject?: GraphObject;
   nextAnchorY: number;
 } {
-  return useRust()
+  return shouldUseRust()
     ? rust.composeSolutionBoardPayload(question, options)
     : legacyHandwriting.composeSolutionBoardPayload(question, options);
 }
