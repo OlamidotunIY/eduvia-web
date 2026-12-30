@@ -9,8 +9,10 @@ import {
   Clock,
   Compass,
   GraduationCap,
+  LayoutGrid,
   LineChart,
   MoreVertical,
+  Table2,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -50,6 +52,7 @@ export function MyChildrenPage() {
   const children = childrenQuery.data ?? [];
 
   const [isAddChildOpen, setIsAddChildOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   const totalChildren = children.length;
   const avgAttendance =
@@ -284,13 +287,37 @@ export function MyChildrenPage() {
           </p>
         </div>
 
-        <Button
-          className="h-10 rounded-lg px-4 text-xs font-semibold shadow-xs"
-          onClick={() => setIsAddChildOpen(true)}
-        >
-          <UserPlus className="size-4 mr-1.5" />
-          <span>Register Child</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-1">
+            <Button
+              type="button"
+              variant={viewMode === "table" ? "default" : "ghost"}
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs"
+              onClick={() => setViewMode("table")}
+            >
+              <Table2 className="size-3.5" />
+              <span>Table</span>
+            </Button>
+            <Button
+              type="button"
+              variant={viewMode === "cards" ? "default" : "ghost"}
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs"
+              onClick={() => setViewMode("cards")}
+            >
+              <LayoutGrid className="size-3.5" />
+              <span>Cards</span>
+            </Button>
+          </div>
+          <Button
+            className="h-10 rounded-lg px-4 text-xs font-semibold shadow-xs"
+            onClick={() => setIsAddChildOpen(true)}
+          >
+            <UserPlus className="size-4 mr-1.5" />
+            <span>Register Child</span>
+          </Button>
+        </div>
       </div>
 
       {/* Aggregate Metrics Bar (Matching Eduvia Metric Cards) */}
@@ -356,32 +383,155 @@ export function MyChildrenPage() {
         </div>
       </div>
 
-      {/* Children Directory DataTable */}
+      {/* Children Directory DataTable / Rectangular Cards */}
       <div className="flex flex-col gap-3">
-        <DataTable
-          columns={columns}
-          data={children}
-          isLoading={childrenQuery.isLoading}
-          columnLabels={columnLabels}
-          searchKey="learner"
-          searchPlaceholder="Search children by name..."
-          onRowClick={(row) =>
-            navigate(`${APP_ROUTES.CHILDREN_PROGRESS}?childId=${row.id}`)
-          }
-          emptyHeading="No children registered"
-          emptyDescription="You haven't added any child profiles to your workspace yet. Click Register Child to start."
-          emptyIcon={GraduationCap}
-          emptyAction={
+        {viewMode === "table" ? (
+          <DataTable
+            columns={columns}
+            data={children}
+            isLoading={childrenQuery.isLoading}
+            columnLabels={columnLabels}
+            searchKey="learner"
+            searchPlaceholder="Search children by name..."
+            onRowClick={(row) =>
+              navigate(`${APP_ROUTES.CHILDREN_PROGRESS}?childId=${row.id}`)
+            }
+            emptyHeading="No children registered"
+            emptyDescription="You haven't added any child profiles to your workspace yet. Click Register Child to start."
+            emptyIcon={GraduationCap}
+            emptyAction={
+              <Button
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setIsAddChildOpen(true)}
+              >
+                <UserPlus className="size-3.5" />
+                <span>Register First Child</span>
+              </Button>
+            }
+          />
+        ) : childrenQuery.isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="h-48 animate-pulse rounded-xl border border-border bg-muted/30"
+              />
+            ))}
+          </div>
+        ) : children.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-16 text-center">
+            <GraduationCap className="size-8 text-muted-foreground" />
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              No children registered
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              You haven&apos;t added any child profiles to your workspace yet.
+              Click Register Child to start.
+            </p>
             <Button
               size="sm"
-              className="gap-1.5"
+              className="mt-4 gap-1.5"
               onClick={() => setIsAddChildOpen(true)}
             >
               <UserPlus className="size-3.5" />
               <span>Register First Child</span>
             </Button>
-          }
-        />
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {children.map((row) => {
+              const initials = `${row.firstName?.[0] ?? ""}${
+                row.lastName?.[0] ?? ""
+              }`.toUpperCase();
+              return (
+                <div
+                  key={row.id}
+                  onClick={() =>
+                    navigate(`${APP_ROUTES.CHILDREN_PROGRESS}?childId=${row.id}`)
+                  }
+                  className="flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/40"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar className="size-10 rounded-full border border-primary/20 shrink-0">
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {row.firstName} {row.lastName}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {row.timezone}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="text-xs font-medium shrink-0">
+                      {row.gradeLevel}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {row.enrolledSubjects.map((sub) => (
+                      <span
+                        key={sub}
+                        className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/30 px-2 py-0.5 text-[11px] font-medium text-foreground"
+                      >
+                        <span className="size-1.5 rounded-full bg-primary" />
+                        {sub}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Mastery</span>
+                      <span className="font-semibold text-primary font-heading">
+                        {row.masteryPercentage}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-300"
+                        style={{ width: `${row.masteryPercentage}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Attendance</span>
+                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                        {row.attendanceRate}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border pt-3">
+                    <span className="text-[11px] text-muted-foreground truncate">
+                      {row.nextLesson
+                        ? `Next: ${row.nextLesson.subject}`
+                        : "No upcoming session"}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      className="h-7 gap-1 text-xs shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(
+                          `${APP_ROUTES.CHILDREN_PROGRESS}?childId=${row.id}`,
+                        );
+                      }}
+                    >
+                      <LineChart className="size-3" />
+                      <span>Reports</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Add Child Dialog */}

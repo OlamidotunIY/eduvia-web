@@ -6,3 +6,4 @@ export * from './applications.page';
 export * from './analytics.page';
 export * from './organization-marketplace-settings.page';
 export * from './org-invite-accept.page';
+export * from './org-students.page';

@@ -22,6 +22,7 @@ import {
   AnalyticsPage,
   ApplicationsPage,
   OrganizationMarketplaceSettingsPage,
+  OrganizationStudentsPage,
   RolesPermissionsPage,
   TeamMembersPage,
 } from "@/features/organization";
@@ -157,6 +158,14 @@ export const workspaceRoutes: RouteObject[] = [
         element: (
           <FeatureRouteGuard feature="org.parents">
             <OrganizationParentsPage />
+          </FeatureRouteGuard>
+        ),
+      },
+      {
+        path: APP_ROUTES.STUDENTS,
+        element: (
+          <FeatureRouteGuard feature="learners.progress">
+            <OrganizationStudentsPage />
           </FeatureRouteGuard>
         ),
       },

@@ -27,6 +27,7 @@ export const APP_ROUTES = {
   SUBJECTS: "/organization/subjects",
   MEMBERS: "/organization/members",
   PARENTS: "/organization/parents",
+  STUDENTS: "/organization/students",
   ROLES: "/organization/roles",
   APPLICATIONS: "/organization/applications",
   ANALYTICS: "/organization/analytics",

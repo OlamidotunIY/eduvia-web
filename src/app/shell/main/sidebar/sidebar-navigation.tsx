@@ -73,6 +73,7 @@ const organizationManagementGroup: NavigationGroup = {
   label: 'Organization',
   items: [
     { label: 'Parents', to: APP_ROUTES.PARENTS, icon: HeartHandshake, featureId: 'org.parents' },
+    { label: 'Students', to: APP_ROUTES.STUDENTS, icon: GraduationCap, featureId: 'learners.progress' },
     { label: 'Team & Members', to: '/organization/members', icon: UsersRound, featureId: 'org.members' },
     { label: 'Roles & Permissions', to: '/organization/roles', icon: ShieldCheck, featureId: 'org.roles' },
     { label: 'Applications', to: '/organization/applications', icon: UserCheck, featureId: 'org.applications' },
