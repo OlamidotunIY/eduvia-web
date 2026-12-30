@@ -1,26 +1,47 @@
-import { useState, useMemo } from "react";
+/**
+ * Purpose:
+ *   Displays a student's curriculum mastery progress as a Duolingo-style
+ *   winding unit/strand path graph instead of a flat table or card grid.
+ *
+ * Responsibilities:
+ *   - Group mastery nodes by subject/unit with per-unit progress badges.
+ *   - Render a smooth alternating S-curve path connecting circular status nodes.
+ *   - Support search, status filtering, and opening the teacher override dialog.
+ *
+ * Non-responsibilities:
+ *   - Does not compute curriculum resolution or mastery scores (provided by API).
+ *   - Does not mutate mastery directly outside `TeacherOverrideDialog`.
+ *
+ * Collaborators:
+ *   - `useStudentMasteryGraphQuery` fetches node mastery records.
+ *   - `TeacherOverrideDialog` edits a selected node's status/override.
+ *   - Mirrors Mobile `lib/features/progress/presentation/widgets/mastery_path_graph.dart`.
+ */
+import { useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  Clock,
-  CircleDashed,
-  Sparkles,
-  Search,
-  Edit3,
   BookOpen,
+  Check,
+  CircleDashed,
+  Clock,
+  Edit3,
+  Search,
+  Sparkles,
 } from "lucide-react";
-import { useStudentMasteryGraphQuery } from "../../application";
 import type { StudentMasteryNode } from "@/shared/domain";
-import { Card, CardContent } from "@/shared/ui/card";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { useStudentMasteryGraphQuery } from "../../application";
 import { TeacherOverrideDialog } from "./teacher-override-dialog";
 
 interface StudentMasteryTreeProps {
   studentId: string;
   orgId?: string;
 }
+
+const PATH_OFFSETS_PX = [0, -52, -78, -42, 0, 52, 78, 42] as const;
 
 export function StudentMasteryTree({
   studentId,
@@ -33,25 +54,36 @@ export function StudentMasteryTree({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [selectedNode, setSelectedNode] = useState<StudentMasteryNode | null>(null);
+  const [selectedNode, setSelectedNode] = useState<StudentMasteryNode | null>(
+    null,
+  );
   const [isOverrideOpen, setIsOverrideOpen] = useState(false);
 
   const filteredNodes = useMemo(() => {
     if (!nodes) return [];
+    const q = searchQuery.trim().toLowerCase();
     return nodes.filter((n) => {
       const matchesSearch =
-        searchQuery === "" ||
-        (n.topicName ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (n.curriculumCode ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (n.subjectName ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        n.nodeId.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === "all" || n.status === statusFilter;
-
+        q === "" ||
+        (n.topicName ?? "").toLowerCase().includes(q) ||
+        (n.curriculumCode ?? "").toLowerCase().includes(q) ||
+        (n.subjectName ?? "").toLowerCase().includes(q) ||
+        n.nodeId.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === "all" || n.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [nodes, searchQuery, statusFilter]);
+
+  const groupedUnits = useMemo(() => {
+    const map = new Map<string, StudentMasteryNode[]>();
+    for (const node of filteredNodes) {
+      const unitTitle = node.subjectName?.trim() || "General Strand";
+      const list = map.get(unitTitle);
+      if (list) list.push(node);
+      else map.set(unitTitle, [node]);
+    }
+    return Array.from(map.entries());
+  }, [filteredNodes]);
 
   const handleOpenOverride = (node: StudentMasteryNode) => {
     setSelectedNode(node);
@@ -60,228 +92,217 @@ export function StudentMasteryTree({
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <Skeleton className="h-10 w-full rounded-lg" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Skeleton className="h-28 rounded-xl" />
-          <Skeleton className="h-28 rounded-xl" />
-          <Skeleton className="h-28 rounded-xl" />
-          <Skeleton className="h-28 rounded-xl" />
+        <Skeleton className="h-16 w-full rounded-2xl" />
+        <div className="flex flex-col items-center gap-6 py-6">
+          <Skeleton className="size-16 rounded-full" />
+          <Skeleton className="size-16 rounded-full -translate-x-12" />
+          <Skeleton className="size-16 rounded-full translate-x-10" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4 w-full">
+    <div className="flex w-full flex-col gap-5">
       {/* Controls: Search and Status Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+      <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="relative max-w-md flex-1">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search topics by name, subject, or code..."
-            className="pl-9 text-xs h-9"
+            className="h-9 pl-9 text-xs"
           />
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          <Button
-            variant={statusFilter === "all" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setStatusFilter("all")}
-            className="h-8 text-xs font-medium"
-          >
-            All ({nodes?.length ?? 0})
-          </Button>
-          <Button
-            variant={statusFilter === "mastered" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setStatusFilter("mastered")}
-            className="h-8 text-xs font-medium gap-1 text-emerald-500"
-          >
-            <CheckCircle2 className="size-3" /> Mastered
-          </Button>
-          <Button
-            variant={statusFilter === "in_progress" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setStatusFilter("in_progress")}
-            className="h-8 text-xs font-medium gap-1 text-blue-500"
-          >
-            <Clock className="size-3" /> In Progress
-          </Button>
-          <Button
-            variant={statusFilter === "not_started" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setStatusFilter("not_started")}
-            className="h-8 text-xs font-medium gap-1 text-muted-foreground"
-          >
-            <CircleDashed className="size-3" /> Not Started
-          </Button>
+          {[
+            { id: "all", label: `All (${nodes?.length ?? 0})`, className: "" },
+            {
+              id: "mastered",
+              label: "Mastered",
+              className: "text-emerald-600 dark:text-emerald-400",
+            },
+            {
+              id: "in_progress",
+              label: "In Progress",
+              className: "text-blue-600 dark:text-blue-400",
+            },
+            {
+              id: "not_started",
+              label: "Not Started",
+              className: "text-muted-foreground",
+            },
+          ].map((tab) => (
+            <Button
+              key={tab.id}
+              variant={statusFilter === tab.id ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn("h-8 text-xs font-medium", tab.className)}
+            >
+              {tab.label}
+            </Button>
+          ))}
         </div>
       </div>
 
-      {/* Nodes list */}
-      {filteredNodes.length === 0 ? (
-        <Card className="border-dashed border-border/80 bg-muted/20">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <BookOpen className="size-8 text-muted-foreground/60 mb-2" />
-            <h3 className="text-sm font-semibold text-foreground">
-              No curriculum topics found
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-sm mt-1">
-              {nodes?.length === 0
-                ? "This learner has not had any curriculum topics evaluated yet."
-                : "No curriculum topics matched your search or filter."}
-            </p>
-          </CardContent>
-        </Card>
+      {/* Winding Unit Path Graph */}
+      {groupedUnits.length === 0 ? (
+        <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
+          <BookOpen className="mb-2 size-6 text-muted-foreground/60" />
+          <p className="text-sm font-medium text-foreground">
+            No curriculum topics found
+          </p>
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+            Topics will appear on the mastery path as soon as the classroom&apos;s curriculum resolves or filters are cleared.
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filteredNodes.map((node) => {
-            const score = node.score ?? 0;
+        <div className="flex flex-col gap-8">
+          {groupedUnits.map(([unitTitle, unitNodes]) => {
+            const masteredCount = unitNodes.filter(
+              (n) => n.status === "mastered",
+            ).length;
+            const unitPct = Math.round(
+              (masteredCount / Math.max(1, unitNodes.length)) * 100,
+            );
 
             return (
-              <Card
-                key={node.nodeId}
-                className="border-border/60 hover:border-border transition-all bg-card/60"
-              >
-                <CardContent className="p-4 flex flex-col justify-between gap-3 h-full">
-                  {/* Top: Topic Name + Status Badge */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex flex-col min-w-0">
-                      <h4 className="text-sm font-semibold text-foreground line-clamp-2">
-                        {node.topicName || node.nodeId}
-                      </h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        {node.subjectName && (
-                          <span className="text-[11px] text-muted-foreground">
-                            {node.subjectName}
-                          </span>
-                        )}
-                        {node.curriculumCode && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] px-1.5 py-0 font-mono font-normal"
-                          >
-                            {node.curriculumCode}
-                          </Badge>
-                        )}
-                      </div>
+              <section key={unitTitle} className="flex flex-col items-center">
+                {/* Unit Header Banner */}
+                <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-5 py-3.5 shadow-xs">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="size-4 shrink-0 text-primary" />
+                      <h3 className="truncate text-sm font-semibold text-foreground">
+                        {unitTitle}
+                      </h3>
                     </div>
-
-                    <StatusBadge status={node.status} />
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {masteredCount} of {unitNodes.length} topic
+                      {unitNodes.length === 1 ? "" : "s"} mastered
+                    </p>
                   </div>
+                  <Badge variant="secondary" className="shrink-0 font-mono text-xs">
+                    {unitPct}%
+                  </Badge>
+                </div>
 
-                  {/* Progress bar + Score */}
-                  <div className="flex flex-col gap-1.5 pt-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[11px] text-muted-foreground font-medium">
-                        Mastery Level
-                      </span>
-                      <span className="font-bold text-foreground">
-                        {score}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-muted/60 rounded-full h-1.5 overflow-hidden">
+                {/* Winding S-Curve Nodes */}
+                <div className="relative flex w-full max-w-md flex-col items-center py-6">
+                  {unitNodes.map((node, index) => {
+                    const offset =
+                      PATH_OFFSETS_PX[index % PATH_OFFSETS_PX.length];
+                    const nextOffset =
+                      index < unitNodes.length - 1
+                        ? PATH_OFFSETS_PX[(index + 1) % PATH_OFFSETS_PX.length]
+                        : null;
+                    const isMastered = node.status === "mastered";
+                    const isInProgress = node.status === "in_progress";
+                    const scoreLabel =
+                      typeof node.score === "number"
+                        ? `${Math.round(node.score)}%`
+                        : null;
+
+                    return (
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          score >= 80
-                            ? "bg-emerald-500"
-                            : score >= 60
-                              ? "bg-blue-500"
-                              : score >= 40
-                                ? "bg-amber-500"
-                                : "bg-zinc-500"
-                        }`}
-                        style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
-                      />
-                    </div>
-                  </div>
+                        key={node.nodeId}
+                        className="relative flex w-full flex-col items-center"
+                      >
+                        {/* Curved connector line to next node */}
+                        {nextOffset !== null ? (
+                          <svg
+                            viewBox="0 0 260 64"
+                            className="pointer-events-none h-16 w-64 overflow-visible"
+                            style={{ marginBottom: "-8px", marginTop: "48px", position: "absolute", top: 0 }}
+                            aria-hidden="true"
+                          >
+                            <path
+                              d={`M ${130 + offset} 0 C ${130 + offset} 34, ${130 + nextOffset} 30, ${130 + nextOffset} 64`}
+                              fill="none"
+                              strokeWidth="5"
+                              strokeLinecap="round"
+                              className={
+                                isMastered
+                                  ? "stroke-emerald-500/45"
+                                  : isInProgress
+                                    ? "stroke-primary/40"
+                                    : "stroke-border"
+                              }
+                            />
+                          </svg>
+                        ) : null}
 
-                  {/* Bottom: Overridden indicator & Override Button */}
-                  <div className="flex items-center justify-between pt-2 border-t border-border/40 text-xs">
-                    <div>
-                      {node.overriddenBy ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-500 font-medium">
-                          <Sparkles className="size-3" />
-                          Manual override applied
-                        </span>
-                      ) : node.confidenceScore !== undefined ? (
-                        <span className="text-[11px] text-muted-foreground">
-                          Confidence: {Math.round(node.confidenceScore * 100)}%
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">
-                          Automated evaluation
-                        </span>
-                      )}
-                    </div>
+                        <div
+                          className="relative z-10 flex flex-col items-center gap-1.5 pb-12"
+                          style={{ transform: `translateX(${offset}px)` }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenOverride(node)}
+                            title="Inspect or override mastery status"
+                            className={cn(
+                              "group relative flex size-16 items-center justify-center rounded-full border-4 shadow-md transition-transform hover:scale-105 cursor-pointer",
+                              isMastered &&
+                                "border-emerald-300 bg-emerald-500 text-white dark:border-emerald-700",
+                              isInProgress &&
+                                "border-primary/40 bg-primary text-primary-foreground ring-4 ring-primary/15",
+                              !isMastered &&
+                                !isInProgress &&
+                                "border-dashed border-border bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {isMastered ? (
+                              <Check className="size-7 stroke-[2.75]" />
+                            ) : isInProgress ? (
+                              <Clock className="size-6" />
+                            ) : (
+                              <CircleDashed className="size-6" />
+                            )}
+                            <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-popover-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
+                              <Edit3 className="size-3" />
+                            </span>
+                          </button>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenOverride(node)}
-                      className="h-7 px-2.5 text-xs gap-1 hover:bg-primary/10 hover:text-primary"
-                    >
-                      <Edit3 className="size-3" />
-                      Override
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                          <div className="max-w-44 text-center">
+                            <p className="line-clamp-2 text-xs font-semibold leading-tight text-foreground">
+                              {node.topicName || node.curriculumCode || node.nodeId}
+                            </p>
+                            <div className="mt-0.5 flex items-center justify-center gap-1.5">
+                              {node.curriculumCode ? (
+                                <span className="font-mono text-[10px] text-muted-foreground">
+                                  {node.curriculumCode}
+                                </span>
+                              ) : null}
+                              {scoreLabel ? (
+                                <span className="text-[10px] font-semibold text-primary">
+                                  {scoreLabel}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>
       )}
 
-      {/* Teacher Override Dialog */}
-      {selectedNode && (
-        <TeacherOverrideDialog
-          open={isOverrideOpen}
-          onOpenChange={setIsOverrideOpen}
-          node={selectedNode}
-          studentId={studentId}
-          orgId={orgId ?? ""}
-        />
-      )}
+      <TeacherOverrideDialog
+        open={isOverrideOpen}
+        onOpenChange={setIsOverrideOpen}
+        node={selectedNode}
+        studentId={studentId}
+        orgId={orgId}
+      />
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: StudentMasteryNode["status"] }) {
-  switch (status) {
-    case "mastered":
-      return (
-        <Badge
-          variant="outline"
-          className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[11px] px-2 py-0.5 gap-1 shrink-0"
-        >
-          <CheckCircle2 className="size-3" />
-          Mastered
-        </Badge>
-      );
-    case "in_progress":
-      return (
-        <Badge
-          variant="outline"
-          className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[11px] px-2 py-0.5 gap-1 shrink-0"
-        >
-          <Clock className="size-3" />
-          In Progress
-        </Badge>
-      );
-    case "not_started":
-    default:
-      return (
-        <Badge
-          variant="outline"
-          className="bg-muted text-muted-foreground border-border/60 text-[11px] px-2 py-0.5 gap-1 shrink-0"
-        >
-          <CircleDashed className="size-3" />
-          Not Started
-        </Badge>
-      );
-  }
 }
