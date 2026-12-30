@@ -305,7 +305,7 @@ export function ChildrenProgressPage() {
           </TabsList>
 
           <TabsContent value="mastery" className="pt-4 outline-none">
-            <StudentMasteryTree studentId={selectedChild.id} />
+            <StudentMasteryTree studentId={selectedChild.id} canOverride={false} />
           </TabsContent>
 
           <TabsContent value="lessons" className="pt-4 outline-none">

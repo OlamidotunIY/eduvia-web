@@ -31,6 +31,13 @@ import type { StudentMasteryNode } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { useStudentMasteryGraphQuery } from "../../application";
@@ -39,6 +46,7 @@ import { TeacherOverrideDialog } from "./teacher-override-dialog";
 interface StudentMasteryTreeProps {
   studentId: string;
   orgId?: string;
+  canOverride?: boolean;
 }
 
 const PATH_OFFSETS_PX = [0, -52, -78, -42, 0, 52, 78, 42] as const;
@@ -46,6 +54,7 @@ const PATH_OFFSETS_PX = [0, -52, -78, -42, 0, 52, 78, 42] as const;
 export function StudentMasteryTree({
   studentId,
   orgId,
+  canOverride = true,
 }: StudentMasteryTreeProps) {
   const { data: nodes, isLoading } = useStudentMasteryGraphQuery(
     studentId,
@@ -58,6 +67,8 @@ export function StudentMasteryTree({
     null,
   );
   const [isOverrideOpen, setIsOverrideOpen] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const allowOverride = Boolean(canOverride && orgId);
 
   const filteredNodes = useMemo(() => {
     if (!nodes) return [];
@@ -87,7 +98,11 @@ export function StudentMasteryTree({
 
   const handleOpenOverride = (node: StudentMasteryNode) => {
     setSelectedNode(node);
-    setIsOverrideOpen(true);
+    if (allowOverride) {
+      setIsOverrideOpen(true);
+    } else {
+      setIsDetailOpen(true);
+    }
   };
 
   if (isLoading) {
@@ -244,7 +259,11 @@ export function StudentMasteryTree({
                           <button
                             type="button"
                             onClick={() => handleOpenOverride(node)}
-                            title="Inspect or override mastery status"
+                            title={
+                              allowOverride
+                                ? "Inspect or override mastery status"
+                                : "View topic mastery details"
+                            }
                             className={cn(
                               "group relative flex size-16 items-center justify-center rounded-full border-4 shadow-md transition-transform hover:scale-105 cursor-pointer",
                               isMastered &&
@@ -263,9 +282,11 @@ export function StudentMasteryTree({
                             ) : (
                               <CircleDashed className="size-6" />
                             )}
-                            <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-popover-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
-                              <Edit3 className="size-3" />
-                            </span>
+                            {allowOverride ? (
+                              <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-popover-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
+                                <Edit3 className="size-3" />
+                              </span>
+                            ) : null}
                           </button>
 
                           <div className="max-w-44 text-center">
@@ -296,7 +317,7 @@ export function StudentMasteryTree({
         </div>
       )}
 
-      {orgId ? (
+      {allowOverride && orgId ? (
         <TeacherOverrideDialog
           open={isOverrideOpen}
           onOpenChange={setIsOverrideOpen}
@@ -305,6 +326,53 @@ export function StudentMasteryTree({
           orgId={orgId}
         />
       ) : null}
+
+      <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedNode?.topicName ||
+                selectedNode?.curriculumCode ||
+                selectedNode?.nodeId}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedNode?.subjectName || "General Strand"}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedNode ? (
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
+                <span className="text-muted-foreground">Mastery score</span>
+                <span className="text-lg font-bold text-foreground">
+                  {Math.round(selectedNode.score)}%
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Status</span>
+                <Badge variant="secondary" className="capitalize">
+                  {selectedNode.status.replace("_", " ")}
+                </Badge>
+              </div>
+              {selectedNode.curriculumCode ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Curriculum code</span>
+                  <span className="font-mono text-xs text-foreground">
+                    {selectedNode.curriculumCode}
+                  </span>
+                </div>
+              ) : null}
+              {selectedNode.lastEvaluatedAt ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Last evaluated</span>
+                  <span className="text-xs text-foreground">
+                    {new Date(selectedNode.lastEvaluatedAt).toLocaleDateString()}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
