@@ -21,10 +21,15 @@ import {
   type BoardSurfaceStyle as EngineSurfaceStyle,
 } from "@olamidotun/eduvia-board-engine";
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import { getActiveBoardEngineMode } from "../engine-shared/engine-mode";
 import type { ViewportState } from "./viewport-transform";
 
 let cachedEngine: BoardEngineModule | null = null;
 let loadingPromise: Promise<BoardEngineModule> | null = null;
+
+function isRustActive(): boolean {
+  return getActiveBoardEngineMode() === "rust" && cachedEngine !== null;
+}
 
 function toEngineSurface(surface: BoardSurfaceStyle): EngineSurfaceStyle {
   if (
@@ -69,7 +74,7 @@ export function resolveColorViaEngine(
   surface: BoardSurfaceStyle,
   hostDark: boolean,
 ): string | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return cachedEngine.resolveColor(
     color,
     colorIndex,
@@ -79,7 +84,7 @@ export function resolveColorViaEngine(
 }
 
 export function flattenMathViaEngine(input: string): string | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return cachedEngine.flattenMath(input);
 }
 
@@ -87,7 +92,7 @@ export function selectInLassoViaEngine(
   strokes: BoardCanvasStroke[],
   polygon: Array<{ x: number; y: number }>,
 ): string[] | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return JSON.parse(
     cachedEngine.selectInLassoJson(
       JSON.stringify(strokes),
@@ -102,7 +107,7 @@ export function erasePartialViaEngine(
   radius: number,
   strokes: BoardCanvasStroke[],
 ): { changed: boolean; nextStrokes: BoardCanvasStroke[] } | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return JSON.parse(
     cachedEngine.erasePartialJson(
       JSON.stringify(segStart),
@@ -119,7 +124,7 @@ export function beautifyViaEngine(
   surface: BoardSurfaceStyle,
   blendStrength = 0.65,
 ): BoardCanvasStroke[] | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return JSON.parse(
     cachedEngine.beautifyHandwritingJson(
       JSON.stringify(strokes),
@@ -137,7 +142,7 @@ export function findPlacementViaEngine(
   canvasHeight: number,
   estimatedHeight = 260,
 ): { originX: number; originY: number; maxWidth: number; suggestedPanY?: number } | null {
-  if (!cachedEngine) return null;
+  if (!isRustActive() || !cachedEngine) return null;
   return JSON.parse(
     cachedEngine.findPlacementInViewportJson(
       JSON.stringify(strokes),
