@@ -1,9 +1,10 @@
-import { ExternalLink, FileText, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
+import { ExternalLink, GripHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { BoardSurfaceStyle, WhiteboardObject } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
 import { BoardCodeBlockCard } from "./board-code-block-card";
 import { BoardGraphCard } from "./board-graph-card";
+import { BoardPdfSurface } from "./board-pdf-surface";
 
 interface BoardObjectsLayerProps {
   objects: WhiteboardObject[];
@@ -217,6 +218,7 @@ export function BoardObjectsLayer({
           height: baseHeight,
         };
         const isCodeCell = obj.type === "code_runner";
+        const isBareMedia = obj.type === "media";
 
         return (
           <div
@@ -224,33 +226,35 @@ export function BoardObjectsLayer({
             style={{ left: box.x, top: box.y, width: box.width }}
             onPointerDown={(e) => e.stopPropagation()}
             className={
-              isCodeCell
+              isCodeCell || isBareMedia
                 ? "pointer-events-auto group absolute"
                 : isPinned
                   ? "pointer-events-auto group absolute rounded-xl border border-primary/50 bg-background/96 p-3 shadow-xl ring-1 ring-primary/20 backdrop-blur-md"
                   : "pointer-events-auto group absolute rounded-xl border border-border/80 bg-background/96 p-3 shadow-xl backdrop-blur-md"
             }
           >
-            {/* Pinned badge OR drag handle to reposition card anywhere on the board */}
-            {isPinned ? (
-              <div
-                title="Pinned in place on this board"
-                className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background px-2 py-0.5 text-[10px] font-medium text-primary shadow-sm"
-              >
-                <Pin className="size-2.5" />
-                <span>Pinned</span>
-              </div>
-            ) : canEdit ? (
-              <div
-                onPointerDown={(e) => startDragMove(e, obj, box)}
-                title="Drag to move"
-                className="absolute -top-2.5 left-1/2 z-10 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border border-border/80 bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
-              >
-                <GripHorizontal className="size-3" />
-              </div>
+            {/* Pinned badge OR drag handle for card-style objects (bare media renders its own minimal hover controls) */}
+            {!isBareMedia ? (
+              isPinned ? (
+                <div
+                  title="Pinned in place on this board"
+                  className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background px-2 py-0.5 text-[10px] font-medium text-primary shadow-sm"
+                >
+                  <Pin className="size-2.5" />
+                  <span>Pinned</span>
+                </div>
+              ) : canEdit ? (
+                <div
+                  onPointerDown={(e) => startDragMove(e, obj, box)}
+                  title="Drag to move"
+                  className="absolute -top-2.5 left-1/2 z-10 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full border border-border/80 bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
+                >
+                  <GripHorizontal className="size-3" />
+                </div>
+              ) : null
             ) : null}
 
-            {canEdit && onDeleteObject && !isPinned ? (
+            {canEdit && onDeleteObject && !isPinned && !isBareMedia ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -352,26 +356,80 @@ export function BoardObjectsLayer({
                 }
               />
             ) : obj.type === "media" ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground">
-                    <FileText className="size-3.5 shrink-0 text-primary" />
-                    <span className="truncate">{obj.filename}</span>
-                  </span>
-                  <div className="flex shrink-0 items-center gap-0.5">
+              obj.mediaKind === "pdf" ? (
+                <BoardPdfSurface
+                  media={obj}
+                  width={box.width}
+                  canEdit={canEdit}
+                  onTogglePin={
+                    onUpdateObject
+                      ? () => onUpdateObject({ ...obj, pinned: !obj.pinned })
+                      : undefined
+                  }
+                  onDelete={
+                    onDeleteObject ? () => onDeleteObject(obj.id) : undefined
+                  }
+                  dragHandle={
+                    canEdit ? (
+                      <div
+                        onPointerDown={(e) => startDragMove(e, obj, box)}
+                        title="Drag PDF to move"
+                        className="absolute top-2 left-1/2 z-20 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full bg-background/85 text-muted-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
+                      >
+                        <GripHorizontal className="size-3" />
+                      </div>
+                    ) : null
+                  }
+                  resizeHandle={
+                    canEdit ? (
+                      <div
+                        onPointerDown={(e) => startResize(e, obj, box)}
+                        title="Drag to resize PDF"
+                        className="absolute right-0.5 bottom-0.5 z-20 flex size-5 cursor-nwse-resize items-end justify-end p-1 text-muted-foreground/70 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                      >
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                          <path
+                            d="M9 1L1 9M9 5L5 9"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </div>
+                    ) : null
+                  }
+                />
+              ) : (
+                <div className="relative w-full">
+                  {canEdit && !isPinned ? (
+                    <div
+                      onPointerDown={(e) => startDragMove(e, obj, box)}
+                      title="Drag image to move"
+                      className="absolute top-2 left-1/2 z-20 flex h-5 w-10 -translate-x-1/2 cursor-grab items-center justify-center rounded-full bg-background/85 text-muted-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity active:cursor-grabbing group-hover:opacity-100"
+                    >
+                      <GripHorizontal className="size-3" />
+                    </div>
+                  ) : null}
+                  <div
+                    className={
+                      isPinned
+                        ? "absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-full bg-background/85 px-1.5 py-0.5 shadow-sm backdrop-blur-sm transition-opacity opacity-70 group-hover:opacity-100"
+                        : "absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-full bg-background/85 px-1.5 py-0.5 shadow-sm backdrop-blur-sm transition-opacity opacity-0 group-hover:opacity-100"
+                    }
+                  >
                     {canEdit && onUpdateObject ? (
                       <Button
                         type="button"
-                        variant={obj.pinned ? "secondary" : "ghost"}
+                        variant={isPinned ? "secondary" : "ghost"}
                         size="icon-xs"
                         onClick={() =>
                           onUpdateObject({ ...obj, pinned: !obj.pinned })
                         }
-                        title={obj.pinned ? "Unpin" : "Pin to board"}
-                        className="size-6"
+                        title={isPinned ? "Unpin image" : "Pin image to board"}
+                        className="size-6 rounded-full"
                       >
-                        {obj.pinned ? (
-                          <PinOff className="size-3" />
+                        {isPinned ? (
+                          <PinOff className="size-3 text-primary" />
                         ) : (
                           <Pin className="size-3" />
                         )}
@@ -382,44 +440,46 @@ export function BoardObjectsLayer({
                       target="_blank"
                       rel="noreferrer"
                       title="Open in new tab"
-                      className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <ExternalLink className="size-3" />
                     </a>
+                    {canEdit && onDeleteObject && !isPinned ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => onDeleteObject(obj.id)}
+                        title="Remove image"
+                        className="size-6 rounded-full text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="size-3" />
+                      </Button>
+                    ) : null}
                   </div>
-                </div>
-                {obj.mediaKind === "image" ? (
                   <img
                     src={obj.url}
                     alt={obj.filename}
-                    style={{ maxHeight: Math.max(180, box.height - 44) }}
-                    className="w-full rounded-lg object-contain bg-muted/20"
+                    className="block w-full object-contain"
                   />
-                ) : (
-                  <iframe
-                    src={obj.url}
-                    title={obj.filename}
-                    style={{ height: Math.max(260, box.height - 44) }}
-                    className="w-full rounded-lg border border-border/60 bg-background"
-                  />
-                )}
-                {canEdit && !isPinned ? (
-                  <div
-                    onPointerDown={(e) => startResize(e, obj, box)}
-                    title="Drag to resize"
-                    className="absolute right-0.5 bottom-0.5 z-10 flex size-4 cursor-nwse-resize items-end justify-end rounded-br-lg p-0.5 text-muted-foreground/70 hover:text-foreground"
-                  >
-                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                      <path
-                        d="M9 1L1 9M9 5L5 9"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
-                ) : null}
-              </div>
+                  {canEdit && !isPinned ? (
+                    <div
+                      onPointerDown={(e) => startResize(e, obj, box)}
+                      title="Drag to resize image"
+                      className="absolute right-0.5 bottom-0.5 z-20 flex size-5 cursor-nwse-resize items-end justify-end p-1 text-muted-foreground/70 opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                    >
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path
+                          d="M9 1L1 9M9 5L5 9"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  ) : null}
+                </div>
+              )
             ) : obj.type === "text" ? (
               <p className="whitespace-pre-wrap text-xs text-foreground">
                 {obj.content}
