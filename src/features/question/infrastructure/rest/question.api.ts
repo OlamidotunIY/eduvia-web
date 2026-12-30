@@ -7,10 +7,16 @@ import type {
 import type { CreateQuestionDto, UpdateQuestionDto } from "@/shared/api/generated";
 
 export const questionApi = {
-  search: (organizationId: string, filter?: QuestionFilter) =>
+  search: (organizationId: string, filter?: QuestionFilter & { curriculumNodeIds?: string[] }) =>
     apiClient
       .get<{ items: QuestionRecord[]; total: number }>("/questions", {
-        params: { ...filter, orgId: organizationId },
+        params: {
+          ...filter,
+          ...(filter?.curriculumNodeIds?.length
+            ? { curriculumNodeIds: filter.curriculumNodeIds.join(",") }
+            : {}),
+          orgId: organizationId,
+        },
         headers: { "x-organization-id": organizationId },
       })
       .then((res) => res.data),

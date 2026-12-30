@@ -72,15 +72,18 @@ export class Classroom {
 export interface OrganizationSubjectProps {
   id: string;
   name: string;
+  platformSubjectId?: string | null;
 }
 
 export class OrganizationSubject {
   readonly id: string;
   readonly name: string;
+  readonly platformSubjectId?: string | null;
 
   constructor(props: OrganizationSubjectProps) {
     this.id = props.id;
     this.name = props.name;
+    this.platformSubjectId = props.platformSubjectId ?? null;
   }
 }
 

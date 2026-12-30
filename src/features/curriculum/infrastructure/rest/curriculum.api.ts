@@ -74,4 +74,49 @@ export const curriculumApi = {
         },
       })
       .then((response) => response.data),
+
+  /** Auto-resolves the active curriculum profile for a `(country | jurisdiction, platformSubjectId)` pair. */
+  resolveCurriculum: (params: {
+    platformSubjectId: string;
+    countryCode?: string;
+    jurisdictionCode?: string;
+  }) =>
+    apiClient
+      .get<{
+        curriculumId: string;
+        subjectNodeId: string;
+        curriculum: {
+          id: string;
+          name: string;
+          shortCode: string;
+          countryCode: string;
+          jurisdictionCode: string;
+          gradingModel: "graded" | "levelled" | "ungraded";
+          authority: string;
+          version: string | null;
+        };
+      } | null>("/curricula/resolve", { params })
+      .then((response) => response.data),
+
+  /** Loads read-only platform-seeded Strand Lesson Guides for selected strand node IDs. */
+  getStrandGuides: (nodeIds: string[]) =>
+    nodeIds.length === 0
+      ? Promise.resolve([])
+      : apiClient
+          .get<
+            Array<{
+              id: string;
+              curriculumNodeId: string;
+              title: string;
+              summary: string | null;
+              objectives: string[] | null;
+              keyConcepts: Array<{ title: string; code?: string; summary?: string }> | null;
+              teachingSteps: Array<{ step: number; title: string; durationMins?: number }> | null;
+              isPlatformDefault: boolean;
+              version: number;
+            }>
+          >("/curricula/strands/guides", {
+            params: { nodeIds: nodeIds.join(",") },
+          })
+          .then((response) => response.data),
 };

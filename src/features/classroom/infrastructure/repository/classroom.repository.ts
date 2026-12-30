@@ -219,6 +219,10 @@ export class ClassroomRepository implements IClassroomRepository {
     return new OrganizationSubject({
       id: this.requiredString(subject, "id"),
       name: this.requiredString(subject, "name"),
+      platformSubjectId:
+        typeof subject.platformSubjectId === "string"
+          ? subject.platformSubjectId
+          : null,
     });
   }
 

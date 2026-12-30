@@ -31,6 +31,7 @@ import type {
   OrganizationSubject,
 } from "@/shared/domain";
 import { CalendarDays } from "lucide-react";
+import { ResolvedCurriculumPreview } from "./resolved-curriculum-preview";
 
 const ORG_OWNER_DEFAULT_VALUE = "__org_owner__";
 const TEACHER_ELIGIBLE_ROLES = new Set([
@@ -45,6 +46,8 @@ const TEACHER_ELIGIBLE_ROLES = new Set([
 const schema = z.object({
   name: z.string().trim().min(2, "Enter a classroom name."),
   subjectId: z.string().min(1, "Choose a subject."),
+  countryCode: z.string().trim().max(2).optional(),
+  jurisdictionCode: z.string().trim().max(12).optional(),
   primaryTeacherId: z.string().optional(),
   lessonDurationMins: z.coerce.number().int().min(15).max(480),
   maxStudents: z.coerce
@@ -97,6 +100,8 @@ export function CreateClassroomDialog({
     defaultValues: {
       name: "",
       subjectId: "",
+      countryCode: "",
+      jurisdictionCode: "",
       primaryTeacherId: "",
       lessonDurationMins: 60,
       maxStudents: 1,
@@ -116,6 +121,8 @@ export function CreateClassroomDialog({
     form.reset({
       name: "",
       subjectId: "",
+      countryCode: "",
+      jurisdictionCode: "",
       primaryTeacherId: "",
       lessonDurationMins: initialSchedule.durationMins,
       maxStudents: 1,
@@ -141,6 +148,9 @@ export function CreateClassroomDialog({
   const submit = form.handleSubmit((value) =>
     onSubmit({
       ...value,
+      countryCode: value.countryCode?.trim().toUpperCase() || undefined,
+      jurisdictionCode:
+        value.jurisdictionCode?.trim().toUpperCase() || undefined,
       primaryTeacherId: value.primaryTeacherId?.trim() || undefined,
       recurrenceEffectiveUntil: value.recurrenceEffectiveUntil || undefined,
     }),
@@ -210,6 +220,35 @@ export function CreateClassroomDialog({
               </Select>
             </Field>
           </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <Field
+              label="Country code"
+              hint="Optional ISO-2 code (e.g. CA, NG, GB) to auto-resolve curriculum"
+              error={form.formState.errors.countryCode?.message}
+            >
+              <Input
+                placeholder="e.g. CA"
+                maxLength={2}
+                {...form.register("countryCode")}
+              />
+            </Field>
+            <Field
+              label="Jurisdiction code"
+              hint="Optional region (e.g. CA-ON, GB-ENG) — overrides broad country"
+              error={form.formState.errors.jurisdictionCode?.message}
+            >
+              <Input
+                placeholder="e.g. CA-ON"
+                maxLength={12}
+                {...form.register("jurisdictionCode")}
+              />
+            </Field>
+          </div>
+          <ResolvedCurriculumPreview
+            platformSubjectId={selectedSubject?.platformSubjectId ?? selectedSubject?.id}
+            countryCode={form.watch("countryCode")}
+            jurisdictionCode={form.watch("jurisdictionCode")}
+          />
           {eligibleTeachers.length > 0 ? (
             <Field
               label="Lead teacher"

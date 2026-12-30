@@ -6,8 +6,12 @@ import { classroomsQueryKey } from "../queries/use-classrooms.query";
 export function useCreateClassroomMutation(organizationId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateClassroomDto) =>
-      classroomRepository.create(organizationId!, input),
+    mutationFn: (
+      input: CreateClassroomDto & {
+        countryCode?: string;
+        jurisdictionCode?: string;
+      },
+    ) => classroomRepository.create(organizationId!, input),
     onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: classroomsQueryKey(organizationId ?? ""),
