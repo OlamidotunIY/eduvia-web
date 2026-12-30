@@ -31,7 +31,7 @@ import {
 export function AudioVideoPanel() {
   const settingsQuery = useUserSettingsQuery();
   const updateSettings = useUpdateUserSettingsMutation();
-  const isFirstRenderRef = useRef(true);
+  const hydratedRef = useRef(false);
 
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
@@ -116,12 +116,23 @@ export function AudioVideoPanel() {
         (speakers === initialPrefs.speakers && initialPrefs.speakersLabel) ||
         "Selected Speaker";
 
+  // Hydrate persisted audio/video preferences from the database before syncing changes back
+  useEffect(() => {
+    const av = settingsQuery.data?.audioVideo as Record<string, unknown> | undefined;
+    if (hydratedRef.current || settingsQuery.isLoading) return;
+    hydratedRef.current = true;
+    if (!av) return;
+    if (typeof av.camera === "string" && av.camera.length > 0) setCamera(av.camera);
+    if (typeof av.microphone === "string" && av.microphone.length > 0) setMicrophone(av.microphone);
+    if (typeof av.speakers === "string" && av.speakers.length > 0) setSpeakers(av.speakers);
+    if (typeof av.noiseSuppression === "boolean") setNoiseSuppression(av.noiseSuppression);
+    if (typeof av.echoCancellation === "boolean") setEchoCancellation(av.echoCancellation);
+    if (typeof av.autoGain === "boolean") setAutoGain(av.autoGain);
+  }, [settingsQuery.data, settingsQuery.isLoading]);
+
   // Persist immediately to localStorage (machine-specific device IDs + labels) and sync to backend
   useEffect(() => {
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
-      return;
-    }
+    if (!hydratedRef.current) return;
     const payload: AudioVideoPrefs = {
       camera,
       cameraLabel: selectedCameraLabel,
@@ -151,7 +162,6 @@ export function AudioVideoPanel() {
     selectedMicLabel,
     selectedSpeakerLabel,
   ]);
-  void settingsQuery;
 
   const stopPreview = useCallback(() => {
     if (rafRef.current !== null) {

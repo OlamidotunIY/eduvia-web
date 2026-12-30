@@ -33,8 +33,9 @@ export function LearningBoardPanel() {
 
   useEffect(() => {
     const lb = settingsQuery.data?.learningBoard as Record<string, unknown> | undefined;
-    if (!lb || hydratedRef.current) return;
+    if (hydratedRef.current || settingsQuery.isLoading) return;
     hydratedRef.current = true;
+    if (!lb) return;
     if (typeof lb.defaultSurface === "string") {
       setSurfaceStyle(lb.defaultSurface as BoardSurfaceStyle);
     }
@@ -43,7 +44,7 @@ export function LearningBoardPanel() {
     }
     if (typeof lb.autoSaveInterval === "string") setAutoSaveInterval(lb.autoSaveInterval);
     if (typeof lb.smoothingLevel === "string") setSmoothingLevel(lb.smoothingLevel);
-  }, [setSurfaceStyle, settingsQuery.data]);
+  }, [setSurfaceStyle, settingsQuery.data, settingsQuery.isLoading]);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
