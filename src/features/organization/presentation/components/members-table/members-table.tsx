@@ -146,6 +146,7 @@ export function MembersTable({
                     <SelectItem value="OrgAdmin">Admin</SelectItem>
                     <SelectItem value="LeadTeacher">Lead teacher</SelectItem>
                     <SelectItem value="Teacher">Teacher</SelectItem>
+                    <SelectItem value="AcademicCoordinator">Academic coordinator</SelectItem>
                     <SelectItem value="TeachingAssistant">Teaching assistant</SelectItem>
                   </SelectContent>
                 </Select>

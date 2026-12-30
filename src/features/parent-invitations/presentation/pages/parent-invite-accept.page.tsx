@@ -347,6 +347,7 @@ export function ParentInviteAcceptPage() {
         description: `${selectedChild?.firstName ?? "Your child"} has been enrolled in ${preview?.classroom.name}.`,
         type: "success",
       });
+      navigate(APP_ROUTES.CHILDREN, { replace: true });
     } catch (err) {
       setCheckoutError(
         err instanceof Error
@@ -616,6 +617,12 @@ export function ParentInviteAcceptPage() {
                             description: "You have declined this enrollment invitation.",
                             type: "info",
                           });
+                          navigate(
+                            isAuthenticated
+                              ? APP_ROUTES.CHILDREN
+                              : APP_ROUTES.LOGIN,
+                            { replace: true },
+                          );
                         } catch (err) {
                           toast.add({
                             title: "Could not decline",

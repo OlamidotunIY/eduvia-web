@@ -110,6 +110,9 @@ export function ChangeRoleDialog({
                     <SelectContent className="bg-popover border-border">
                       <SelectItem value="OrgOwner">Owner</SelectItem>
                       <SelectItem value="OrgAdmin">Admin</SelectItem>
+                      <SelectItem value="AcademicCoordinator">
+                        Academic coordinator
+                      </SelectItem>
                       <SelectItem value="LeadTeacher">Lead teacher</SelectItem>
                       <SelectItem value="Teacher">Teacher</SelectItem>
                       <SelectItem value="TeachingAssistant">

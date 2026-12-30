@@ -36,6 +36,11 @@ const TEAM_ROLE_OPTIONS = [
     hint: 'Full access to manage team, classrooms, billing, and settings.',
   },
   {
+    value: 'AcademicCoordinator',
+    label: 'Academic Coordinator',
+    hint: 'Coordinates curriculum, schedules, classrooms, and teaching quality.',
+  },
+  {
     value: 'LeadTeacher',
     label: 'Lead Teacher',
     hint: 'Leads classes and oversees curriculum and teaching operations.',
@@ -54,7 +59,13 @@ const TEAM_ROLE_OPTIONS = [
 
 const inviteSchema = z.object({
   inviteeEmail: z.email('Please provide a valid email format.'),
-  role: z.enum(['OrgAdmin', 'LeadTeacher', 'Teacher', 'TeachingAssistant']),
+  role: z.enum([
+    'OrgAdmin',
+    'AcademicCoordinator',
+    'LeadTeacher',
+    'Teacher',
+    'TeachingAssistant',
+  ]),
 });
 
 export function InviteMemberDialog({
@@ -66,7 +77,12 @@ export function InviteMemberDialog({
   const form = useForm({
     defaultValues: {
       inviteeEmail: '',
-      role: 'Teacher' as 'OrgAdmin' | 'LeadTeacher' | 'Teacher' | 'TeachingAssistant',
+      role: 'Teacher' as
+        | 'OrgAdmin'
+        | 'AcademicCoordinator'
+        | 'LeadTeacher'
+        | 'Teacher'
+        | 'TeachingAssistant',
     },
     validators: {
       onSubmit: inviteSchema,
@@ -152,7 +168,12 @@ export function InviteMemberDialog({
                     onValueChange={(val) =>
                       val &&
                       field.handleChange(
-                        val as 'OrgAdmin' | 'LeadTeacher' | 'Teacher' | 'TeachingAssistant',
+                        val as
+                          | 'OrgAdmin'
+                          | 'AcademicCoordinator'
+                          | 'LeadTeacher'
+                          | 'Teacher'
+                          | 'TeachingAssistant',
                       )
                     }
                   >

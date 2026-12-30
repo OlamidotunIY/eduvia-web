@@ -36,6 +36,9 @@ export function formatRoleName(role: string): string {
     case "OrgAdmin":
     case "admin":
       return "Admin";
+    case "AcademicCoordinator":
+    case "academic_coordinator":
+      return "Academic coordinator";
     case "LeadTeacher":
     case "lead_teacher":
       return "Lead teacher";
