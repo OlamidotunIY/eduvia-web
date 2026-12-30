@@ -1,5 +1,6 @@
 import { Mic, MicOff, Radio, Users, VolumeX } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Switch } from "@/shared/ui/switch";
 import type { Track } from "livekit-client";
 import type { BoardSurfaceStyle } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
@@ -155,6 +156,11 @@ export function BoardParticipantsFloatingDock({
   const togglePanel = boardLiveStore((s) => s.togglePanel);
   const connState = boardLiveStore((s) => s.connState);
   const actions = boardLiveStore((s) => s.actions);
+  const [showSelfView, setShowSelfView] = useState(false);
+
+  const displayedParticipants = showSelfView
+    ? participants
+    : participants.filter((p) => !p.isLocal);
 
   useEffect(() => {
     if (!isPanelOpen) return;
@@ -256,35 +262,48 @@ export function BoardParticipantsFloatingDock({
             surfaceToneClass,
           )}
         >
-          <div className="flex items-center gap-2 px-3.5 pt-3 pb-1.5 text-[11px] font-medium opacity-75">
-            <Radio
-              className={cn(
-                "size-3 shrink-0",
-                connState === "connected"
-                  ? "text-emerald-500"
+          <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1.5 text-[11px] font-medium opacity-80">
+            <div className="flex min-w-0 items-center gap-2">
+              <Radio
+                className={cn(
+                  "size-3 shrink-0",
+                  connState === "connected"
+                    ? "text-emerald-500"
+                    : connState === "connecting"
+                      ? "animate-pulse text-amber-500"
+                      : "opacity-50",
+                )}
+              />
+              <span className="truncate">
+                {connState === "connected"
+                  ? `In class (${participants.length})`
                   : connState === "connecting"
-                    ? "animate-pulse text-amber-500"
-                    : "opacity-50",
-              )}
-            />
-            <span className="truncate">
-              {connState === "connected"
-                ? `In class (${participants.length})`
-                : connState === "connecting"
-                  ? "Joining audio…"
-                  : "Audio offline"}
-            </span>
+                    ? "Joining audio…"
+                    : "Audio offline"}
+              </span>
+            </div>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[10px]">
+              <span className="opacity-80">Self</span>
+              <Switch
+                checked={showSelfView}
+                onCheckedChange={setShowSelfView}
+                aria-label="Show self view"
+                className="scale-75"
+              />
+            </label>
           </div>
 
           <div className="max-h-[min(62vh,520px)] space-y-2 overflow-y-auto px-2.5 pt-1 pb-2.5">
-            {participants.length === 0 ? (
+            {displayedParticipants.length === 0 ? (
               <div className="flex h-28 items-center justify-center rounded-xl px-4 text-center text-xs opacity-65">
                 {connState === "unavailable"
                   ? "LiveKit server offline — start Docker to enable audio/video"
-                  : "Connecting to classroom audio…"}
+                  : participants.length > 0 && !showSelfView
+                    ? "Waiting for other participants to join…"
+                    : "Connecting to classroom audio…"}
               </div>
             ) : (
-              participants.map((p) => (
+              displayedParticipants.map((p) => (
                 <ParticipantDropdownCard
                   key={p.identity}
                   p={p}
