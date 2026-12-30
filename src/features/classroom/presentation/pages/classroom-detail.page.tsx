@@ -133,9 +133,6 @@ export function ClassroomDetailPage() {
     "close" | "delete" | null
   >(null);
 
-  // Overview schedule pagination
-  const [schedulePage, setSchedulePage] = useState(0);
-
   // Lessons tab filters & pagination
   const [lessonSearch, setLessonSearch] = useState("");
   const [lessonStatusFilter, setLessonStatusFilter] = useState("all");
@@ -279,17 +276,7 @@ export function ClassroomDetailPage() {
     (lesson) => new Date(lesson.scheduledAt).getTime() < now,
   );
 
-  // Overview schedule pagination
   const pageSize = 8;
-  const totalSchedulePages = Math.max(
-    1,
-    Math.ceil(allLessons.length / pageSize),
-  );
-  const currentSchedulePage = Math.min(schedulePage, totalSchedulePages - 1);
-  const paginatedLessons = allLessons.slice(
-    currentSchedulePage * pageSize,
-    (currentSchedulePage + 1) * pageSize,
-  );
 
   // Lessons tab filtering & pagination
   const filteredTabLessons = allLessons.filter((lesson) => {

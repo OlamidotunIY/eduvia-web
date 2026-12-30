@@ -32,7 +32,7 @@ import type {
 } from "@/shared/domain";
 import { cn } from "@/shared/lib/utils";
 import { useUserSettingsQuery } from "@/features/settings/application/use-user-settings";
-import { sessionStore } from "@/shared/store";
+import { activeSessionStore, sessionStore } from "@/shared/store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -96,7 +96,6 @@ import {
   MobileBoardBlockedView,
 } from "../components/mobile-board-blocked";
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
-import { BoardVideoSidebar } from "../components/livekit/board-video-sidebar";
 import { BoardParticipantsFloatingDock } from "../components/livekit/board-participants-panel";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
 
@@ -280,7 +279,6 @@ function LessonBoardContent() {
   const [graphEquationDraft, setGraphEquationDraft] = useState("y = x");
   const [isPlottingGraph, setIsPlottingGraph] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
-  const liveKitDisconnectRef = useRef<(() => void) | null>(null);
 
   const [history, setHistory] = useState<HistoryStack<BoardCanvasStroke[]>>(() =>
     createHistory([]),
@@ -864,16 +862,12 @@ function LessonBoardContent() {
 
   const handleLeaveSession = useCallback(() => {
     void flushPendingPersist();
-    liveKitDisconnectRef.current?.();
+    activeSessionStore.getState().endSession();
     if (document.fullscreenElement) {
       void document.exitFullscreen?.();
     }
     navigate(lessonRoute(lessonId));
   }, [flushPendingPersist, lessonId, navigate]);
-
-  const registerLiveKitDisconnect = useCallback((fn: () => void) => {
-    liveKitDisconnectRef.current = fn;
-  }, []);
 
   const currentUserDisplayName =
     [currentUser?.user?.firstName, currentUser?.user?.lastName]
@@ -882,6 +876,33 @@ function LessonBoardContent() {
       .trim() ||
     currentUser?.user?.email ||
     "Participant";
+
+  const activeLessonTitle = classroomQuery.data?.name || "Live Lesson";
+
+  useEffect(() => {
+    if (!boardId || !lessonId) return;
+    activeSessionStore.getState().startOrFocusSession({
+      lessonId,
+      boardId,
+      lessonTitle: activeLessonTitle,
+      displayName: currentUserDisplayName,
+      canManageBoard,
+    });
+  }, [activeLessonTitle, boardId, canManageBoard, currentUserDisplayName, lessonId]);
+
+  const resolveRecognizedQuestion = useCallback(
+    (questionId: string): BoardQuestionInput | null => {
+      const fromMemory = writtenQuestions.find((wq) => wq.id === questionId);
+      if (fromMemory) return fromMemory;
+      const fromBoard = (board?.questions ?? []).find(
+        (bq) => bq.id === questionId || bq.questionId === questionId,
+      );
+      if (!fromBoard) return null;
+      const nested = (fromBoard as unknown as { question?: BoardQuestionInput }).question;
+      return nested ?? (fromBoard as unknown as BoardQuestionInput);
+    },
+    [board?.questions, writtenQuestions],
+  );
 
   const handleDeleteObject = useCallback(
     (objectId: string) => {
@@ -1029,20 +1050,17 @@ function LessonBoardContent() {
                         )
                         .find((id): id is string => Boolean(id));
                       if (!matchedId) return null;
-                      const q = writtenQuestions.find(
-                        (wq) =>
-                          wq.id === matchedId &&
-                          Boolean(
-                            wq.boardPayload?.solutionSteps?.length ||
-                              wq.markScheme,
-                          ),
-                      );
-                      return q ? q.id : null;
+                      const q = resolveRecognizedQuestion(matchedId);
+                      if (
+                        !q ||
+                        (!q.boardPayload?.solutionSteps?.length && !q.markScheme)
+                      ) {
+                        return null;
+                      }
+                      return q.id;
                     }}
                     onWriteSolutionForQuestion={(questionId) => {
-                      const q = writtenQuestions.find(
-                        (wq) => wq.id === questionId,
-                      );
+                      const q = resolveRecognizedQuestion(questionId);
                       if (q) handleWriteSolutionToBoard(q);
                     }}
                   >
@@ -1117,15 +1135,7 @@ function LessonBoardContent() {
           </div>
         </div>
 
-        {/* Headless LiveKit connection (state is surfaced in the bottom toolbar + overlay) */}
-        {boardId ? (
-          <BoardVideoSidebar
-            boardId={boardId}
-            displayName={currentUserDisplayName}
-            canManageBoard={canManageBoard}
-            onRegisterDisconnect={registerLiveKitDisconnect}
-          />
-        ) : null}
+        {/* LiveKit audio host is mounted persistently inside MainLayout */}
       </main>
 
       {/* Question Bank & Board Writing Modal */}

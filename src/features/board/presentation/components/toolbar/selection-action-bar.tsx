@@ -197,20 +197,6 @@ export function SelectionActionBar({
               <span>Cut</span>
             </Button>
 
-            {canWriteSolution && onWriteSolution ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="xs"
-                onClick={onWriteSolution}
-                title="Write step-by-step solution to board"
-                className="h-7 gap-1 rounded-lg px-2 text-xs font-medium text-primary"
-              >
-                <CheckCircle2 className="size-3.5" />
-                <span>Write Solution</span>
-              </Button>
-            ) : null}
-
             <div className="mx-0.5 h-4 w-px bg-border/70" />
 
             <Button

@@ -4,11 +4,25 @@ import { MainHeader, MainHeaderSlotProvider } from "./header";
 import { MainSidebar } from "./sidebar";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { LayoutProvider, useLayout } from "@/app/providers/layout-provider";
-import { boardUiStore, sessionStore } from "@/shared/store";
-import { GlobalAiDrawer, useFeature } from "@/shared/composites";
+import { activeSessionStore, boardUiStore, sessionStore } from "@/shared/store";
+import { ActiveSessionDock, GlobalAiDrawer, useFeature } from "@/shared/composites";
+import { BoardVideoSidebar } from "@/features/board/presentation/components/livekit/board-video-sidebar";
 import { TeacherPlansDialog } from "@/features/billing/presentation/components/teacher-plans-dialog";
 import { CreateOrganizationModal } from "@/features/organization";
 import { SettingsDialog, useSettingsDialog } from "@/features/settings";
+
+function PersistentBoardAudioHost() {
+  const session = activeSessionStore((state) => state.session);
+  if (!session) return null;
+  return (
+    <BoardVideoSidebar
+      key={session.boardId}
+      boardId={session.boardId}
+      displayName={session.displayName}
+      canManageBoard={session.canManageBoard}
+    />
+  );
+}
 
 function MainLayoutContent() {
   const { pathname } = useLocation();
@@ -82,6 +96,9 @@ function MainLayoutContent() {
         <CreateOrganizationModal />
         {/* Global Teacher AI Assistant Drawer */}
         {userType !== "parent" && aiAccess.canView ? <GlobalAiDrawer /> : null}
+        {/* Persistent LiveKit Audio Host & Minimized Active Call Dock */}
+        <PersistentBoardAudioHost />
+        <ActiveSessionDock />
       </MainHeaderSlotProvider>
     </SidebarProvider>
   );

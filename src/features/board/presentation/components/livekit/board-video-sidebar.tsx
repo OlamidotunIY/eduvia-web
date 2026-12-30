@@ -13,6 +13,7 @@ import {
   loadLocalAudioVideoPrefs,
   type AudioVideoPrefs,
 } from "@/features/settings/application/audio-video-prefs";
+import { activeSessionStore } from "@/shared/store";
 import { Button } from "@/shared/ui/button";
 import { boardLiveKitApi } from "../../../infrastructure/rest/board-livekit.api";
 import {
@@ -347,7 +348,7 @@ export function BoardVideoSidebar({
     }
   };
 
-  // Mirror LiveKit state into the shared store consumed by the bottom toolbar & overlay
+  // Mirror LiveKit state into the shared board & global active-session stores
   useEffect(() => {
     boardLiveStore.setState({
       connState,
@@ -355,22 +356,29 @@ export function BoardVideoSidebar({
       localMicOn,
       localCamOn,
     });
+    activeSessionStore.getState().setConnState(connState);
+    activeSessionStore.getState().setMicOn(localMicOn);
   }, [connState, participants, localMicOn, localCamOn]);
 
   const actionsRef = useRef<{
     toggleMic: () => void;
     toggleCam: () => void;
     moderate: (participant: BoardLiveParticipant) => void;
+    disconnect: () => void;
   }>({
     toggleMic: () => {},
     toggleCam: () => {},
     moderate: () => {},
+    disconnect: () => {},
   });
   useEffect(() => {
     actionsRef.current = {
       toggleMic: () => void toggleMic(),
       toggleCam: () => void toggleCam(),
       moderate: (p) => void handleTeacherMuteStudent(p),
+      disconnect: () => {
+        void roomRef.current?.disconnect();
+      },
     };
   });
 
@@ -382,7 +390,16 @@ export function BoardVideoSidebar({
         moderate: (p) => actionsRef.current.moderate(p),
       },
     });
-    return () => resetBoardLiveStore();
+    activeSessionStore.getState().registerControls({
+      toggleMic: () => actionsRef.current.toggleMic(),
+      disconnect: () => actionsRef.current.disconnect(),
+    });
+    return () => {
+      resetBoardLiveStore();
+      activeSessionStore.getState().registerControls(null);
+      activeSessionStore.getState().setConnState("idle");
+      activeSessionStore.getState().setMicOn(false);
+    };
   }, []);
 
   return (

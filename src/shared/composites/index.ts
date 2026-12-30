@@ -1,3 +1,4 @@
+export * from './active-session-dock'
 export * from './ai'
 export * from './rbac'
 export * from './avatar-group'
