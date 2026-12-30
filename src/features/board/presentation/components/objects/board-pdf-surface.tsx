@@ -70,7 +70,6 @@ export function BoardPdfSurface({
     loadingTask.promise
       .then((doc) => {
         if (cancelled) {
-          void doc.destroy();
           return;
         }
         pdfDocRef.current = doc;
@@ -85,10 +84,8 @@ export function BoardPdfSurface({
 
     return () => {
       cancelled = true;
-      void loadingTask.destroy();
-      const doc = pdfDocRef.current;
       pdfDocRef.current = null;
-      if (doc) void doc.destroy();
+      void loadingTask.destroy();
     };
   }, [media.url]);
 
