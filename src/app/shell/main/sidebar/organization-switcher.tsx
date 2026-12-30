@@ -331,21 +331,25 @@ export function OrganizationSwitcher() {
                 </div>
               </DropdownMenuGroup>
 
-              <DropdownMenuSeparator className="my-1.5" />
+              {currentUser?.user.userType !== "parent" ? (
+                <>
+                  <DropdownMenuSeparator className="my-1.5" />
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 w-full justify-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer"
-                onClick={() => {
-                  setMenuOpen(false);
-                  openCreateOrgDialog();
-                }}
-              >
-                <Plus className="size-3.5" />
-                <span>Create new organization</span>
-              </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-full justify-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      openCreateOrgDialog();
+                    }}
+                  >
+                    <Plus className="size-3.5" />
+                    <span>Create new organization</span>
+                  </Button>
+                </>
+              ) : null}
             </div>
           </DropdownMenuContent>
         </DropdownMenu>

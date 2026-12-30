@@ -19,8 +19,9 @@ export function MainSidebar() {
   if (!role || role === "pending") return null;
 
   const showOrganizationSwitcher =
-    Boolean(currentUser.activeOrganization) &&
-    (role === "teacher" || role === "admin");
+    (Boolean(currentUser.activeOrganization) ||
+      (currentUser.organizations?.length ?? 0) > 0) &&
+    (role === "teacher" || role === "admin" || role === "parent");
 
   const portalSubtitle =
     role === "parent"
