@@ -42,7 +42,7 @@ import {
   composeSolutionBoardPayload,
   findOpenPlacementInViewport,
   type BoardQuestionInput,
-} from "../../application/engine/handwriting-stroke-writer";
+} from "../../application/engine-switch";
 import {
   Dialog,
   DialogContent,

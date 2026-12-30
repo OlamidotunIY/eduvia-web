@@ -18,7 +18,7 @@ import {
   zoomAtPoint,
   type Point2D,
   type ViewportState,
-} from "../../../application/engine";
+} from "../../../application/engine-switch";
 import type {
   BoardPenVariant,
   BoardShapeKind,

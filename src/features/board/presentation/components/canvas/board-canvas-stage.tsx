@@ -20,7 +20,7 @@ import {
   worldToScreen,
   type PendingStrikeState,
   type Point2D,
-} from "../../../application/engine";
+} from "../../../application/engine-switch";
 import {
   boardMathApi,
   type RecognizeMathResponse,

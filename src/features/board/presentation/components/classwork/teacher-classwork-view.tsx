@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import type { BoardQuestionInput } from "../../../application/engine/handwriting-stroke-writer";
+import type { BoardQuestionInput } from "../../../application/engine-switch";
 import { TeacherResponsesSheet } from "./board-classwork-dialogs";
 
 interface TeacherClassworkViewProps {

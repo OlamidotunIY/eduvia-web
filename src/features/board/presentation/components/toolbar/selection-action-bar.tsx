@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 import type { BoardDiagramMeta } from "@/shared/domain";
 import { Button } from "@/shared/ui/button";
-import type { RecognizedSymbolCandidate } from "../../../application/engine";
+import type { RecognizedSymbolCandidate } from "../../../application/engine-switch";
 import type { RecognizeMathResponse } from "../../../infrastructure/rest/board-math.api";
 
 export interface ScreenSelectionBounds {

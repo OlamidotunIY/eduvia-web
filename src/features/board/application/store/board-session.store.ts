@@ -5,8 +5,7 @@ import type {
   BoardStrokeKind,
   BoardSurfaceStyle,
 } from "@/shared/domain";
-import { clampZoom, type ViewportState } from "../engine/viewport-transform";
-import type { BoardQuestionInput } from "../engine/handwriting-stroke-writer";
+import { clampZoom, type BoardQuestionInput, type ViewportState } from "../engine-switch";
 
 export type BoardSaveStatus = "idle" | "saving" | "saved" | "error";
 export type BoardDrawerTab = "guide" | "chat" | null;
