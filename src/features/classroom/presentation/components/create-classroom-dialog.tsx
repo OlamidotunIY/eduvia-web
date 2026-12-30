@@ -31,6 +31,7 @@ import type {
   OrganizationSubject,
 } from "@/shared/domain";
 import { CalendarDays } from "lucide-react";
+import { ClassroomRegionSelectors } from "./classroom-region-selectors";
 import { ResolvedCurriculumPreview } from "./resolved-curriculum-preview";
 
 const ORG_OWNER_DEFAULT_VALUE = "__org_owner__";
@@ -220,30 +221,16 @@ export function CreateClassroomDialog({
               </Select>
             </Field>
           </div>
-          <div className="grid gap-5 md:grid-cols-2">
-            <Field
-              label="Country code"
-              hint="Optional ISO-2 code (e.g. CA, NG, GB) to auto-resolve curriculum"
-              error={form.formState.errors.countryCode?.message}
-            >
-              <Input
-                placeholder="e.g. CA"
-                maxLength={2}
-                {...form.register("countryCode")}
-              />
-            </Field>
-            <Field
-              label="Jurisdiction code"
-              hint="Optional region (e.g. CA-ON, GB-ENG) — overrides broad country"
-              error={form.formState.errors.jurisdictionCode?.message}
-            >
-              <Input
-                placeholder="e.g. CA-ON"
-                maxLength={12}
-                {...form.register("jurisdictionCode")}
-              />
-            </Field>
-          </div>
+          <ClassroomRegionSelectors
+            countryCode={form.watch("countryCode") ?? ""}
+            jurisdictionCode={form.watch("jurisdictionCode") ?? ""}
+            onCountryChange={(code) =>
+              form.setValue("countryCode", code, { shouldValidate: true })
+            }
+            onJurisdictionChange={(code) =>
+              form.setValue("jurisdictionCode", code, { shouldValidate: true })
+            }
+          />
           <ResolvedCurriculumPreview
             platformSubjectId={selectedSubject?.platformSubjectId ?? selectedSubject?.id}
             countryCode={form.watch("countryCode")}

@@ -18,6 +18,7 @@ import type { BoardQuestion, LessonPlan } from "@/shared/domain";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { StrandLessonGuidesList } from "@/features/curriculum/presentation/components/strand-lesson-guides-list";
 import {
   RichTextContent,
   RichTextEditor,
@@ -676,6 +677,8 @@ export function BoardPlanDrawerContent({
           )}
         </div>
       </section>
+
+      <StrandLessonGuidesList strandNodeIds={plan.topicsCovered} />
 
       {!plan.isCompleted ? (
         <div className="flex items-center justify-end pt-2">

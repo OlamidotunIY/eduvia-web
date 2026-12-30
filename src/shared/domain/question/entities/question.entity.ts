@@ -164,6 +164,7 @@ export interface QuestionSummary {
 export interface QuestionFilter {
   ownerType?: QuestionOwnerType;
   subject?: string;
+  curriculumNodeIds?: string[];
   type?: QuestionType;
   difficultyLevel?: number;
   isPublished?: boolean;

@@ -68,6 +68,7 @@ export function AttachQuestionBankDialog({
   onOpenChange,
   organizationId,
   attachedQuestionIds,
+  activeStrandNodeIds = [],
   isSubmitting,
   onAttach,
   onWriteQuestionToBoard,
@@ -77,6 +78,7 @@ export function AttachQuestionBankDialog({
   onOpenChange: (open: boolean) => void;
   organizationId: string;
   attachedQuestionIds: Set<string>;
+  activeStrandNodeIds?: string[];
   isSubmitting: boolean;
   onAttach: (input: {
     questionId: string;
@@ -88,12 +90,18 @@ export function AttachQuestionBankDialog({
   onWriteSolutionToBoard?: (question: QuestionRecord) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [scopeToStrands, setScopeToStrands] = useState(
+    activeStrandNodeIds.length > 0,
+  );
   const [attachMode, setAttachMode] = useState<"classwork" | "assignment">(
     "classwork",
   );
   const [showOptions, setShowOptions] = useState(true);
   const questionsQuery = useQuestionsQuery(organizationId, {
     search: search.trim() || undefined,
+    ...(scopeToStrands && activeStrandNodeIds.length > 0
+      ? { curriculumNodeIds: activeStrandNodeIds }
+      : {}),
     take: 100,
   });
 
@@ -135,6 +143,23 @@ export function AttachQuestionBankDialog({
             </SelectContent>
           </Select>
         </div>
+
+        {activeStrandNodeIds.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setScopeToStrands((prev) => !prev)}
+              className={
+                scopeToStrands
+                  ? "inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+                  : "inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+              }
+            >
+              {scopeToStrands ? "Scoped to lesson strands" : "All strands"} (
+              {activeStrandNodeIds.length})
+            </button>
+          </div>
+        ) : null}
 
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <Checkbox

@@ -75,6 +75,42 @@ export const curriculumApi = {
       })
       .then((response) => response.data),
 
+  /** Lists distinct active jurisdiction codes from seeded CurriculumProfiles. */
+  listJurisdictions: (countryCode?: string) =>
+    apiClient
+      .get<Array<{ countryCode: string; jurisdictionCode: string }>>(
+        "/curricula/jurisdictions",
+        { params: countryCode ? { countryCode } : undefined },
+      )
+      .then((response) => response.data),
+
+  /** Lists active strand nodes grouped by grade (or flat tracks for ungraded curricula). */
+  listCurriculumStrands: (curriculumId: string, gradeNumbers?: number[]) =>
+    apiClient
+      .get<{
+        curriculumId: string;
+        curriculumName: string;
+        gradingModel: "graded" | "levelled" | "ungraded";
+        groups: Array<{
+          label: string;
+          strands: Array<{
+            id: string;
+            name: string;
+            code: string | null;
+            gradeNumber: number | null;
+            gradeLevel: string | null;
+            courseCode: string | null;
+            path: string;
+          }>;
+        }>;
+      }>(`/curricula/${curriculumId}/strands`, {
+        params:
+          gradeNumbers && gradeNumbers.length > 0
+            ? { gradeNumbers: gradeNumbers.join(",") }
+            : undefined,
+      })
+      .then((response) => response.data),
+
   /** Auto-resolves the active curriculum profile for a `(country | jurisdiction, platformSubjectId)` pair. */
   resolveCurriculum: (params: {
     platformSubjectId: string;
