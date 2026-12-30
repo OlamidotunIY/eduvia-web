@@ -9,6 +9,7 @@ import type {
   QuestionOption,
   WhiteboardObject,
 } from "@/shared/domain";
+import { findPlacementViaEngine } from "./board-engine.adapter";
 import type { ViewportState } from "./viewport-transform";
 
 /**
@@ -563,6 +564,20 @@ export function findOpenPlacementInViewport(
   canvasSize: { width: number; height: number },
   estimatedHeight = 260,
 ): ViewportPlacementResult {
+  if (existingObjects.length === 0) {
+    try {
+      const fromWasm = findPlacementViaEngine(
+        existingStrokes,
+        viewport,
+        canvasSize.width,
+        canvasSize.height,
+        estimatedHeight,
+      );
+      if (fromWasm) return fromWasm;
+    } catch {
+      // Fall back to TS path if WASM rejects a legacy payload shape
+    }
+  }
   const zoom = Math.max(0.25, viewport.zoom || 1);
   const viewW = Math.max(480, canvasSize.width || 1100);
   const viewH = Math.max(360, canvasSize.height || 680);

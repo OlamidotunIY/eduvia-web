@@ -1,4 +1,8 @@
 import type { BoardCanvasStroke } from "@/shared/domain";
+import {
+  erasePartialViaEngine,
+  selectInLassoViaEngine,
+} from "./board-engine.adapter";
 import { computeStrokeBounds, type Bounds2D } from "./stroke-renderer";
 import type { Point2D } from "./viewport-transform";
 
@@ -116,6 +120,12 @@ export function selectStrokesInLasso(
   strokes: BoardCanvasStroke[],
 ): string[] {
   if (lasso.length < 3) return [];
+  try {
+    const fromWasm = selectInLassoViaEngine(strokes, lasso);
+    if (fromWasm) return fromWasm;
+  } catch {
+    // Fall back to TS path if WASM deserialization rejects a legacy stroke shape
+  }
 
   let minX = Infinity;
   let minY = Infinity;
@@ -309,6 +319,12 @@ export function eraseStrokesPartially(
   radius: number,
   strokes: BoardCanvasStroke[],
 ): { changed: boolean; nextStrokes: BoardCanvasStroke[] } {
+  try {
+    const fromWasm = erasePartialViaEngine(segStart, segEnd, radius, strokes);
+    if (fromWasm) return fromWasm;
+  } catch {
+    // Fall back to TS path if WASM deserialization rejects a legacy stroke shape
+  }
   let changed = false;
   const nextStrokes: BoardCanvasStroke[] = [];
 

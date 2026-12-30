@@ -1,2 +1,4 @@
 allowBuilds:
   canvas: set this to true or false
+minimumReleaseAgeExclude:
+  - '@olamidotun/eduvia-board-engine@0.1.0'

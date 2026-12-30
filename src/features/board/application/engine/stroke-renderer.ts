@@ -8,6 +8,7 @@ import {
   renderTriangleHeightAnnotations,
   renderVectorSymbol,
 } from "./smart-diagram-renderer";
+import { resolveColorViaEngine } from "./board-engine.adapter";
 import type { Point2D, ViewportState } from "./viewport-transform";
 
 export const BOARD_INK_PALETTE = [
@@ -33,6 +34,14 @@ export function resolveStrokeColor(
   isDarkTheme: boolean,
   surfaceStyle?: BoardSurfaceStyle,
 ): string {
+  const fromWasm = resolveColorViaEngine(
+    stroke.color,
+    stroke.colorIndex,
+    surfaceStyle ?? "whiteboard",
+    isDarkTheme,
+  );
+  if (fromWasm) return fromWasm;
+
   const isDarkSurface =
     surfaceStyle === "blackboard" ||
     (isDarkTheme && surfaceStyle !== "whiteboard" && surfaceStyle !== "notebook");

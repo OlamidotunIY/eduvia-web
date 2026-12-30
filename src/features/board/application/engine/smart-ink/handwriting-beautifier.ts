@@ -1,4 +1,5 @@
 import type { BoardCanvasStroke, BoardSurfaceStyle } from "@/shared/domain";
+import { beautifyViaEngine } from "../board-engine.adapter";
 import { computeStrokeBounds } from "../stroke-renderer";
 import { alignSmartLists } from "./list-aligner";
 
@@ -111,6 +112,17 @@ export function beautifyHandwritingStrokes(
   surfaceStyle?: BoardSurfaceStyle,
   blendStrength = 0.65,
 ): BoardCanvasStroke[] {
+  try {
+    const fromWasm = beautifyViaEngine(
+      strokes,
+      targetIds ? Array.from(targetIds) : undefined,
+      surfaceStyle ?? "whiteboard",
+      blendStrength,
+    );
+    if (fromWasm) return fromWasm;
+  } catch {
+    // Fall back to TS path if WASM rejects a legacy stroke shape
+  }
   const candidates: StrokeMetrics[] = [];
   for (const stroke of strokes) {
     if (targetIds && !targetIds.has(stroke.id)) continue;
