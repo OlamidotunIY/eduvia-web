@@ -99,96 +99,15 @@ import {
 import { CodeStudioWorkspace } from "../components/code-studio/code-studio-workspace";
 import { BoardParticipantsFloatingDock } from "../components/livekit/board-participants-panel";
 import { BoardObjectsLayer } from "../components/objects/board-objects-layer";
+import {
+  getStrokeWorkspaceKey,
+  mergeUpsertBoardObject,
+  normalizeUiMode,
+  readCachedBoardObjects,
+  writeCachedBoardObjects,
+} from "../utils/lesson-board.utils";
 
 const SAVE_DEBOUNCE_MS = 450;
-
-function readCachedBoardObjects(boardId: string): WhiteboardObject[] {
-  try {
-    const raw = window.localStorage.getItem(`eduvia.board.objects.${boardId}`);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as WhiteboardObject[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeCachedBoardObjects(boardId: string, objs: WhiteboardObject[]) {
-  try {
-    window.localStorage.setItem(
-      `eduvia.board.objects.${boardId}`,
-      JSON.stringify(objs),
-    );
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-/**
- * Enforce a single GraphObject instance per board:
- * - If a new GraphObject is plotted while one already exists, merge its equations into the existing graph
- *   and keep the existing graph's position, dimensions, and pinned state intact.
- * - If updating the same object by id, replace it in place.
- */
-function mergeUpsertBoardObject(
-  prev: WhiteboardObject[],
-  incoming: WhiteboardObject,
-): { nextObjects: WhiteboardObject[]; emitted: WhiteboardObject } {
-  if (incoming.type === "graph") {
-    const existingGraph = prev.find((o) => o.type === "graph");
-    if (existingGraph && existingGraph.type === "graph") {
-      if (existingGraph.id === incoming.id) {
-        return {
-          nextObjects: prev.map((o) => (o.id === incoming.id ? incoming : o)),
-          emitted: incoming,
-        };
-      }
-      const existingSet = new Set(
-        existingGraph.equations.map((eq) => eq.trim().toLowerCase()),
-      );
-      const mergedEquations = [...existingGraph.equations];
-      for (const eq of incoming.equations) {
-        const trimmed = eq.trim();
-        if (trimmed && !existingSet.has(trimmed.toLowerCase())) {
-          mergedEquations.push(trimmed);
-          existingSet.add(trimmed.toLowerCase());
-        }
-      }
-      const mergedGraph: WhiteboardObject = {
-        ...existingGraph,
-        equations: mergedEquations,
-      };
-      return {
-        nextObjects: prev.map((o) =>
-          o.id === existingGraph.id ? mergedGraph : o,
-        ),
-        emitted: mergedGraph,
-      };
-    }
-  }
-
-  const exists = prev.some((o) => o.id === incoming.id);
-  return {
-    nextObjects: exists
-      ? prev.map((o) => (o.id === incoming.id ? incoming : o))
-      : [...prev, incoming],
-    emitted: incoming,
-  };
-}
-
-interface TaggedStroke extends BoardCanvasStroke {
-  workspaceKey?: string;
-}
-
-function getStrokeWorkspaceKey(stroke: BoardCanvasStroke): string {
-  return (stroke as TaggedStroke).workspaceKey ?? "shared";
-}
-
-function normalizeUiMode(rawMode?: string): BoardUiMode {
-  if (rawMode === "classwork") return "classwork";
-  if (rawMode === "assignment") return "assignment";
-  return "teach";
-}
 
 export function LessonBoardPage() {
   if (isMobileOrTabletWebDevice()) {
