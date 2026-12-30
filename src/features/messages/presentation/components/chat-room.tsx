@@ -23,6 +23,7 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { ChatEmptyState } from "./chat-empty-state";
 import { ChatMessage } from "./chat-message";
+import { ConversationOffersStrip } from "./conversation-offers-strip";
 import { MessageInput } from "./message-input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { MessageGroup } from "@/shared/ui/message";
@@ -270,6 +271,12 @@ export function ChatRoom({
 
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Custom Enrollment Offers Strip */}
+      <ConversationOffersStrip
+        conversationId={conversation.id}
+        isDirect={conversation.type === "direct"}
+      />
 
       {/* 3. Bottom Message Input */}
       <MessageInput

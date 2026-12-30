@@ -78,4 +78,77 @@ export const messagesApi = {
     );
     return response.data;
   },
+
+  listCustomOffers: async (params: {
+    orgId?: string;
+    conversationId?: string;
+  }): Promise<CustomOfferDto[]> => {
+    const response = await apiClient.get<CustomOfferDto[]>("/custom-offers", {
+      params,
+    });
+    return response.data;
+  },
+
+  createCustomOffer: async (payload: {
+    orgId: string;
+    conversationId?: string;
+    parentUserId: string;
+    classroomId: string;
+    studentIds?: string[];
+    title: string;
+    description?: string;
+    priceAmount: number;
+    currency: string;
+    billingInterval: string;
+    lessonsPerWeek?: number;
+    isWaived?: boolean;
+  }): Promise<CustomOfferDto> => {
+    const response = await apiClient.post<CustomOfferDto>("/custom-offers", payload);
+    return response.data;
+  },
+
+  acceptCustomOffer: async (id: string, studentIds?: string[]): Promise<CustomOfferDto> => {
+    const response = await apiClient.post<CustomOfferDto>(
+      `/custom-offers/${id}/accept`,
+      { studentIds },
+    );
+    return response.data;
+  },
+
+  declineCustomOffer: async (id: string): Promise<CustomOfferDto> => {
+    const response = await apiClient.post<CustomOfferDto>(
+      `/custom-offers/${id}/decline`,
+    );
+    return response.data;
+  },
+
+  cancelCustomOffer: async (id: string): Promise<CustomOfferDto> => {
+    const response = await apiClient.post<CustomOfferDto>(
+      `/custom-offers/${id}/cancel`,
+    );
+    return response.data;
+  },
 };
+
+export interface CustomOfferDto {
+  id: string;
+  orgId: string;
+  conversationId: string | null;
+  messageId: string | null;
+  createdByUserId: string;
+  parentUserId: string;
+  classroomId: string;
+  classroomName?: string | null;
+  studentIds: string[];
+  title: string;
+  description: string | null;
+  priceAmount: number;
+  currency: string;
+  billingInterval: string;
+  lessonsPerWeek: number;
+  isWaived: boolean;
+  status: "pending" | "accepted" | "declined" | "expired" | "cancelled";
+  expiresAt: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+}
