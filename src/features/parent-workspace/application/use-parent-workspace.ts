@@ -62,7 +62,7 @@ export function useRegisterChildMutation() {
         password: input.password,
         dateOfBirth: input.dateOfBirth,
         gradeLevel: input.gradeLevel,
-        countryCode: input.countryCode ?? "GB",
+        countryCode: input.countryCode || undefined,
         timezone: input.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
       });
 

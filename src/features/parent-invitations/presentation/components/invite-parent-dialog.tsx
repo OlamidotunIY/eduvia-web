@@ -261,6 +261,10 @@ export function InviteParentDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step < 3) {
+      handleNextStep();
+      return;
+    }
     setErrorMessage(null);
 
     if (!inviteeEmail.trim()) {
@@ -351,7 +355,7 @@ export function InviteParentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto p-0 sm:max-w-lg border-border/80 bg-card">
+      <DialogContent className="max-h-[92dvh] min-h-[540px] overflow-y-auto p-0 sm:max-w-2xl border-border/80 bg-card">
         {/* Clean Branded Header */}
         <div className="border-b border-border/70 px-6 pt-6 pb-4">
           <DialogHeader className="gap-1.5 text-left">
@@ -577,7 +581,10 @@ export function InviteParentDialog({
                         onValueChange={(v) => v && setClassroomId(v)}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Choose an active classroom" />
+                          <SelectValue placeholder="Choose an active classroom">
+                            {activeClassrooms.find((c) => c.id === effectiveClassroomId)?.name ??
+                              "Choose an active classroom"}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {activeClassrooms.map((c) => (
@@ -913,9 +920,13 @@ export function InviteParentDialog({
 
                 {step < 3 ? (
                   <Button
+                    key="continue-step"
                     type="button"
                     size="sm"
-                    onClick={handleNextStep}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNextStep();
+                    }}
                     className="gap-1.5"
                   >
                     Continue
@@ -923,6 +934,7 @@ export function InviteParentDialog({
                   </Button>
                 ) : (
                   <Button
+                    key="submit-invite"
                     type="submit"
                     size="sm"
                     disabled={createInvitation.isPending}

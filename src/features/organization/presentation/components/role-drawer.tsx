@@ -139,7 +139,7 @@ export function RoleDrawer({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-lg md:max-w-xl flex flex-col p-0 gap-0 bg-background border-l border-border/80"
+        className="w-full data-[side=right]:sm:max-w-2xl data-[side=right]:md:max-w-3xl flex flex-col p-0 gap-0 bg-background border-l border-border/80"
       >
         <SheetHeader className="px-6 py-5 border-b border-border/70 text-left shrink-0">
           <SheetTitle className="text-xl font-bold font-serif text-foreground">
