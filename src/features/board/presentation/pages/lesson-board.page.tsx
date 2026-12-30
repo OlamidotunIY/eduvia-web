@@ -60,6 +60,7 @@ import {
   canRedo,
   canUndo,
   createHistory,
+  preloadBoardEngine,
   emitBoardCanvasReplace,
   emitBoardClear,
   emitBoardObjectDelete,
@@ -878,6 +879,12 @@ function LessonBoardContent() {
     "Participant";
 
   const activeLessonTitle = classroomQuery.data?.name || "Live Lesson";
+
+  useEffect(() => {
+    void preloadBoardEngine().catch((err) => {
+      console.warn("WASM board engine preload failed; falling back to TS:", err);
+    });
+  }, []);
 
   useEffect(() => {
     if (!boardId || !lessonId) return;

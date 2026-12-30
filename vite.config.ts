@@ -11,6 +11,9 @@ const privateKeyPath = resolve('certs', `${appHost}-key.pem`)
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    exclude: ['@olamidotun/eduvia-board-engine'],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
