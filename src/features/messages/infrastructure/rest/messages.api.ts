@@ -6,11 +6,31 @@ import type {
   SendMessageDto,
 } from "@/shared/api/generated";
 
+export interface ConversationContactDto {
+  id: string;
+  userId?: string;
+  classroomId?: string;
+  name: string;
+  role: string;
+  group: string;
+  type: "direct" | "group";
+  conversationType: string;
+  avatar?: string;
+}
+
 export const messagesApi = {
   listConversations: async (orgId?: string): Promise<ConversationSummaryDto[]> => {
     const response = await apiClient.get<ConversationSummaryDto[]>("/conversations", {
       params: orgId ? { orgId } : undefined,
     });
+    return response.data;
+  },
+
+  listContacts: async (orgId?: string): Promise<ConversationContactDto[]> => {
+    const response = await apiClient.get<ConversationContactDto[]>(
+      "/conversations/contacts",
+      { params: orgId ? { orgId } : undefined },
+    );
     return response.data;
   },
 

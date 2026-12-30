@@ -320,42 +320,48 @@ export function MessagesPage() {
   const handleStartChatFromContact = async (contact: ContactItem) => {
     if (!organizationId || !currentUserId) return;
 
-    // Check if conversation already exists with this contact
     const existing = conversations.find((c) => c.id === contact.id);
     if (existing) {
       handleSelectConversation(existing.id);
       return;
     }
 
+    const convType = (contact.conversationType ??
+      (contact.type === "group" ? "classroom_group" : "teacher_teacher")) as
+      | "student_teacher"
+      | "parent_admin"
+      | "classroom_group";
+    const participants =
+      contact.type === "group"
+        ? [currentUserId]
+        : [currentUserId, contact.userId ?? contact.id];
+
     try {
       const res = (await createConversationMutation.mutateAsync({
         orgId: organizationId,
-        type: "student_teacher",
-        participants: [currentUserId, contact.id],
-        studentId: contact.id,
+        type: convType,
+        participants,
+        studentId:
+          contact.conversationType === "student_teacher"
+            ? currentUser?.user?.userType === "student"
+              ? currentUserId
+              : contact.userId ?? contact.id
+            : undefined,
+        parentId:
+          contact.conversationType === "parent_admin"
+            ? currentUser?.user?.userType === "parent"
+              ? currentUserId
+              : contact.userId ?? contact.id
+            : undefined,
+        classroomId: contact.classroomId,
         subject: contact.name,
       })) as { id?: string; conversationId?: string } | undefined;
       const createdId = res?.id || res?.conversationId;
       if (createdId) {
         handleSelectConversation(createdId);
       }
-    } catch {
-      // Fallback: create conversation with general params
-      try {
-        const res = (await createConversationMutation.mutateAsync({
-          orgId: organizationId,
-          type: "parent_admin",
-          participants: [currentUserId, contact.id],
-          parentId: contact.id,
-          subject: contact.name,
-        })) as { id?: string; conversationId?: string } | undefined;
-        const createdId = res?.id || res?.conversationId;
-        if (createdId) {
-          handleSelectConversation(createdId);
-        }
-      } catch (e) {
-        console.error("Failed to start conversation:", e);
-      }
+    } catch (e) {
+      console.error("Failed to start conversation:", e);
     }
   };
 
