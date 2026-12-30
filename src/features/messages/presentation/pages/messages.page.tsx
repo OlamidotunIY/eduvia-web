@@ -333,7 +333,7 @@ export function MessagesPage() {
         type: "student_teacher",
         participants: [currentUserId, contact.id],
         studentId: contact.id,
-        subject: `Chat with ${contact.name}`,
+        subject: contact.name,
       })) as { id?: string; conversationId?: string } | undefined;
       const createdId = res?.id || res?.conversationId;
       if (createdId) {
@@ -347,7 +347,7 @@ export function MessagesPage() {
           type: "parent_admin",
           participants: [currentUserId, contact.id],
           parentId: contact.id,
-          subject: `Chat with ${contact.name}`,
+          subject: contact.name,
         })) as { id?: string; conversationId?: string } | undefined;
         const createdId = res?.id || res?.conversationId;
         if (createdId) {
