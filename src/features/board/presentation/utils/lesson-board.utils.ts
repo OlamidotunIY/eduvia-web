@@ -84,7 +84,7 @@ export function mergeUpsertBoardObject(
   };
 }
 
-interface TaggedStroke extends BoardCanvasStroke {
+export interface TaggedStroke extends BoardCanvasStroke {
   workspaceKey?: string;
 }
 

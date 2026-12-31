@@ -105,6 +105,7 @@ import {
   normalizeUiMode,
   readCachedBoardObjects,
   writeCachedBoardObjects,
+  type TaggedStroke,
 } from "../utils/lesson-board.utils";
 
 const SAVE_DEBOUNCE_MS = 450;
