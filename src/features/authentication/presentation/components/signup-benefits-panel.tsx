@@ -34,7 +34,7 @@ export function SignupBenefitsPanel() {
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <aside className="relative flex flex-col justify-between overflow-hidden bg-zinc-950 px-6 py-10 text-zinc-50 sm:px-10 lg:px-16 lg:py-14">
+    <aside className="relative hidden flex-col justify-between overflow-hidden bg-zinc-950 px-6 py-10 text-zinc-50 sm:px-10 lg:flex lg:px-16 lg:py-14">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 -left-24 size-96 rounded-full bg-emerald-600/15 blur-3xl"
