@@ -8,7 +8,18 @@ export function useTeacherAvailabilityQuery(
 ) {
   return useQuery({
     queryKey: ["teacher-availability", orgId, teacherId],
-    queryFn: () => settingsApi.getTeacherAvailability(orgId!, teacherId!),
+    queryFn: async () => {
+      try {
+        return await settingsApi.getTeacherAvailability(orgId!, teacherId!);
+      } catch (err) {
+        const status = (err as { response?: { status?: number } })?.response
+          ?.status;
+        if (status === 404) {
+          return { slots: [] };
+        }
+        throw err;
+      }
+    },
     enabled: Boolean(orgId && teacherId) && enabled,
     staleTime: 1000 * 60 * 5,
   });
